@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://zazmpymfpserozxcisft.supabase.co; script-src 'sha256-1s8xzAkYaAqvVkZYvgMFDmCStYxfrDwRey5tUJN53x0='; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>SEN TEW — Vérification de connexion</title>
+<style>body{margin:0;padding:1rem;background:#edf4ef;color:#153128;font:1rem/1.5 system-ui}main{max-width:34rem;margin:2rem auto;padding:1.4rem;background:white;border-radius:1rem}label,input,button{display:block}label{margin:1rem 0}input,button{width:100%;box-sizing:border-box;padding:.75rem;font:inherit}button{background:#075541;color:white;border:0;border-radius:.5rem}button:disabled{opacity:.6}#resultat{font-weight:bold}</style></head>
+<body><main><h1>Devenir vendeur — test de connexion</h1>
+<p><strong>Projet : sentew-test.</strong> Utilise un compte de test uniquement. Ce formulaire ne dépose aucun fichier et ne crée aucun dossier vendeur.</p>
+<form id="connexion" autocomplete="off">
+<label>Clé Publishable de sentew-test<input id="cle" required spellcheck="false" autocapitalize="none" placeholder="sb_publishable_…"></label>
+<label>E-mail du compte de test<input id="email" type="email" required autocapitalize="none" spellcheck="false"></label>
+<label>Mot de passe du compte de test<input id="mdp" type="password" autocomplete="off" required></label>
+<button id="tester">Vérifier la connexion</button>
+</form><p id="resultat" role="status"></p><noscript>JavaScript est nécessaire pour ce test.</noscript>
+</main><script>'use strict';
+const host = 'https://zazmpymfpserozxcisft.supabase.co';
+const form = document.getElementById('connexion');
+const keyInput = document.getElementById('cle');
+const email = document.getElementById('email');
+const password = document.getElementById('mdp');
+const button = document.getElementById('tester');
+const out = document.getElementById('resultat');
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (button.disabled) return;
+  const key = keyInput.value.trim();
+  if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
+    out.textContent = 'Colle uniquement la clé Publishable de sentew-test.';
+    return;
+  }
+  button.disabled = true;
+  out.textContent = 'Vérification de la connexion…';
+  const body = JSON.stringify({email: email.value.trim(), password: password.value});
+  password.value = '';
+  let token;
+  try {
+    const res = await fetch(host + '/auth/v1/token?grant_type=password', {
+      method: 'POST', headers: {apikey: key, 'Content-Type': 'application/json'},
+      body, cache: 'no-store', credentials: 'omit', redirect: 'error',
+      signal: AbortSignal.timeout(15000)
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      out.textContent = data?.error_code === 'invalid_credentials' || data?.code === 'invalid_credentials'
+        ? 'Identifiants refusés : vérifie le compte et son mot de passe de test.'
+        : `Connexion non confirmée (HTTP ${res.status}). Vérifie la clé Publishable et le compte de test.`;
+      return;
+    }
+    if (typeof data?.access_token === 'string') token = data.access_token;
+    out.textContent = token && data?.user?.id
+      ? 'OK — Connexion à sentew-test confirmée. Aucun fichier envoyé.'
+      : 'Session non confirmée.';
+  } catch {
+    out.textContent = 'Connexion interrompue. Réessaie.';
+  } finally {
+    if (token) {
+      try {
+        const logout = await fetch(host + '/auth/v1/logout?scope=local', {
+          method: 'POST', headers: {apikey: key, Authorization: 'Bearer ' + token},
+          cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(5000)
+        });
+        if (!logout.ok) out.textContent += ' Déconnexion côté serveur non confirmée.';
+      } catch { out.textContent += ' Déconnexion côté serveur non confirmée.'; }
+    }
+    button.disabled = false;
+  }
+});
+</script></body></html>
