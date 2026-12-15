@@ -1,0 +1,134 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://zazmpymfpserozxcisft.supabase.co; script-src 'sha256-MCilnpCxOqbQgiYi79iO67YeQdWKyIbcEqpEJ4mkXEE='; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>SEN TEW — Pilote PDF</title><style>body{margin:0;padding:1rem;background:#edf4ef;color:#153128;font:1rem/1.45 system-ui}main{max-width:34rem;margin:1rem auto;background:white;border-radius:1rem;padding:1.25rem}label{display:block;margin:1rem 0}input,select,button{width:100%;box-sizing:border-box;padding:.7rem;font:inherit} [hidden]{display:none !important} #qr{display:block;width:min(100%,220px);margin:1rem auto}button{background:#075541;color:white;border:0;border-radius:.45rem}button:disabled{opacity:.65}#resultat{font-weight:bold}</style></head><body><main><h1>Pilote KYC — dépôt PDF</h1><p><strong>Projet : sentew-test.</strong> Le PDF fictif est intégré : aucun fichier à sélectionner. Utilise uniquement les comptes de test. Ce formulaire ne crée aucun dossier vendeur.</p><form autocomplete="off"><label>Clé Publishable de sentew-test<input id="cle" required spellcheck="false" autocapitalize="none" placeholder="sb_publishable_…"></label><label>E-mail du compte de test<input id="email" required type="email" spellcheck="false" autocapitalize="none"></label><label>Mot de passe du compte de test<input id="mdp" required type="password"></label><label>Action<select id="mode"><option value="depot">Déposer et lire mon PDF fictif</option><option value="lecture">Lire mon PDF</option><option value="autre">Vérifier le refus avec le deuxième compte</option><option value="mfa">Tester la double authentification (admin)</option></select></label><label id="autreBloc" hidden>Identifiant du dossier du premier compte<input id="autre" spellcheck="false" autocapitalize="none"></label><button id="lancer">Lancer le test</button></form><p id="resultat" role="status" aria-live="polite"></p>
+<section id="mfaPanel" hidden><h2>Double authentification admin</h2><p id="mfaHint"></p>
+<div id="setup" hidden><img id="qr" alt="QR privé pour l’application d’authentification"><label>Clé de configuration manuelle (sur le même iPhone)<input id="secret" readonly autocomplete="off"></label><p>Ne partage ni le QR ni cette clé. Ouvre ton application d’authentification, ajoute un compte et saisis la clé de configuration si tu ne peux pas scanner le QR.</p></div>
+<form id="mfaForm" hidden autocomplete="off"><label>Code à 6 chiffres de ton application<input id="mfaCode" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label><button id="verify">Valider le code et lire le PDF</button></form>
+<button type="button" id="cancel">Terminer la session de test</button></section><label id="cheminBloc" hidden>Identifiant à copier pour le deuxième test<input id="chemin" readonly></label><noscript>Active JavaScript pour ce test.</noscript></main><script>
+'use strict';
+const host='https://zazmpymfpserozxcisft.supabase.co';
+const bucket=host+'/storage/v1/object/';
+const filename='test-depot-kyc.pdf';
+const form=document.querySelector('form'), out=document.querySelector('#resultat');
+const el=id=>document.getElementById(id);
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const options={credentials:'omit',cache:'no-store',redirect:'error'};
+const request=(url, opts, ms=12000)=>fetch(url,{...options,...opts,signal:AbortSignal.timeout(ms)});
+el('mode').addEventListener('change',()=>{el('autreBloc').hidden=!['autre','mfa'].includes(el('mode').value);});
+form.addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(el('lancer').disabled)return;
+ const mode=el('mode').value, other=el('autre').value.trim().toLowerCase(), key=el('cle').value.trim();
+ const body=JSON.stringify({email:el('email').value.trim(),password:el('mdp').value}); el('mdp').value='';
+ el('cheminBloc').hidden=true;
+ if(!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)){out.textContent='Utilise la clé Publishable de sentew-test.';return;}
+ if(['autre','mfa'].includes(mode)&&!uuid.test(other)){out.textContent='Colle l’identifiant de dossier affiché par le premier compte.';return;}
+ el('lancer').disabled=true; out.textContent='Vérification…'; let token;
+ try {
+  const r=await request(host+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body});
+  const data=await r.json().catch(()=>null);
+  if(!r.ok||!data?.access_token||!uuid.test(data?.user?.id||'')){out.textContent=`Connexion au compte de test non confirmée (HTTP ${r.status}).`;return;}
+  token=data.access_token;
+  const uid=data.user.id.toLowerCase();
+  if(mode==='mfa'){
+   if(uid!=='df2bb274-5852-4913-ba6e-e653d37a29b3'){out.textContent='Utilise le compte admin réservé à ce test.';return;}
+   if(other===uid){out.textContent='Choisis le dossier du premier vendeur, pas celui de l’admin.';return;}
+   if(level(token)!=='aal1'){out.textContent='Session initiale inattendue : le test doit démarrer au niveau aal1.';return;}
+   const p=bucket+'authenticated/sentew-kyc-test/'+other+'/'+filename;
+   const first=await request(p,{headers:authHeaders(key,token)});
+   if(first.ok){await first.body?.cancel();out.textContent='ALERTE — Le fichier est accessible avant la double authentification. Test arrêté.';return;}
+   const err=await first.json().catch(()=>null);
+   const hidden=[403,404].includes(first.status)||(first.status===400&&([403,404,'403','404'].includes(err?.statusCode)||['notfound','accessdenied','unauthorized','nosuchkey'].includes(String(err?.error||err?.code||'').toLowerCase().replace(/[ _-]/g,''))));
+   if(!hidden){out.textContent=`Lecture avant MFA non concluante (HTTP ${first.status}).`;return;}
+   const {r:userRes,data:user}=await mfaApi('/user',key,token);
+   if(!userRes.ok||user?.id?.toLowerCase()!==uid){out.textContent='Impossible de vérifier les facteurs du compte admin.';return;}
+   const factor=user.factors?.find(f=>f.factor_type==='totp'&&f.status==='verified'&&uuid.test(f.id));
+   let id=factor?.id, setup=null;
+   if(!id){
+    const {r:enroll,data:enrolled}=await mfaApi('/factors',key,token,{factor_type:'totp',friendly_name:'SEN TEW test '+Date.now(),issuer:'SEN TEW Test'});
+    if(!enroll.ok||!uuid.test(enrolled?.id||'')||!enrolled?.totp?.secret){out.textContent=`Configuration de l’authentificateur non confirmée (HTTP ${enroll.status}).`;return;}
+    id=enrolled.id; setup=enrolled.totp;
+   }
+   pending={key,token,path:p,id,uid}; token=null;
+   setLocked(true);
+   el('mfaPanel').hidden=false; el('mfaForm').hidden=false;
+   el('mfaHint').textContent=setup?'Première utilisation : ajoute ce compte dans ton application d’authentification, puis saisis le code affiché.':'Ouvre ton application d’authentification et saisis le code du compte admin de test.';
+   el('setup').hidden=!setup;
+   if(setup){el('secret').value=setup.secret;if(setup.qr_code)el('qr').src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(setup.qr_code);}
+   out.textContent='Étape 1 — PDF non accessible avec le mot de passe seul (aal1).';
+   return;
+  }
+  if(mode==='autre'&&other===uid){out.textContent='Connecte-toi avec le deuxième compte, différent du propriétaire.';return;}
+  const path='sentew-kyc-test/'+(mode==='autre'?other:uid)+'/'+filename;
+  const headers={apikey:key,Authorization:'Bearer '+token};
+  if(mode==='depot'){
+   const bytes=Uint8Array.from(atob('JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggNzAgPj4Kc3RyZWFtCkJUIC9GMSAyMCBUZiA1MCA3NTAgVGQgKFNFTiBURVcgLSBQREYgRklDVElGIC0gVEVTVCBVTklRVUVNRU5UKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDI0MSAwMDAwMCBuIAowMDAwMDAwMzExIDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNiAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKNDMwCiUlRU9GCg=='),c=>c.charCodeAt(0));
+   const upload=await request(bucket+path,{method:'POST',headers:{...headers,'Content-Type':'application/pdf','x-upsert':'false'},body:bytes});
+   if(!upload.ok){
+    const detail=await upload.json().catch(()=>null);
+    const duplicate=upload.status===409||detail?.statusCode==='409'||detail?.statusCode===409||detail?.code==='ResourceAlreadyExists'||detail?.error==='Duplicate';
+    out.textContent=duplicate?'PDF déjà présent. Choisis « Lire mon PDF » pour le vérifier.':`Dépôt non confirmé (HTTP ${upload.status}). Vérifie les droits du bucket de test.`;
+    return;
+   }
+  }
+  const read=await request(bucket+'authenticated/'+path,{headers});
+  if(mode==='autre'){
+   if(read.ok){await read.body?.cancel();out.textContent='ALERTE — Le deuxième compte peut accéder au PDF. Arrête le test et vérifie les droits.';}
+   else if([400,403,404].includes(read.status)){
+    const err=await read.json().catch(()=>null);
+    const hidden=[403,404].includes(read.status)||[403,404,'403','404'].includes(err?.statusCode)||['not_found','accessdenied','unauthorized','nosuchkey'].includes(String(err?.error||err?.code||'').toLowerCase().replace(/[ -]/g,''));
+    out.textContent=hidden?`PDF non accessible à ce compte (HTTP ${read.status}). Ce résultat confirme le test seulement si le premier compte a déjà lu ce même PDF.`:`Lecture non concluante (HTTP ${read.status}).`;
+   } else {out.textContent=`Lecture non concluante (HTTP ${read.status}).`;}
+   return;
+  }
+  if(!read.ok){out.textContent=(mode==='depot'?'PDF déposé, mais lecture non confirmée':'Lecture non confirmée')+` (HTTP ${read.status}).`;return;}
+  const signature=await (await read.blob()).slice(0,5).text();
+  if(signature!=='%PDF-'){out.textContent='Le fichier lu n’a pas l’en-tête attendu d’un PDF.';return;}
+  el('chemin').value=uid; el('cheminBloc').hidden=false;
+  out.textContent=mode==='depot'?'OK — PDF fictif déposé et relu par son propriétaire.':'OK — PDF fictif relu par son propriétaire.';
+ }catch{out.textContent='Test interrompu. Si tu as lancé un dépôt, essaie « Lire mon PDF » avant de le relancer.';}
+ finally{
+  if(token){try{await request(host+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token}},5000);}catch{}}
+  el('lancer').disabled=Boolean(pending);
+ }
+});
+
+let pending=null;
+const authHeaders=(key,token)=>({apikey:key,Authorization:'Bearer '+token});
+function level(token){try{const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,'='))).aal;}catch{return null;}}
+async function mfaApi(path,key,token,body){
+ const headers=authHeaders(key,token);
+ const opts=body===undefined?{headers}:{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)};
+ const r=await request(host+'/auth/v1'+path,opts);
+ return {r,data:await r.json().catch(()=>null)};
+}
+function setLocked(locked){for(const id of ['cle','email','mdp','mode','autre','lancer'])el(id).disabled=locked;}
+async function closeMfa(){
+ const session=pending; pending=null;
+ el('mfaPanel').hidden=true; el('mfaForm').hidden=true; el('setup').hidden=true;
+ el('qr').removeAttribute('src'); el('secret').value=''; el('mfaCode').value='';
+ if(session){try{await request(host+'/auth/v1/logout?scope=local',{method:'POST',headers:authHeaders(session.key,session.token)},5000);}catch{}}
+ setLocked(false);
+}
+el('cancel').addEventListener('click',async()=>{el('cancel').disabled=true;await closeMfa();out.textContent='Session de test terminée.';el('cancel').disabled=false;});
+el('mfaForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const session=pending, code=el('mfaCode').value.trim();
+ if(!session||el('verify').disabled||!/^\d{6}$/.test(code))return;
+ el('mfaCode').value=''; el('verify').disabled=true; el('cancel').disabled=true;
+ let verified=false;
+ try{
+  const base='/factors/'+session.id;
+  const {r:challenge,data:c}=await mfaApi(base+'/challenge',session.key,session.token,{factorId:session.id});
+  if(!challenge.ok||!uuid.test(c?.id||'')){out.textContent=`Code non vérifié : demande de validation non confirmée (HTTP ${challenge.status}).`;return;}
+  const {r:check,data:v}=await mfaApi(base+'/verify',session.key,session.token,{challenge_id:c.id,code});
+  if(!check.ok){out.textContent=`Code non validé (HTTP ${check.status}). Réessaie avec un code récent.`;return;}
+  verified=true;
+  if(v?.access_token)session.token=v.access_token;
+  if(!v?.access_token||level(v.access_token)!=='aal2'){out.textContent='Vérification reçue, mais niveau aal2 non confirmé. Test non concluant.';return;}
+  const read=await request(session.path,{headers:authHeaders(session.key,session.token)});
+  if(!read.ok){out.textContent=`Double authentification confirmée, mais lecture du PDF non confirmée (HTTP ${read.status}).`;return;}
+  if(await (await read.blob()).slice(0,5).text()!=='%PDF-'){out.textContent='Lecture après MFA non concluante : en-tête du PDF inattendu.';return;}
+  out.textContent='OK — Même PDF refusé avant MFA (aal1), puis lu après MFA (aal2) par le même compte admin.';
+ }catch{out.textContent='Test MFA interrompu. Aucun résultat de lecture confirmé.';}
+ finally{if(verified)await closeMfa();el('verify').disabled=false;el('cancel').disabled=false;}
+});
+</script></body></html>
