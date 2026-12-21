@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vérification document — SEN TEW SUARL</title>
+<style>
+body{font-family:-apple-system,Arial,sans-serif;background:#f5f5f5;margin:0;padding:20px;display:flex;justify-content:center;align-items:center;min-height:100vh}
+.card{background:#fff;border-radius:16px;padding:30px;max-width:420px;width:100%;box-shadow:0 4px 20px rgba(0,0,0,.08);text-align:center}
+.badge{display:inline-block;border-radius:20px;padding:8px 18px;font-weight:700;font-size:15px;margin-bottom:15px}
+.badge.ok{background:#e8f5e9;color:#1b5e20}
+.badge.warn{background:#fff4e5;color:#8a4b00}
+.badge.bad{background:#fdecea;color:#8c1c13}
+h1{font-size:19px;color:#333;margin:10px 0}
+.doc{font-size:22px;font-weight:700;color:#0d47a1;margin:15px 0;letter-spacing:1px;word-break:break-all}
+.info{font-size:13px;color:#666;line-height:1.8;text-align:left;background:#fafafa;border-radius:10px;padding:15px;margin-top:15px}
+.info b{color:#333}
+.date{font-size:12px;color:#999;margin-top:15px}
+.note{font-size:13px;color:#555;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="badge warn" id="badge" role="status" aria-live="polite">Vérification en cours…</div>
+  <h1>SEN TEW SUARL</h1>
+  <div class="doc" id="docNum">—</div>
+  <div class="info" id="infos"></div>
+  <div class="note" id="note"></div>
+  <div class="date" id="verifDate"></div>
+</div>
+<script>
+(function(){
+  var SUPA = 'https://tjqkruhwmjzgfvtouqza.supabase.co';
+  var KEY  = 'sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
+  var p = new URLSearchParams(location.search);
+  var num = (p.get('doc') || p.get('numero') || '').trim();
+  var badge = document.getElementById('badge');
+  var docNum = document.getElementById('docNum');
+  var infos = document.getElementById('infos');
+  var note = document.getElementById('note');
+
+  var emetteur = '<b>Émetteur :</b> SEN TEW SUARL<br>' +
+                 '<b>RCCM :</b> SN.DKR.2026.B.35565<br>' +
+                 '<b>NINEA :</b> 013373303<br>' +
+                 '<b>Siège :</b> Sacré Cœur 3, Villa N°9947, Dakar — Sénégal<br>' +
+                 '<b>Site :</b> sen-ecosystem.com';
+
+  function setBadge(cls, txt){ badge.className = 'badge ' + cls; badge.textContent = txt; }
+  function dateDuJour(){ return 'Vérifié le ' + new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}); }
+
+  document.getElementById('verifDate').textContent = dateDuJour();
+  infos.innerHTML = emetteur;
+
+  if (!num) {
+    docNum.textContent = 'Numéro de document non précisé';
+    setBadge('warn', 'Numéro manquant');
+    note.textContent = 'Scannez le QR code imprimé sur le document, ou ajoutez ?doc=NUMÉRO à cette adresse.';
+    return;
+  }
+  docNum.textContent = 'N° ' + num;
+
+  var url = SUPA + '/rest/v1/documents_verifies?select=numero,type,emetteur,date_emission,statut&numero=eq.' +
+            encodeURIComponent(num) + '&limit=1';
+
+  fetch(url, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } })
+    .then(function(r){
+      if (r.status === 404 || r.status === 401 || r.status === 403) throw new Error('registre');
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    })
+    .then(function(rows){
+      if (!Array.isArray(rows) || rows.length === 0) {
+        setBadge('bad', '✗ Document non reconnu');
+        note.textContent = "Ce numéro ne figure pas dans le registre SEN TEW. N'acceptez pas ce document et signalez-le à contact@sen-ecosystem.com.";
+        return;
+      }
+      var d = rows[0];
+      var valide = String(d.statut || '').toLowerCase() === 'valide';
+      setBadge(valide ? 'ok' : 'bad', valide ? '✅ Document authentique' : '✗ Document annulé');
+      infos.innerHTML = '<b>Type :</b> ' + esc(d.type) + '<br>' +
+                        '<b>Émetteur :</b> ' + esc(d.emetteur || 'SEN TEW SUARL') + '<br>' +
+                        '<b>Émis le :</b> ' + esc(d.date_emission) + '<br>' +
+                        '<b>Statut :</b> ' + (valide ? 'valide' : 'annulé') + '<br>' +
+                        '<b>RCCM :</b> SN.DKR.2026.B.35565 · <b>NINEA :</b> 013373303';
+      note.textContent = valide ? 'Correspondance trouvée dans le registre officiel.' : "Ce document a été annulé : il ne doit plus être accepté.";
+    })
+    .catch(function(){
+      setBadge('warn', 'Vérification indisponible');
+      note.textContent = "Le registre ne répond pas pour le moment. Réessayez plus tard ou écrivez à contact@sen-ecosystem.com.";
+    });
+
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+})();
+</script>
+</body>
+</html>
