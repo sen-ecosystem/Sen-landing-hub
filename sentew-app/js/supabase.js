@@ -27,13 +27,59 @@ function supaWrite(table, method, body, query) {
   }).then(function (r) { return r.json().catch(function () { return {}; }); });
 }
 
+// --- Appel RPC ---
+function supaRpc(fn, args) {
+  return fetch(SUPA_URL + '/rest/v1/rpc/' + fn, {
+    method: 'POST',
+    headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args || {})
+  }).then(function (r) { return r.json().catch(function () { return null; }); })
+    .catch(function () { return null; });
+}
+
+// --- Utilisateur connecté ---
+function getCurrentUser() {
+  try {
+    var raw = sessionStorage.getItem('sentew_user') || localStorage.getItem('sentew_user');
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function currentUserId() {
+  var u = getCurrentUser();
+  return (u && u.id) ? u.id : null;
+}
+
 // --- Vendeurs ---
+// Colonnes publiques d'une boutique (les autres restent privées : email, téléphone, solde, statut)
+var VENDOR_COLS = 'id,slug,shop_name,logo_url,category,city,country,rating,followers,is_verified,plan,created_at';
 function getVendors() {
-  return supa('vendors', 'select=*&is_verified=eq.true&order=rating.desc');
+  return supa('vendors', 'select=' + VENDOR_COLS + '&is_verified=eq.true&order=rating.desc');
 }
 function getVendorBySlug(slug) {
-  return supa('vendors', 'select=*&slug=eq.' + encodeURIComponent(slug))
+  return supa('vendors', 'select=' + VENDOR_COLS + '&slug=eq.' + encodeURIComponent(slug))
     .then(function (rows) { return rows && rows[0] ? rows[0] : null; });
+}
+function getVendorById(id) {
+  return supa('vendors', 'select=' + VENDOR_COLS + '&id=eq.' + encodeURIComponent(id))
+    .then(function (rows) { return rows && rows[0] ? rows[0] : null; });
+}
+// Complète les produits avec les colonnes publiques du vendeur (slug, nom, logo) si la jointure a échoué
+function attachVendors(rows) {
+  if (!Array.isArray(rows) || !rows.length) return Promise.resolve(Array.isArray(rows) ? rows : []);
+  var need = rows.some(function (p) { return p && p.vendor_id && !p.vendors; });
+  if (!need) return Promise.resolve(rows);
+  return supa('vendors', 'select=' + VENDOR_COLS + '&limit=500').then(function (vendors) {
+    if (!Array.isArray(vendors)) return rows;
+    var byId = {};
+    vendors.forEach(function (v) { byId[v.id] = v; });
+    rows.forEach(function (p) {
+      if (p && p.vendor_id && !p.vendors && byId[p.vendor_id]) {
+        var v = byId[p.vendor_id];
+        p.vendors = { id: v.id, shop_name: v.shop_name, slug: v.slug, logo_url: v.logo_url, plan: v.plan, rating: v.rating, followers: v.followers };
+      }
+    });
+    return rows;
+  });
 }
 
 // --- Produits ---
@@ -45,7 +91,9 @@ function getProducts(vendorId) {
   // Si la jointure vendeur est refusee par la base, la liste s'affiche quand meme.
   return supa('products', avecBoutique).then(function (rows) {
     if (Array.isArray(rows) && rows.length) return rows;
-    return supa('products', sansBoutique).then(function (r2) { return Array.isArray(r2) ? r2 : []; });
+    return supa('products', sansBoutique).then(function (r2) {
+      return attachVendors(Array.isArray(r2) ? r2 : []);
+    });
   });
 }
 function getProductsSorted(vendorId) { return getProducts(vendorId); }
@@ -57,7 +105,10 @@ function getProduct(pidOrLegacy) {
   // Si la jointure vendeur est refusee par la base, la fiche produit s'ouvre quand meme.
   return supa('products', avecBoutique).then(function (rows) {
     if (rows && rows[0]) return rows[0];
-    return supa('products', sansBoutique).then(function (r2) { return r2 && r2[0] ? r2[0] : null; });
+    return supa('products', sansBoutique).then(function (r2) {
+      if (!(r2 && r2[0])) return null;
+      return attachVendors([r2[0]]).then(function (rows3) { return rows3[0] || null; });
+    });
   });
 }
 
@@ -85,7 +136,8 @@ function cartAdd(p, qty) {
     id: p.id, name: p.name, price: p.price,
     img: (p.images && p.images[0]) || '',
     vendor: p.vendors ? p.vendors.shop_name : (p.vendor || ''),
-    slug: p.vendors ? p.vendors.slug : '',
+    slug: p.vendors ? p.vendors.slug : (p.slug || ''),
+    vendor_id: p.vendor_id || (p.vendors && p.vendors.id) || null,
     free_shipping: p.free_shipping || false,
     qty: qty || 1
   });
@@ -300,13 +352,15 @@ function getRecentlyViewed(excludeId) {
 // Produits similaires intelligents : même catégorie que ce que le client regarde
 function getSmartSuggestions(excludeIds) {
   var hist = pulseHistory();
-  var cat = hist.length ? hist[0].category : '';
-  var q = 'select=*,vendors(shop_name,slug)&is_active=eq.true&limit=8';
-  if (cat) q += '&category=eq.' + encodeURIComponent(cat);
-  return supa('products', q).then(function (rows) {
+  var cat = hist.length ? (hist[0].category || '') : '';
+  return getProducts().then(function (rows) {
     rows = rows || [];
+    if (cat) {
+      var same = rows.filter(function (r) { return r.category === cat; });
+      if (same.length) rows = same;
+    }
     if (excludeIds) rows = rows.filter(function (r) { return excludeIds.indexOf(r.id) === -1; });
-    return rows;
+    return rows.slice(0, 8);
   });
 }
 
@@ -365,7 +419,6 @@ function alertCheck(p) {
 // ============================================
 // SEN TEW POINTS — Fidélité client
 // ============================================
-var CLIENT_ID_DEMO = '99999999-9999-9999-9999-999999999999';
 var LEVELS = {
   teranga: { name: 'Teranga', icon: '🥉', mult: 1.0, next: 500,  perks: 'Points sur chaque achat' },
   jaay:    { name: 'Jaay',    icon: '🥈', mult: 1.5, next: 1500, perks: 'Points ×1,5 + ventes flash 1h avant' },
@@ -378,7 +431,7 @@ var SPEND_TIERS = [
   { pts: 1000, label: '−8 000 F',      value: 8000 }
 ];
 
-// Solde local (démo) + synchronisé base si possible
+// Solde local + synchronisé en base pour le client connecté si possible
 function pointsGet() {
   return parseInt(localStorage.getItem('sentew_points') || '0');
 }
@@ -403,12 +456,14 @@ function pointsEarn(basePoints, reason, orderId) {
     localStorage.setItem('sentew_points_log', JSON.stringify(log.slice(0, 50)));
   } catch (e) {}
 
-  // Enregistrement en base (si possible)
-  supaWrite('loyalty_events', 'POST', {
-    user_id: CLIENT_ID_DEMO, type: 'gain', points: gained,
-    reason: reason, order_id: orderId || null
-  });
-  supaWrite('users', 'PATCH', { loyalty_points: newTotal }, 'id=eq.' + CLIENT_ID_DEMO);
+  // Enregistrement en base pour le client connecté (RPC sécurisé, optionnel)
+  var uid = currentUserId();
+  if (uid) {
+    supaRpc('sentew_add_points', {
+      p_user: uid, p_delta: gained, p_type: 'gain', p_reason: reason,
+      p_order: (orderId && /^[0-9a-f-]{36}$/i.test(orderId)) ? orderId : null
+    });
+  }
 
   // Toast spécial avec montée de niveau
   var newLvl = pointsLevel(newTotal);
@@ -431,10 +486,10 @@ function pointsSpend(pts, label, value) {
     log.unshift({ type: 'spend', points: pts, reason: label, at: Date.now() });
     localStorage.setItem('sentew_points_log', JSON.stringify(log.slice(0, 50)));
   } catch (e) {}
-  supaWrite('loyalty_events', 'POST', {
-    user_id: CLIENT_ID_DEMO, type: 'spend', points: pts, reason: label
-  });
-  supaWrite('users', 'PATCH', { loyalty_points: newTotal }, 'id=eq.' + CLIENT_ID_DEMO);
+  var uid2 = currentUserId();
+  if (uid2) {
+    supaRpc('sentew_add_points', { p_user: uid2, p_delta: -pts, p_type: 'spend', p_reason: label, p_order: null });
+  }
   return { discount: value, label: label };
 }
 
