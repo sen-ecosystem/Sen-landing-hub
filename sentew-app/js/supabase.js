@@ -37,7 +37,9 @@ var PUBLIC_RPCS = {
   user_login: 1, user_login_phone: 1, sentew_staff_login: 1, sentew_register_client: 1,
   sentew_register_vendor: 1, sentew_register_driver: 1, sentew_google_auth: 1,
   sentew_add_kyc_document: 1, sentew_reviews_public: 1, sentew_driver_public: 1,
-  sentew_admin_login_session: 1
+  sentew_admin_login_session: 1, sentew_banners_public: 1, sentew_ad_track: 1,
+  sentew_banner_impression: 1, sentew_banner_click: 1,
+  sentew_boost_impression: 1, sentew_boost_click: 1
 };
 // --- Appel RPC (ajoute automatiquement le jeton de session) ---
 function supaRpc(fn, args) {
@@ -150,6 +152,82 @@ function lienBoutique(v) { return 'boutique.html?slug=' + (v.slug || v); }
 function fmtPrix(n) { return Number(n || 0).toLocaleString('fr-FR'); }
 
 // ============================================
+// VENTES FLASH (prix flash reel, date de fin, stock flash)
+// ============================================
+function flashActive(p, nowMs) {
+  if (!p) return false;
+  var fp = Number(p.flash_price || 0), pp = Number(p.price || 0);
+  if (!(fp > 0) || !(pp > 0) || fp >= pp) return false;
+  var s = p.flash_start ? new Date(p.flash_start).getTime() : 0;
+  var e = p.flash_end ? new Date(p.flash_end).getTime() : 0;
+  var t = (typeof nowMs === 'number') ? nowMs : Date.now();
+  if (!e || t >= e) return false;
+  if (s && t < s) return false;
+  if (p.flash_stock !== null && p.flash_stock !== undefined && Number(p.flash_stock) <= 0) return false;
+  return true;
+}
+function unitPrice(p) {
+  return flashActive(p) ? Number(p.flash_price) : Number(p.price || 0);
+}
+function flashRemainingMs(p) {
+  if (!p || !p.flash_end) return 0;
+  var e = new Date(p.flash_end).getTime();
+  return isNaN(e) ? 0 : Math.max(0, e - Date.now());
+}
+function fmtCountdown(ms) {
+  if (!(ms > 0)) return '00:00:00';
+  var s = Math.floor(ms / 1000);
+  var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (sec < 10 ? '0' : '') + sec;
+}
+// Met a jour tous les compteurs [data-flash-end] presents sur la page
+function tickFlashTimers() {
+  var now = Date.now();
+  var anyActive = false;
+  document.querySelectorAll('[data-flash-end]').forEach(function(el) {
+    var end = new Date(el.getAttribute('data-flash-end')).getTime();
+    var left = isNaN(end) ? 0 : Math.max(0, end - now);
+    if (left > 0) anyActive = true;
+    var txt = fmtCountdown(left);
+    if (el.hasAttribute('data-flash-short')) {
+      var s = Math.floor(left / 1000);
+      var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+      txt = (h > 0 ? h + 'h ' : '') + (m < 10 ? '0' : '') + m + 'm ' + (sec < 10 ? '0' : '') + sec + 's';
+    }
+    if (el.textContent !== txt) el.textContent = txt;
+    el.classList.toggle('expired', left <= 0);
+  });
+  return anyActive;
+}
+
+// ============================================
+// SEN TEW ADS — bannières publiques et compteurs
+// ============================================
+function getActiveBanners(limit) {
+  if (typeof supaRpc !== 'function') return Promise.resolve([]);
+  return supaRpc('sentew_banners_public', { p_limit: limit || 6 }).then(function(res) {
+    return Array.isArray(res) ? res : [];
+  }).catch(function() { return []; });
+}
+// Suivi d'impression / clic (envoye meme si la page navigue juste apres)
+var AD_TRACKED = {};
+function trackAd(kind, id, event) {
+  if (!kind || !id || !event) return;
+  var key = kind + ':' + id + ':' + event;
+  if (event === 'view') {
+    if (AD_TRACKED[key]) return;
+    AD_TRACKED[key] = 1;
+  }
+  try {
+    fetch(SUPA_URL + '/rest/v1/rpc/sentew_ad_track', {
+      method: 'POST', keepalive: true,
+      headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_kind: kind, p_id: id, p_event: event })
+    }).catch(function() {});
+  } catch (e) {}
+}
+
+// ============================================
 // PANIER PARTAGÉ
 // ============================================
 function cartGet() {
@@ -164,15 +242,19 @@ function cartAdd(p, qty) {
   var items = cartGet();
   var found = items.find(function (i) { return i.id === p.id; });
   if (found) found.qty += (qty || 1);
-  else items.push({
-    id: p.id, name: p.name, price: p.price,
-    img: (p.images && p.images[0]) || '',
-    vendor: p.vendors ? p.vendors.shop_name : (p.vendor || ''),
-    slug: p.vendors ? p.vendors.slug : (p.slug || ''),
-    vendor_id: p.vendor_id || (p.vendors && p.vendors.id) || null,
-    free_shipping: p.free_shipping || false,
-    qty: qty || 1
-  });
+  else {
+    var isFlash = flashActive(p);
+    items.push({
+      id: p.id, name: p.name, price: isFlash ? Number(p.flash_price) : Number(p.price), list_price: Number(p.price),
+      flash: isFlash, flash_end: isFlash ? p.flash_end : null,
+      img: (p.images && p.images[0]) || '',
+      vendor: p.vendors ? p.vendors.shop_name : (p.vendor || ''),
+      slug: p.vendors ? p.vendors.slug : (p.slug || ''),
+      vendor_id: p.vendor_id || (p.vendors && p.vendors.id) || null,
+      free_shipping: p.free_shipping || false,
+      qty: qty || 1
+    });
+  }
   cartSave(items);
   toast('✅ ' + p.name + ' ajouté au panier');
 }
@@ -261,7 +343,7 @@ function toast(msg) {
 }
 
 // ============================================
-// LIVRAISON SEN TEW (modèle Jumia adapté Afrique)
+// LIVRAISON SEN TEW
 // ============================================
 var SHIP = {
   free_threshold: 20000,
@@ -328,7 +410,7 @@ function boosterProduit(vendor, product) {
 }
 
 // ============================================
-// SEN TEW PULSE — Intelligence client (style Amazon/Jumia)
+// SEN TEW PULSE — Intelligence client
 // ============================================
 
 // 1. MÉMOIRE DE NAVIGATION : chaque produit/catégorie vu est mémorisé
