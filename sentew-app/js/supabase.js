@@ -38,16 +38,27 @@ function getVendorBySlug(slug) {
 
 // --- Produits ---
 function getProducts(vendorId) {
-  var q = 'select=*,vendors(shop_name,slug,logo_url,plan)&is_active=eq.true&order=is_sponsored.desc,created_at.desc';
-  if (vendorId) q += '&vendor_id=eq.' + vendorId;
-  return supa('products', q);
+  var filtre = 'is_active=eq.true&order=is_sponsored.desc,created_at.desc';
+  if (vendorId) filtre += '&vendor_id=eq.' + vendorId;
+  var avecBoutique = 'select=*,vendors(shop_name,slug,logo_url,plan)&' + filtre;
+  var sansBoutique = 'select=*&' + filtre;
+  // Si la jointure vendeur est refusee par la base, la liste s'affiche quand meme.
+  return supa('products', avecBoutique).then(function (rows) {
+    if (Array.isArray(rows) && rows.length) return rows;
+    return supa('products', sansBoutique).then(function (r2) { return Array.isArray(r2) ? r2 : []; });
+  });
 }
 function getProductsSorted(vendorId) { return getProducts(vendorId); }
 function getProduct(pidOrLegacy) {
-  var q = /-/.test(pidOrLegacy)
-    ? 'select=*,vendors(shop_name,slug,logo_url,rating,followers)&id=eq.' + pidOrLegacy
-    : 'select=*,vendors(shop_name,slug,logo_url,rating,followers)&legacy_id=eq.' + pidOrLegacy;
-  return supa('products', q).then(function (rows) { return rows && rows[0] ? rows[0] : null; });
+  var col = /-/.test(pidOrLegacy) ? 'id' : 'legacy_id';
+  var filt = col + '=eq.' + encodeURIComponent(pidOrLegacy);
+  var avecBoutique = 'select=*,vendors(shop_name,slug,logo_url,rating,followers)&' + filt;
+  var sansBoutique = 'select=*&' + filt;
+  // Si la jointure vendeur est refusee par la base, la fiche produit s'ouvre quand meme.
+  return supa('products', avecBoutique).then(function (rows) {
+    if (rows && rows[0]) return rows[0];
+    return supa('products', sansBoutique).then(function (r2) { return r2 && r2[0] ? r2[0] : null; });
+  });
 }
 
 // --- Liens standardisés ---
