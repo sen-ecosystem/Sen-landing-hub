@@ -186,12 +186,7 @@ function syncSelect(lang){
 
 window.stSetLang = function(lang){
   localStorage.setItem(KEY, lang);
-  if(lang === 'fr'){ location.reload(); return; }
-  applyLang(lang);
-  if('MutationObserver' in window && !window.__i18nMO){
-    window.__i18nMO = new MutationObserver(function(){ applyLang(lang); });
-    window.__i18nMO.observe(document.body, {childList:true, subtree:true});
-  }
+  location.reload();
 };
 
 function boot(){

@@ -1,6 +1,6 @@
 // ================================================================
 // SEN TEW — Cookies Modal v46
-// 26 août 2026 — Modal d'entrée style Amazon / Alibaba / Temu
+// 26 août 2026 — Modal d'entrée cookies
 // Conforme RGPD + Loi sénégalaise 2008-12
 // ================================================================
 

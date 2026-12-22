@@ -1,7 +1,7 @@
 // ================================================================
 // SEN TEW — Promo Banner v46
 // 26 août 2026 — Publicité flash animée après acceptation cookies
-// Style Temu / Alibaba : coupons, offres, ventes flash
+// Bandeau promos : coupons, offres, ventes flash
 // ================================================================
 
 (function() {

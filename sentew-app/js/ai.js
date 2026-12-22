@@ -58,7 +58,7 @@ function stLocalFallback(q){
   if(/livraison|livrer|délai|delai/.test(q))
     return '🚚 Livraison : 24-48h à Dakar, 2-5 jours en régions. Livraison gratuite dès 20 000 FCFA ! Tu peux suivre ta commande en temps réel dans « Mes commandes ».';
   if(/paiement|payer|wave|orange|free money|carte/.test(q))
-    return '💳 Paiements acceptés : Wave, Orange Money, Free Money, carte bancaire et paiement à la livraison. Tout est 100% sécurisé.';
+    return '💵 Le paiement se fait aujourd’hui à la livraison (espèces à la réception du colis). Le paiement mobile money et la carte bancaire seront activés prochainement.';
   if(/retour|rembourse|remboursement|échanger|echanger/.test(q))
     return '🔄 Retour possible sous 7 jours si le produit a un défaut. Remboursement sous 48h après validation.';
   if(/promo|code|réduction|reduction|coupon/.test(q))
@@ -107,7 +107,7 @@ return '⏳ Erreur IA : '+(window.stAiLastError||'quota dépassé — réessaie 
 async function stAiInit(){
   if(ST_AI.ready) return;
   try{
-    var rows = (typeof supa==='function') ? await supa('products?is_active=eq.true&limit=80&select=name,price,category,description') : [];
+    var rows = (typeof supa==='function') ? await supa('products','is_active=eq.true&limit=80&select=name,price,category,description') : [];
     rows = rows || [];
     ST_AI.CTX = rows.map(function(p){
       return '- '+(p.name||'')+' | '+(p.price||0)+' FCFA | '+(p.category||'')+' | '+String(p.description||'').slice(0,80);
@@ -159,7 +159,7 @@ async function stAiSearch(userQuery){
 async function stAiChat(question){
   stChatAdd('client', question);
   var rep = await stAsk(
-    'Tu es « Nio Far », l’assistant shopping de SEN TEW (marketplace sénégalaise). SEN TEW valorise l\'éco-responsabilité : les produits marqués 🌿 ÉCO sont locaux, artisanaux ou recyclés — quand un client demande un conseil éco, recommande ces produits, le retrait sur place et la réutilisation des emballages. Bannières actives selon le calendrier : Magal (déc-jan), Ramadan (fév-mars 2027, code RAMADAN30 -30%), Korité (mars 2027), Tabaski (mai 2027) — propose les sélections correspondantes. '+
+    'Tu es « Nio Far », l’assistant shopping de SEN TEW (marketplace sénégalaise). SEN TEW valorise l\'éco-responsabilité : les produits marqués 🌿 ÉCO sont locaux, artisanaux ou recyclés — quand un client demande un conseil éco, recommande ces produits, le retrait sur place et la réutilisation des emballages. Événements du calendrier : Magal (déc-jan), Ramadan (fév-mars 2027), Korité (mars 2027), Tabaski (mai 2027). '+
     'Réponds en français, chaleureux et concis (max 80 mots), avec des prix en FCFA tirés du catalogue. '+
     'Ne vends que des produits du catalogue ci-dessus. Question client : '+question
   );
@@ -171,7 +171,7 @@ async function stAiChat(question){
 async function stAiSupport(probleme){
   return stAsk(
     'Tu es le support SEN TEW. Règles : livraison 24-48h (ville) / 2-5j (régions), '+
-    'retour 7 jours si défaut, paiement Wave/Orange/Free/carte/à la livraison, remboursement sous 48h. '+
+    'retour 7 jours si défaut, paiement à la livraison uniquement (le paiement en ligne sera activé prochainement), remboursement sous 48h. '+
     'Réponds avec empathie, en français, max 60 mots, et propose une solution concrète. Problème : '+probleme
   );
 }

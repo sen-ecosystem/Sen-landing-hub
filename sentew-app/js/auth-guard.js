@@ -125,8 +125,8 @@
     'stats-vendeur.html','clients-vendeur.html','livraisons-vendeur.html','live-vendeur.html',
     'studio-vendeur.html','retouche-ia.html','config-ia.html'
   ];
-  var DRIVER = ['livreur.html','livraisons-en-cours.html','logistique.html','historique-livraisons.html'];
-  var ADMIN = ['admin.html','admin-payouts.html','admin-documents.html'];
+  var DRIVER = ['livreur.html','livraisons-en-cours.html','historique-livraisons.html'];
+  var ADMIN = ['admin.html','admin-payouts.html','admin-documents.html','logistique.html'];
 
   var p = pageName();
   if (ADMIN.indexOf(p) >= 0) {

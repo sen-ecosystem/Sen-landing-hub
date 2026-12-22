@@ -75,7 +75,7 @@ class SenTewPush {
   notifyLiveStart(seller) {
     this.notify(`🔴 ${seller.name} est en LIVE`, `Rejoignez maintenant, offres flash exclusives`, {
       tag: 'live-'+seller.id,
-      url: `/sentew-app/live.html?seller=${seller.id}`,
+      url: `/sentew-app/boutiques-live.html`,
       requireInteraction: true
     });
   }
