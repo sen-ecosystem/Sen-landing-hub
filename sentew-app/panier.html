@@ -400,8 +400,8 @@ function order(){
     city: ZONE
   };
 
-  supaWrite('orders', 'POST', payload).then(function(res){
-    var o = Array.isArray(res) ? res[0] : res;
+  supaRpc('sentew_order_create', { p_token: currentSessionToken(), p_payload: payload }).then(function(res){
+    var o = res;
     if (!o || o.code || !o.id) {
       btn.disabled = false;
       btn.innerHTML = 'Réessayer';

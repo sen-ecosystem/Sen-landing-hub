@@ -135,7 +135,16 @@ async function sha256(t){var b=await crypto.subtle.digest('SHA-256',new TextEnco
 function togglePwd(){var i=$('admPwd');var s=i.type==='password';i.type=s?'text':'password';$('eyeIco').setAttribute('data-lucide',s?'eye-off':'eye');lucide.createIcons();}
 
 /* ══════════ SESSION — UNE SEULE CLÉ : sentew_admin ══════════ */
-function saveSession(){var s=JSON.stringify({role:'admin',ts:Date.now()});sessionStorage.setItem('sentew_admin',s);localStorage.setItem('sentew_admin',s);}
+async function saveSession(){
+  var tok='';
+  try{
+    var r=await fetch(SUPA+'/rest/v1/rpc/sentew_admin_login_session',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_email:window._admEmail||'',p_password_hash:window._admHash||''})});
+    var j=await r.json();
+    if(j&&j.token) tok=j.token;
+  }catch(e){}
+  var s=JSON.stringify({role:'admin',ts:Date.now(),email:window._admEmail||'',token:tok});
+  sessionStorage.setItem('sentew_admin',s);localStorage.setItem('sentew_admin',s);
+}
 
 /* ══════════ OTP PERSISTANT (survit au rechargement de page) ══════════ */
 function saveOTP(code,exp){sessionStorage.setItem('adm_otp',JSON.stringify({code:code,exp:exp}));}
@@ -188,6 +197,7 @@ async function doLogin(){
     if(!r.ok||!Array.isArray(rows)){err('ERREUR SERVEUR ('+r.status+') : fonction admin_login indisponible.');return;}
     if(rows.length===0){await registerFail('Échec connexion admin : '+email);if(!enforceLock())err('Email ou mot de passe incorrect.');return;}
     var adm=rows[0];
+    window._admEmail=email; window._admHash=h;
     var f=getFails();f.n=0;setFails(f);
     await send2FA();
   }catch(e){err('Erreur réseau. Vérifie ta connexion.');}
@@ -241,7 +251,7 @@ function startTimer(){
   },1000);
 }
 
-function check2FA(){
+async function check2FA(){
   clearAlerts();
   var v='';
   document.querySelectorAll('.otp-box').forEach(function(b){v+=(b.value||'').trim();});
@@ -253,7 +263,7 @@ function check2FA(){
   if(v===String(OTP.code)){
     clearInterval(OTP.timerInt);
     clearOTP();
-    saveSession();
+    await saveSession();
     location.href='admin.html';
   }else{
     err('Code incorrect ('+Math.max(1,Math.ceil((OTP.exp-Date.now())/60000))+' min restantes).');

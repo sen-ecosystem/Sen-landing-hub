@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Mon Espace Vendeur - SEN TEW</title>
@@ -68,6 +69,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body>
 
@@ -165,14 +167,13 @@ function levelFromPoints(pts,hasDocs){
 
 /* ===== Chargement principal ===== */
 Promise.all([
-  fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+VENDOR_ID+'&select='+(typeof VENDOR_COLS!=='undefined'?VENDOR_COLS:'id,slug,shop_name,logo_url,category,city,country,rating,followers,is_verified,plan,created_at'),{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}}).then(function(r){return r.json()}),
-  fetch(SUPA_URL+'/rest/v1/products?vendor_id=eq.'+VENDOR_ID+'&select=id,name,price,sold_count,rating',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}}).then(function(r){return r.json()}),
-  fetch(SUPA_URL+'/rest/v1/orders?select=id,ref,tracking_code,total,status,items,city,created_at&order=created_at.desc&limit=100',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}}).then(function(r){return r.json()})
+  supaRpc('sentew_vendor_me',{}),
+  supaRpc('sentew_vendor_products',{}),
+  supaRpc('sentew_vendor_orders',{})
 ]).then(function(res){
-  var vendor=(res[0]||[])[0]||{shop_name:'Ma boutique',rating:5,followers:0,is_verified:false,commission_rate:8};
+  var vendor=(res[0]&&!res[0].error&&res[0].id)?res[0]:{shop_name:'Ma boutique',rating:5,followers:0,is_verified:false,commission_rate:8};
   var products=Array.isArray(res[1])?res[1]:[];
-  var allOrders=Array.isArray(res[2])?res[2]:[];
-  var orders=allOrders.filter(function(o){return (o.items||[]).some(function(i){return (i.vendor_id&&i.vendor_id===vendor.id)||(i.slug&&i.slug===vendor.slug)||(i.vendor&&i.vendor===vendor.shop_name);});});
+  var orders=Array.isArray(res[2])?res[2]:[];
 
   $('shopName').textContent=vendor.shop_name;
   $('shopStats').textContent='★ '+(vendor.rating||5)+' · '+(vendor.followers||0)+' abonnés · '+products.length+' produits';
@@ -269,13 +270,7 @@ function showLevelUp(){
   var u=null;
   try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user'));}catch(e){}
   if(!u||!u.email)return;
-  fetch('https://tjqkruhwmjzgfvtouqza.supabase.co/rest/v1/notifications?audience=eq.user&user_email=eq.'+encodeURIComponent(u.email)+'&is_read=eq.false&select=id',{headers:{apikey:'sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j',Authorization:'Bearer sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j'}})
-  .then(function(r){return r.json();})
-  .then(function(rows){
-    var n=(rows||[]).length;
-    var d=document.getElementById('notifDot');
-    if(d&&n>0){d.textContent=n>9?'9+':n;d.style.display='block';}
-  }).catch(function(){});
+  if(typeof loadNotifBadge==='function') loadNotifBadge('notifDot');
 })();
 </script>
   <script src="js/i18n.js"></script>

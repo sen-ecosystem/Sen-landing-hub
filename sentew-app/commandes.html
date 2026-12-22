@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Mes Commandes - SEN TEW</title>
@@ -179,19 +180,18 @@ function load(){
     document.getElementById('list').innerHTML = '<div class="empty"><i data-lucide="user" style="width:46px;color:#d1d5db"></i><h3>Connecte-toi</h3><p>Connecte-toi pour retrouver tes commandes.</p><a href="login.html?next=commandes.html">Se connecter</a></div>';
     lucide.createIcons(); return;
   }
-  supa('orders', 'select=*&client_id=eq.' + encodeURIComponent(CLIENT_ID) + '&order=created_at.desc').then(function(rows){
-    ORDERS = Array.isArray(rows) ? rows : [];
-    var ids = ORDERS.map(function(o){ return o.id; });
-    if (ids.length) {
-      supa('installments', 'select=*&order_id=in.(' + ids.join(',') + ')&order=num.asc').then(function(rows2){
-        INSTS = {};
-        (rows2 || []).forEach(function(r){
-          if (!INSTS[r.order_id]) INSTS[r.order_id] = [];
-          INSTS[r.order_id].push(r);
-        });
-        render();
-      });
-    } else render();
+  supaRpc('sentew_my_orders', { p_token: currentSessionToken() }).then(function(res){
+    if (!res || res.error) {
+      if (res && res.error === 'session') { toast('Session expirée, reconnecte-toi'); setTimeout(function(){location.href='login.html?next=commandes.html';},900); }
+      ORDERS = []; render(); return;
+    }
+    ORDERS = Array.isArray(res.orders) ? res.orders : [];
+    INSTS = {};
+    (Array.isArray(res.installments) ? res.installments : []).forEach(function(r){
+      if (!INSTS[r.order_id]) INSTS[r.order_id] = [];
+      INSTS[r.order_id].push(r);
+    });
+    render();
   });
 }
 
@@ -304,13 +304,7 @@ cartBadge();
   var u=null;
   try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user'));}catch(e){}
   if(!u||!u.email)return;
-  fetch('https://tjqkruhwmjzgfvtouqza.supabase.co/rest/v1/notifications?audience=eq.user&user_email=eq.'+encodeURIComponent(u.email)+'&is_read=eq.false&select=id',{headers:{apikey:'sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j',Authorization:'Bearer sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j'}})
-  .then(function(r){return r.json();})
-  .then(function(rows){
-    var n=Array.isArray(rows)?rows.length:0;
-    var d=document.getElementById('notifDot');
-    if(d&&n>0){d.textContent=n>9?'9+':n;d.style.display='block';}
-  }).catch(function(){});
+  if(typeof loadNotifBadge==='function') loadNotifBadge('notifDot');
 })();
 </script>
   <script src="js/i18n.js"></script> 

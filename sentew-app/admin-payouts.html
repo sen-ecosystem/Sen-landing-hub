@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Reversements vendeurs - SEN TEW Admin</title>
@@ -70,10 +71,11 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;color:#0
 
 <script>
 var METHODS = {};
+function adminToken(){try{var s=sessionStorage.getItem('sentew_admin')||localStorage.getItem('sentew_admin');var o=JSON.parse(s);return (o&&o.token)||'';}catch(e){return '';}}
 
 function load(){
-  supa('vendors', 'select=*&order=pending_balance.desc').then(function(vendors){
-    vendors = vendors || [];
+  supaRpc('sentew_admin_vendors_balances', { p_token: adminToken() }).then(function(vendors){
+    vendors = Array.isArray(vendors) ? vendors : [];
     var list = document.getElementById('list');
     var withBalance = vendors.filter(function(v){ return (v.pending_balance || 0) > 0; });
     document.getElementById('stPending').textContent = fmtPrix(withBalance.reduce(function(s,v){ return s + v.pending_balance; }, 0)) + ' F';
@@ -111,9 +113,9 @@ function load(){
     });
   });
 
-  supa('payouts', 'select=*,vendors(shop_name)&order=created_at.desc&limit=10').then(function(rows){
+  supaRpc('sentew_admin_payouts_list', { p_token: adminToken() }).then(function(rows){
     var h = document.getElementById('history');
-    if (!rows || !rows.length || rows.code) return;
+    if (!Array.isArray(rows) || !rows.length) return;
     h.innerHTML = rows.map(function(p){
       var st = p.status === 'confirmed' ? ['st-confirmed','Confirmé ✓'] : p.status === 'sent' ? ['st-sent','Envoyé'] : ['st-pending','En attente'];
       return '<div class="history-item">' +
@@ -129,13 +131,8 @@ function markSent(vendorId, amount){
   if (!confirm('Confirmer le reversement de ' + fmtPrix(amount) + ' F ?\n\nEnvoie d\'abord le virement depuis ton compte, puis valide ici.')) return;
 
   var method = METHODS[vendorId] || 'mobile_money';
-  supaWrite('payouts', 'POST', {
-    vendor_id: vendorId, amount: amount, method: method,
-    iban_or_phone: dest, status: 'sent', sent_at: new Date().toISOString(),
-    period: 'S' + Math.ceil(new Date().getDate() / 7) + '-' + new Date().getFullYear()
-  }).then(function(){
-    return supaWrite('vendors', 'PATCH', { pending_balance: 0 }, 'id=eq.' + vendorId);
-  }).then(function(){
+  supaRpc('sentew_admin_payout_mark', { p_token: adminToken(), p_vendor_id: vendorId, p_amount: amount, p_method: method, p_iban_or_phone: dest }).then(function(res){
+    if (!res || !res.ok) { toast('Reversement refuse : ' + ((res && res.error) || 'session admin requise')); return; }
     toast('✅ Reversement enregistré — le vendeur est notifié');
     load();
   });

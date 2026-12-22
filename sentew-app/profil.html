@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mon compte - SEN TEW</title>
@@ -43,6 +44,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body class="light-mode">
 
@@ -122,8 +124,8 @@ var SUPA_KEY='sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
 function toggleDarkMode(){document.body.classList.toggle('dark-mode');document.body.classList.toggle('light-mode');}
 function logout(){
   if(confirm('Se déconnecter ?')){
-    sessionStorage.removeItem('sentew_user');
-    localStorage.removeItem('sentew_user');
+    if(typeof sentewLogout==='function') sentewLogout();
+    else { sessionStorage.removeItem('sentew_user'); localStorage.removeItem('sentew_user'); }
     location.href='login.html';
   }
 }
@@ -135,18 +137,15 @@ function loadProfil(){
     document.getElementById('avInit').textContent=u.full_name.split(' ').map(function(w){return w[0];}).join('').slice(0,2).toUpperCase();}
   if(u.email)document.getElementById('pEmail').textContent=u.email;
   if(u.email){
-    fetch(SUPA_URL+'/rest/v1/notifications?audience=eq.user&user_email=eq.'+encodeURIComponent(u.email)+'&is_read=eq.false&select=id',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
-    .then(function(r){return r.json();}).then(function(rows){
-      var n=(rows||[]).length;
+    supaRpc('sentew_unread_count',{p_token:currentSessionToken()}).then(function(n){
+      n=(typeof n==='number')?n:0;
       var b=document.getElementById('badgeNotif');
-      b.textContent=n>9?'9+':n;
-      b.classList.toggle('zero',n===0);
+      if(b){b.textContent=n>9?'9+':n;b.classList.toggle('zero',n===0);}
       var d=document.getElementById('notifDot');
       if(d&&n>0){d.textContent=n>9?'9+':n;d.style.display='block';}
     }).catch(function(){});
-    fetch(SUPA_URL+'/rest/v1/orders?client_id=eq.'+encodeURIComponent(u.id||'')+'&select=total,status',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
-    .then(function(r){return r.json();}).then(function(rows){
-      rows=rows||[];
+    supaRpc('sentew_my_orders',{p_token:currentSessionToken()}).then(function(res){
+      var rows=(res&&Array.isArray(res.orders))?res.orders:[];
       document.getElementById('stCmd').textContent=rows.length;
       var tot=rows.reduce(function(s,o){return s+(o.total||0);},0);
       document.getElementById('stFcfa').textContent=tot>=1000?Math.round(tot/1000)+'k':tot;

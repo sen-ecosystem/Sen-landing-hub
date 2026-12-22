@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portefeuille — SEN TEW</title>
@@ -10,6 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body class="light-mode">
 
@@ -99,7 +101,7 @@
 
   <script src="js/i18n.js"></script>
 <script>
-const SUPA_URL="https://tjqkruhwmjzgfvtouqza.supabase.co",SUPA_KEY="sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j";
+/* SUPA_URL et SUPA_KEY fournis par js/supabase.js */
 const H={"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY,"Content-Type":"application/json"};
 async function sbGet(t,q){const r=await fetch(SUPA_URL+"/rest/v1/"+t+"?"+q,{headers:H});return r.ok?await r.json():[];}
 async function sbPost(t,b){const r=await fetch(SUPA_URL+"/rest/v1/"+t,{method:"POST",headers:Object.assign({},H,{"Prefer":"return=representation"}),body:JSON.stringify(b)});return r.ok;}
@@ -113,7 +115,7 @@ async function loadWallet(){
   const em=getEmail();
   const bal=document.getElementById("wBalance"),tx=document.getElementById("wTx");
   if(!em){bal.textContent="—";tx.innerHTML='<p style="color:#4a5a52;font-size:13px;padding:14px;margin:0">Connecte-toi pour voir ton portefeuille.</p>';return;}
-  const rows=await sbGet("wallet_transactions","select=*&user_email=eq."+encodeURIComponent(em)+"&order=created_at.desc&limit=30");
+  let rows=await supaRpc('sentew_my_wallet',{p_token:currentSessionToken()}); if(!Array.isArray(rows)) rows=[];
   let total=0,inn=0,out=0;
   rows.forEach(r=>{const a=+r.amount||0;total+=a;if(a>0)inn+=a;else out+=-a;});
   _wReal=fmt(total);bal.textContent=_wReal;

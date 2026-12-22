@@ -81,7 +81,7 @@ async function run(){
     if(!res || !res.id){ throw new Error('auth_failed'); }
     if(res.status==='suspended' || res.status==='archived'){ return showErr('Compte suspendu. Contacte le support.'); }
     if(res.status==='pending'){ return showErr('Ton compte est en cours de validation par l\u2019équipe SEN TEW (24-48h).'); }
-    var sess = {id:res.id, email:res.email||email, full_name:res.full_name||res.shop_name||fullName, role:res.role||'client', ts:Date.now()};
+    var sess = {id:res.id, email:res.email||email, full_name:res.full_name||res.shop_name||fullName, role:res.role||'client', ts:Date.now(), session_token:res.session_token||''};
     if(sess.role==='vendeur') sess.vendor_id=res.id;
     if(sess.role==='livreur') sess.driver_id=res.id;
     sessionStorage.setItem('sentew_user', JSON.stringify(sess));

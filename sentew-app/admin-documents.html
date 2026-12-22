@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Documents & Conformité - SEN TEW Admin</title>
@@ -45,6 +46,7 @@ body{background:#f0f2f5;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body>
 
@@ -73,8 +75,10 @@ body{background:#f0f2f5;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <script>
 /* Protection admin */
 var SESS=null;
-try{SESS=JSON.parse(sessionStorage.getItem('st_admin_session'))}catch(e){}
-if(!SESS||!SESS.exp||SESS.exp<Date.now()){window.location.href='login-admin.html'}
+try{SESS=JSON.parse(sessionStorage.getItem('st_admin_session')||localStorage.getItem('sentew_admin')||'null')}catch(e){}
+if(!SESS||((!SESS.exp||SESS.exp<Date.now())&&!SESS.ts&&!SESS.token)){window.location.href='login-admin.html'}
+SESS=SESS||{};
+function adminToken(){try{var s=sessionStorage.getItem('sentew_admin')||localStorage.getItem('sentew_admin');var o=JSON.parse(s);return (o&&o.token)||'';}catch(e){return '';}}
 
 lucide.createIcons();
 var SUPA_URL='https://tjqkruhwmjzgfvtouqza.supabase.co';
@@ -87,9 +91,8 @@ var DOC_ICONS={vendeur:'🏪',livreur:'🛵'};
 
 async function load(){
   try{
-    var r=await fetch(SUPA_URL+'/rest/v1/kyc_documents?select=*&order=created_at.desc&limit=200',{
-      headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}});
-    DOCS=await r.json()||[];
+    var r=await supaRpc('sentew_admin_kyc_list',{p_token:adminToken()});
+    DOCS=Array.isArray(r)?r:[];
   }catch(e){DOCS=[]}
   render();
 }
@@ -145,21 +148,16 @@ async function decide(gi,decision){
     if(reason===null)return;
   }
   if(!confirm((decision==='validated'?'✓ Valider TOUS les documents de '+g.name+' ?':'✗ Refuser le dossier de '+g.name+' ?')))return;
-  for(var i=0;i<g.docs.length;i++){
-    await fetch(SUPA_URL+'/rest/v1/kyc_documents?id=eq.'+g.docs[i].id,{
-      method:'PATCH',
-      headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({status:decision,rejection_reason:reason||null,verified_by:SESS.email,verified_at:new Date().toISOString()})
-    }).catch(function(){});
-  }
-  /* Si vendeur validé → badge vérifié (Xeweul) */
-  if(decision==='validated'&&g.type==='vendeur'){
-    await fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+g.docs[0].subject_id,{
-      method:'PATCH',
-      headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({is_verified:true,commission_rate:5.00})
-    }).catch(function(){});
-  }
+  var res=await supaRpc('sentew_admin_kyc_decide',{
+    p_token:adminToken(),
+    p_doc_ids:g.docs.map(function(d){return d.id;}),
+    p_status:decision,
+    p_reason:reason||null,
+    p_verified_by:(SESS&&SESS.email)||'admin',
+    p_subject_type:g.type,
+    p_subject_id:g.docs[0]?g.docs[0].subject_id:null
+  });
+  if(!res||!res.ok){ alert('Action refusee : session admin requise.'); return; }
   alert(decision==='validated'?'✅ Dossier validé !\n\n'+g.name+' est notifié.'+(g.type==='vendeur'?'\nBadge ✓ activé + commission 5% (Xeweul).':''):'Dossier refusé. '+g.name+' est notifié avec la raison.');
   load();
 }

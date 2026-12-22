@@ -156,7 +156,7 @@ async function doLogin(){
     /* 1) Clients (table users) : vérification sécurisée côté serveur */
     var u=await loginAsClient(field,idValue,hash);
     if(u){
-      var uu0={id:u.id,email:u.email||'',full_name:u.full_name||u.shop_name||'',role:'client',ts:Date.now()};
+      var uu0={id:u.id,email:u.email||'',full_name:u.full_name||u.shop_name||'',role:'client',ts:Date.now(),session_token:u.session_token||''};
       sessionStorage.setItem('sentew_user',JSON.stringify(uu0));
       localStorage.setItem('sentew_user',JSON.stringify(uu0));
       location.href=nextUrl();
@@ -169,7 +169,7 @@ async function doLogin(){
       if(!staff.password_ok){btn.disabled=false;btn.textContent='Se connecter';return err('Mot de passe incorrect.');}
       if(staff.status==='pending'){btn.disabled=false;btn.textContent='Se connecter';return err('Ton compte est en cours de validation par l\'équipe SEN TEW (24-48h).');}
       if(staff.status==='suspended'||staff.status==='archived'){btn.disabled=false;btn.textContent='Se connecter';return err('Compte suspendu. Contacte le support.');}
-      var su={id:staff.id,email:staff.email||'',full_name:staff.full_name||staff.shop_name||'',role:staff.role||'vendeur',ts:Date.now()};
+      var su={id:staff.id,email:staff.email||'',full_name:staff.full_name||staff.shop_name||'',role:staff.role||'vendeur',ts:Date.now(),session_token:staff.session_token||''};
       if(su.role==='vendeur')su.vendor_id=staff.id; else su.driver_id=staff.id;
       sessionStorage.setItem('sentew_user',JSON.stringify(su));
       localStorage.setItem('sentew_user',JSON.stringify(su));

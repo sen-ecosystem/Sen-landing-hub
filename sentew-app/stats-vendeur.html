@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Mes Statistiques - SEN TEW Vendeur</title>
@@ -53,6 +54,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body>
 
@@ -117,11 +119,10 @@ $('periodBar').addEventListener('click',function(e){
 });
 
 Promise.all([
-  fetch(SUPA_URL+'/rest/v1/orders?select=id,total,status,created_at,items&order=created_at.desc&limit=200',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}}).then(function(r){return r.json()}),
-  fetch(SUPA_URL+'/rest/v1/products?vendor_id=eq.'+VENDOR_ID+'&select=id,name,price,sold_count,rating,rating_5,rating_4,rating_3,rating_2,rating_1,images&order=sold_count.desc',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}}).then(function(r){return r.json()})
+  supaRpc('sentew_vendor_orders',{}),
+  supaRpc('sentew_vendor_products',{})
 ]).then(function(res){
-  var all=Array.isArray(res[0])?res[0]:[];
-  ORDERS=all.filter(function(o){return (o.items||[]).some(function(i){return (i.vendor_id&&i.vendor_id===VENDOR_ID)||(USER.slug&&i.slug===USER.slug);});});
+  ORDERS=Array.isArray(res[0])?res[0]:[];
   PRODUCTS=Array.isArray(res[1])?res[1]:[];
   render();
 }).catch(function(){

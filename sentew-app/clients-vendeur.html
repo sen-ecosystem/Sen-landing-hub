@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Mes Clients - SEN TEW Vendeur</title>
@@ -60,6 +61,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body>
 
@@ -126,12 +128,9 @@ var VENDOR_ID=(ME&&(ME.vendor_id||ME.id))||null;
 if(!VENDOR_ID){location.replace('login.html?next=clients-vendeur.html');}
 
 /* Charge les commandes du vendeur connecté et construit les profils clients */
-fetch(SUPA_URL+'/rest/v1/orders?select=client_id,total,status,created_at,items&order=created_at.desc&limit=300',{
-  headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
-.then(function(r){return r.json()})
+supaRpc('sentew_vendor_orders',{p_token:currentSessionToken()})
 .then(function(orders){
   orders=Array.isArray(orders)?orders:[];
-  orders=orders.filter(function(o){return (o.items||[]).some(function(i){return (i.vendor_id&&i.vendor_id===VENDOR_ID)||(ME.slug&&i.slug===ME.slug);});});
   return buildClients(orders);
 })
 .then(function(){
@@ -156,7 +155,7 @@ function buildClients(orders){
   var ids=Object.keys(map);
   if(!ids.length){CLIENTS=[];return Promise.resolve()}
   /* Récupère les infos clients */
-  return fetch(SUPA_URL+'/rest/v1/rpc/sentew_users_public',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_ids:ids})}).then(function(r){return r.json();})
+  return supaRpc('sentew_users_public',{p_token:currentSessionToken(),p_ids:ids})
   .then(function(users){
     CLIENTS=(users||[]).map(function(u){
       var m=map[u.id]||{count:0,total:0};

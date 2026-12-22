@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Mes Produits - SEN TEW</title>
@@ -137,8 +138,8 @@ function load(){
   pv.then(function(v){
     if (!v) { document.getElementById('list').innerHTML = '<div class="empty">Vendeur introuvable</div>'; return; }
     VENDOR = v;
-    supa('products', 'select=*&vendor_id=eq.' + v.id + '&order=created_at.desc').then(function(rows){
-      PRODS = rows || [];
+    supaRpc('sentew_vendor_products', { p_token: currentSessionToken() }).then(function(rows){
+      PRODS = Array.isArray(rows) ? rows : [];
       var actifs = PRODS.filter(function(p){ return p.is_active; });
       document.getElementById('msTotal').textContent = actifs.length;
       document.getElementById('msSold').textContent = PRODS.reduce(function(s,p){ return s + (p.sold_count||0); }, 0);
@@ -207,7 +208,8 @@ function boost(pid){
 }
 
 function toggleActive(pid, on){
-  supaWrite('products', 'PATCH', { is_active: on }, 'id=eq.' + pid).then(function(){
+  supaRpc('sentew_product_toggle', { p_token: currentSessionToken(), p_product_id: pid, p_is_active: on }).then(function(ok){
+    if (!ok) { toast('Action impossible'); return; }
     toast(on ? '✓ Produit remis en ligne' : '⏸ Produit retiré de la vente');
     load();
   });

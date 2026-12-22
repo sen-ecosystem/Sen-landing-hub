@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Paramètres Boutique - SEN TEW Vendeur</title>
@@ -68,6 +69,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body>
 
@@ -213,12 +215,9 @@ if(!VENDOR_ID){location.replace('login.html?next='+encodeURIComponent(location.p
 var NEW_LOGO_URL=null;
 
 /* Charger les données actuelles */
-fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+VENDOR_ID+'&select=id,slug,shop_name,logo_url,category,city,country,rating,followers,is_verified,plan,created_at,description,banner_url,phone,rccm_number,default_carrier',{
-  headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
-.then(function(r){return r.json()})
-.then(function(rows){
-  if(!rows||!rows.length)return;
-  var v=rows[0];
+supaRpc('sentew_vendor_me',{})
+.then(function(v){
+  if(!v||!v.id)return;
   $('pShopName').value=v.shop_name||'';
   $('pDesc').value=v.description||'';
   $('pCity').value=v.city||'';
@@ -271,11 +270,11 @@ $('rccmBtn').onclick=function(){
   fetch(SUPA_URL+'/rest/v1/rpc/sentew_vendor_update',{
     method:'POST',
     headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({p_vendor:VENDOR_ID,p_rccm:rccm})
-  }).then(function(){
+    body:JSON.stringify({p_token:currentSessionToken(),p_vendor:VENDOR_ID,p_rccm:rccm})
+  }).then(function(r){ return r.json().then(function(ok){ if(!ok){ alert('Session expirée, reconnecte-toi.'); return; }
     alert('✅ Demande envoyée !\n\nTon numéro est en vérification par l\'administration.\nTu seras notifié dans Messages sous 24h.\n\nSi valide → tu passes Xeweul ✓ immédiatement.');
     $('pRccm').value='';
-  }).catch(function(){
+  }); }).catch(function(){
     alert('Erreur réseau. Réessaie.');
   });
 };
@@ -289,18 +288,20 @@ $('saveBtn').onclick=function(){
     method:'POST',
     headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
     body:JSON.stringify({
-      p_vendor:VENDOR_ID,p_shop_name:name,p_description:$('pDesc').value.trim(),p_city:$('pCity').value.trim(),
+      p_token:currentSessionToken(),p_vendor:VENDOR_ID,p_shop_name:name,p_description:$('pDesc').value.trim(),p_city:$('pCity').value.trim(),
       p_phone:$('pPayPhone').value.replace(/\s/g,''),p_default_carrier:document.getElementById('pPayMethod').value
     })
   })
   .then(function(r){
+    return r.json().then(function(ok){
     btn.disabled=false;btn.innerHTML='<i data-lucide="save"></i>Enregistrer les modifications';lucide.createIcons();
-    if(r.ok){
+    if(r.ok&&ok){
       $('savedBox').classList.add('show');
       setTimeout(function(){$('savedBox').classList.remove('show')},3000);
     }else{
-      alert('Erreur ('+r.status+'). Réessaie.');
+      alert('Session expirée ou enregistrement refusé. Reconnecte-toi et réessaie.');
     }
+    });
   })
   .catch(function(){
     btn.disabled=false;btn.innerHTML='<i data-lucide="save"></i>Enregistrer les modifications';lucide.createIcons();

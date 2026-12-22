@@ -153,10 +153,9 @@ async function doRegister(){
     var rows=await r.json();
     if(!Array.isArray(rows)||!rows.length){btn.disabled=false;btn.textContent='Créer mon compte';return err('Un compte existe déjà avec cet email. Connecte-toi !');}
     var u=rows[0];
-    var sess={id:u.id,email:email,full_name:nom,role:'client',ts:Date.now()};
+    var sess={id:u.id,email:email,full_name:nom,role:'client',ts:Date.now(),session_token:u.session_token||''};
     sessionStorage.setItem('sentew_user',JSON.stringify(sess));
     localStorage.setItem('sentew_user',JSON.stringify(sess));
-    fetch(SUPA_URL+'/rest/v1/notifications',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({audience:'admin',user_email:email,type:'new_client',title:'Nouveau client inscrit',message:nom+' ('+email+') vient de créer un compte.'})}).catch(function(){});
     err('');
     document.getElementById('formZone').style.display='none';
     document.getElementById('okZone').style.display='block';

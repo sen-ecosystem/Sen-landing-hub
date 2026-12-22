@@ -26,6 +26,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body class="light-mode">
 
@@ -78,13 +79,13 @@
     if(desc.length<10){alert('Décris le problème (10 caractères minimum).');return;}
     var u=null; try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||'null');}catch(e){}
     var code='SL-'+Date.now().toString(36).toUpperCase();
-    fetch(SUPA_URL+'/rest/v1/disputes',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({
-      code:code, order_id:null, user_email:(u&&u.email)||'', type:'signalement_livreur',
+    supaRpc('sentew_dispute_create',{p_token:currentSessionToken(),p_payload:{
+      code:code, order_id:null, type:'signalement_livreur',
       details:'Livreur : '+document.getElementById('sLivreur').value+' — '+document.getElementById('sType').value+' — '+desc,
       status:'ouvert', amount:0
-    })}).then(function(r){
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      alert('✅ Signalement enregistré ('+code+'). L\'équipe SEN TEW revient vers toi sous 24h.');
+    }}).then(function(res){
+      if(!res||!res.ok) throw new Error('refus');
+      alert('✅ Signalement enregistré ('+(res.code||code)+'). L\'équipe SEN TEW revient vers toi sous 24h.');
       location.href='support.html';
     }).catch(function(){ alert('❌ Enregistrement impossible. Réessaie ou contacte le support.'); });
   }

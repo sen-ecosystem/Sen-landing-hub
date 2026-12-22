@@ -77,14 +77,13 @@ function render(){
   if(!REVIEWS.length){box.innerHTML='<div class="empty">Aucun avis publié pour le moment.<br>Les avis apparaissent après une commande livrée.</div>';lucide.createIcons();return;}
   box.innerHTML=REVIEWS.map(function(r){
     var d=r.created_at?new Date(r.created_at).toLocaleDateString('fr-FR'):'';
-    return '<div class="review-card"><div class="head"><span class="who">'+esc(maskEmail(r.user_email))+'</span><span class="date">'+d+'</span></div><div class="stars">'+stars(r.rating)+'</div><div style="font-size:13px;line-height:1.5;margin-top:6px">'+esc(r.comment||'')+'</div></div>';
+    return '<div class="review-card"><div class="head"><span class="who">'+esc(r.author||maskEmail(r.user_email))+'</span><span class="date">'+d+'</span></div><div class="stars">'+stars(r.rating)+'</div><div style="font-size:13px;line-height:1.5;margin-top:6px">'+esc(r.comment||'')+'</div></div>';
   }).join('');
   lucide.createIcons();
 }
 async function load(){
   try{
-    var r=await fetch(SUPA_URL+'/rest/v1/reviews?select=rating,comment,user_email,created_at&order=created_at.desc&limit=50',{headers:H});
-    var rows=await r.json();
+    var rows=await supaRpc('sentew_reviews_public',{p_limit:50});
     REVIEWS=Array.isArray(rows)?rows:[];
   }catch(e){REVIEWS=[];}
   render();
@@ -98,8 +97,8 @@ async function writeReview(){
   if(!(n>=1&&n<=5)){alert('Choisis une note entre 1 et 5.');return;}
   var txt=prompt('Ton avis :');
   if(!txt||txt.trim().length<5){return;}
-  var r=await fetch(SUPA_URL+'/rest/v1/reviews',{method:'POST',headers:H,body:JSON.stringify({user_email:u.email,rating:n,comment:txt.trim(),created_at:new Date().toISOString()})});
-  if(!r.ok){alert('Envoi impossible. Réessaie.');return;}
+  var r=await supaRpc('sentew_review_add',{p_token:currentSessionToken(),p_rating:n,p_comment:txt.trim()});
+  if(!r||!r.ok){alert('Envoi impossible. Réessaie.');return;}
   alert('Merci ! Ton avis est publié.');
   load();
 }

@@ -9,6 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body class="light-mode">
 
@@ -123,10 +124,12 @@ function submitSignalement(ev){
   if(desc.length<10){alert('Décris la situation (10 caractères minimum).');return;}
   var u=null;try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||'null');}catch(e){}
   var code='SIG-'+Date.now().toString(36).toUpperCase();
-  fetch(SUPA_URL+'/rest/v1/disputes',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({
-    code:code,order_id:null,user_email:(u&&u.email)||'',type:'signalement_livreur',details:'Motif : '+m.value+' — '+desc,status:'ouvert',amount:0
-  })}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);alert('✅ Signalement enregistré. Numéro de dossier : '+code);location.href='profil.html';})
-  .catch(function(){alert('❌ Envoi impossible. Réessaie ou contacte le support.');});
+  supaRpc('sentew_dispute_create',{p_token:currentSessionToken(),p_payload:{
+    code:code,order_id:null,type:'signalement_livreur',details:'Motif : '+m.value+' — '+desc,status:'ouvert',amount:0
+  }}).then(function(res){
+    if(!res||!res.ok) throw new Error('refus');
+    alert('✅ Signalement enregistré. Numéro de dossier : '+(res.code||code));location.href='profil.html';
+  }).catch(function(){alert('❌ Envoi impossible. Réessaie ou contacte le support.');});
 }
 </script>
   <script src="js/buttons-audit.js?v=51"></script>

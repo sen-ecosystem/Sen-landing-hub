@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Livreur - SEN TEW</title>
@@ -165,8 +166,8 @@ function setTab(t, el){
 
 function load(){
   if(!DRIVER_ID) return;
-  supa('orders', 'select=*&order=created_at.desc').then(function(rows){
-    ORDERS = rows || [];
+  supaRpc('sentew_driver_orders', { p_token: currentSessionToken() }).then(function(rows){
+    ORDERS = Array.isArray(rows) ? rows : [];
     var mine = ORDERS.filter(function(o){ return o.driver_id === DRIVER_ID; });
     document.getElementById('stToday').textContent = mine.filter(function(o){ return o.status !== 'delivered' && o.status !== 'cancelled'; }).length;
     document.getElementById('stDone').textContent = mine.filter(function(o){ return o.status === 'delivered'; }).length;
@@ -242,21 +243,19 @@ function sendGPS(){
   if (!navigator.geolocation || !DRIVER_ID) return Promise.resolve(null);
   return new Promise(function(resolve){
     navigator.geolocation.getCurrentPosition(function(pos){
-      fetch(SUPA_URL+'/rest/v1/rpc/sentew_driver_location',{
-        method:'POST',
-        headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
-        body:JSON.stringify({p_driver:DRIVER_ID,p_lat:pos.coords.latitude,p_lng:pos.coords.longitude})
-      }).catch(function(){});
+      supaRpc('sentew_driver_location', { p_token: currentSessionToken(), p_lat: pos.coords.latitude, p_lng: pos.coords.longitude }).catch(function(){});
       resolve(pos.coords);
     }, function(){ resolve(null); }, {timeout: 8000});
   });
 }
+function logEvent(orderId, status, note){ /* les evenements sont enregistres par les RPC serveur */ }
 
-function logEvent(orderId, status, note){
-  sendGPS().then(function(c){
-    supaWrite('order_events', 'POST', {
-      order_id: orderId, status: status, actor: 'driver',
-      note: note, lat: c ? c.latitude : null, lng: c ? c.longitude : null
+function driverUpdate(orderId, status, code, note){
+  return sendGPS().then(function(c){
+    return supaRpc('sentew_driver_update', {
+      p_token: currentSessionToken(), p_order_id: orderId, p_status: status,
+      p_code: code || null, p_lat: c ? c.latitude : null, p_lng: c ? c.longitude : null,
+      p_note: note || null
     });
   });
 }
@@ -267,11 +266,7 @@ function startGpsSharing(driverId){
   if(!navigator.geolocation){alert('⚠️ Active le GPS de ton téléphone pour recevoir des courses.');return}
   if(gpsWatch)navigator.geolocation.clearWatch(gpsWatch);
   gpsWatch=navigator.geolocation.watchPosition(function(pos){
-    fetch(SUPA_URL+'/rest/v1/rpc/sentew_driver_location',{
-      method:'POST',
-      headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({p_driver:driverId,p_lat:pos.coords.latitude,p_lng:pos.coords.longitude})
-    }).catch(function(){});
+    supaRpc('sentew_driver_location', { p_token: currentSessionToken(), p_lat: pos.coords.latitude, p_lng: pos.coords.longitude }).catch(function(){});
   },function(){
     alert('⚠️ GPS refusé. Le client ne peut pas te suivre — active la localisation.');
   },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
@@ -282,8 +277,8 @@ function stopGpsSharing(){
 
 /* ===== Actions ===== */
 function accept(orderId){
-  supaWrite('orders', 'PATCH', { driver_id: DRIVER_ID }, 'id=eq.' + orderId).then(function(){
-    logEvent(orderId, 'confirmed', 'Course acceptée par '+(ME&&ME.full_name?ME.full_name:'le livreur'));
+  supaRpc('sentew_driver_accept', { p_token: currentSessionToken(), p_order_id: orderId }).then(function(ok){
+    if (!ok) { toast('❌ Course déjà prise ou indisponible'); load(); return; }
     toast('✅ Course acceptée ! Va chez le vendeur.');
     load();
   });
@@ -323,9 +318,9 @@ function startCamera(){
 function onScanned(text){
   if (SCAN_MODE === 'pickup' &&
       (text === SCAN_ORDER.tracking_code || text === SCAN_ORDER.pickup_code)) {
-    doPickup();
+    doPickup(text);
   } else if (SCAN_MODE === 'delivery' && text === SCAN_ORDER.delivery_code) {
-    doDeliver();
+    doDeliver(text);
   } else {
     document.getElementById('mErr').textContent = '❌ Mauvais colis ! Vérifie le code ' + (SCAN_ORDER.tracking_code || '');
   }
@@ -334,10 +329,10 @@ function onScanned(text){
 function validateCode(){
   var val = document.getElementById('mInput').value.trim().toUpperCase();
   if (SCAN_MODE === 'pickup') {
-    if (val === SCAN_ORDER.pickup_code || val === SCAN_ORDER.tracking_code) doPickup();
+    if (val === SCAN_ORDER.pickup_code || val === SCAN_ORDER.tracking_code) doPickup(val);
     else document.getElementById('mErr').textContent = '❌ Code incorrect, redemande au vendeur';
   } else {
-    if (val === SCAN_ORDER.delivery_code) doDeliver();
+    if (val === SCAN_ORDER.delivery_code) doDeliver(val);
     else document.getElementById('mErr').textContent = '❌ Code incorrect, redemande au client';
   }
 }
@@ -347,9 +342,9 @@ function closeModal(){
   document.getElementById('modal').classList.remove('show');
 }
 
-function doPickup(){
-  supaWrite('orders', 'PATCH', { status: 'picked_up', picked_up_at: new Date().toISOString() }, 'id=eq.' + SCAN_ORDER.id).then(function(){
-    logEvent(SCAN_ORDER.id, 'picked_up', 'Colis récupéré chez le vendeur');
+function doPickup(code){
+  driverUpdate(SCAN_ORDER.id, 'picked_up', code, 'Colis récupéré chez le vendeur').then(function(res){
+    if (!res || !res.ok) { document.getElementById('mErr').textContent = '❌ Code refusé par le serveur'; return; }
     closeModal();
     toast('📦 Colis récupéré ! Touche « En route » en partant.');
     load();
@@ -357,16 +352,16 @@ function doPickup(){
 }
 
 function goTransit(orderId){
-  supaWrite('orders', 'PATCH', { status: 'in_transit', in_transit_at: new Date().toISOString() }, 'id=eq.' + orderId).then(function(){
-    logEvent(orderId, 'in_transit', 'En route vers le client');
+  driverUpdate(orderId, 'in_transit', null, 'En route vers le client').then(function(res){
+    if (!res || !res.ok) { toast('❌ Action impossible'); return; }
     toast('🛵 En route ! Le client voit ta position.');
     load();
   });
 }
 
-function doDeliver(){
-  supaWrite('orders', 'PATCH', { status: 'delivered', delivered_at: new Date().toISOString() }, 'id=eq.' + SCAN_ORDER.id).then(function(){
-    logEvent(SCAN_ORDER.id, 'delivered', 'Livré et confirmé par code client');
+function doDeliver(code){
+  driverUpdate(SCAN_ORDER.id, 'delivered', code, 'Livré et confirmé par code client').then(function(res){
+    if (!res || !res.ok) { document.getElementById('mErr').textContent = '❌ Code livraison refusé par le serveur'; return; }
     closeModal();
     toast('🎉 Livraison confirmée ! +1 000 F de gain.');
     load();
@@ -382,13 +377,7 @@ lucide.createIcons();
   var u=null;
   try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user'));}catch(e){}
   if(!u||!u.email)return;
-  fetch('https://tjqkruhwmjzgfvtouqza.supabase.co/rest/v1/notifications?audience=eq.user&user_email=eq.'+encodeURIComponent(u.email)+'&is_read=eq.false&select=id',{headers:{apikey:'sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j',Authorization:'Bearer sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j'}})
-  .then(function(r){return r.json();})
-  .then(function(rows){
-    var n=(rows||[]).length;
-    var d=document.getElementById('notifDot');
-    if(d&&n>0){d.textContent=n>9?'9+':n;d.style.display='block';}
-  }).catch(function(){});
+  if(typeof loadNotifBadge==='function') loadNotifBadge('notifDot');
 })();
 </script>
   <script src="js/i18n.js"></script>

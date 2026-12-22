@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Remboursement - SEN TEW</title>
@@ -9,6 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body class="light-mode">
 
@@ -63,7 +65,7 @@
 
 <script>
 lucide.createIcons();
-const SUPA_URL="https://tjqkruhwmjzgfvtouqza.supabase.co",SUPA_KEY="sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j";
+/* SUPA_URL et SUPA_KEY fournis par js/supabase.js */
 const H={"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY,"Content-Type":"application/json"};
 async function sbGet(t,q){const r=await fetch(SUPA_URL+"/rest/v1/"+t+"?"+q,{headers:H});return r.ok?await r.json():[];}
 async function sbPost(t,b){const r=await fetch(SUPA_URL+"/rest/v1/"+t,{method:"POST",headers:Object.assign({},H,{"Prefer":"return=representation"}),body:JSON.stringify(b)});return r.ok;}
@@ -77,7 +79,7 @@ async function loadOrders(){
   let u=null;try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||'null');}catch(e){}
   if(!u||!u.id){box.innerHTML='<p style="color:#7f1d1d;font-size:13px">Connecte-toi d abord (Profil) pour voir tes commandes.</p>';return;}
   let o=[];
-  try{o=await sbGet("orders","select=*&client_id=eq."+encodeURIComponent(u.id)+"&order=created_at.desc&limit=20");}catch(e){}
+  try{var _mo=await supaRpc('sentew_my_orders',{p_token:currentSessionToken()});o=(_mo&&Array.isArray(_mo.orders))?_mo.orders:[];}catch(e){}
   if(!o.length){box.innerHTML='<p style="color:#4a5a52;font-size:13px">Aucune commande trouvée. Le remboursement concerne une commande livrée sous 48 h.</p>';return;}
   box.innerHTML=o.map(function(x){const code=x.tracking_code||x.code||(""+x.id);const title=(x.items&&x.items[0]&&(x.items[0].name||x.items[0].title))||x.product_name||"Commande";const amt=x.total||x.amount||0;
    return '<div class="setting-row" data-id="'+x.id+'" data-code="'+code+'" data-amt="'+(+amt)+'" onclick="selOrder(this)" style="cursor:pointer"><div><strong>Commande #'+code+'</strong><br><small>'+title+' — '+fmt(amt)+'</small></div><i data-lucide="chevron-right"></i></div>';}).join("");
@@ -92,11 +94,9 @@ async function submitRefund(){
   if(desc.trim().length<10){toast("Décris le problème (10 caractères min).",false);return;}
   const em=getEmail();if(!em){toast("Connecte-toi d abord.",false);return;}
   const code="RB-"+Date.now().toString(36).toUpperCase();
-  const ok=await sbPost("disputes",{code:code,order_id:/^[0-9a-f-]{36}$/i.test(SEL.id||'')?SEL.id:null,tracking_code:SEL.code,user_email:em,type:"remboursement",details:motif+" — "+desc,amount:SEL.amt,status:"ouvert"});
-  if(!ok){toast("Envoi impossible. Écris à contact@sen-ecosystem.com",false);return;}
-  try{await sbPost("notifications",{user_email:"admin",audience:"admin",title:"Demande de remboursement "+code,message:"Commande "+SEL.code+" · "+fmt(SEL.amt)+" · "+motif,is_read:false,created_at:new Date().toISOString()});}catch(e){}
-  try{await sbPost("notifications",{user_email:em,audience:"user",title:"Remboursement "+code+" reçu",message:"Traitement sous 48 h ouvrées. Le livreur retirera le colis (scan QR) si retour nécessaire.",is_read:false,created_at:new Date().toISOString()});}catch(e){}
-  toast("Demande "+code+" envoyée. Traitement sous 48 h ouvrées.");
+  const res=await supaRpc("sentew_dispute_create",{p_token:currentSessionToken(),p_payload:{code:code,order_id:/^[0-9a-f-]{36}$/i.test(SEL.id||'')?SEL.id:null,tracking_code:SEL.code,type:"remboursement",details:motif+" — "+desc,amount:SEL.amt,status:"ouvert"}});
+  if(!res||!res.ok){toast("Envoi impossible. Écris à contact@sen-ecosystem.com",false);return;}
+  toast("Demande "+(res.code||code)+" envoyée. Traitement sous 48 h ouvrées.");
   setTimeout(function(){location.href="commandes.html";},1800);
 }
 document.addEventListener("DOMContentLoaded",loadOrders);

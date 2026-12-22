@@ -274,13 +274,7 @@ cartBadge();
   var u=null;
   try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user'));}catch(e){}
   if(!u||!u.email)return;
-  fetch('https://tjqkruhwmjzgfvtouqza.supabase.co/rest/v1/notifications?audience=eq.user&user_email=eq.'+encodeURIComponent(u.email)+'&is_read=eq.false&select=id',{headers:{apikey:'sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j',Authorization:'Bearer sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j'}})
-  .then(function(r){return r.json();})
-  .then(function(rows){
-    var n=(rows||[]).length;
-    var d=document.getElementById('notifDot');
-    if(d&&n>0){d.textContent=n>9?'9+':n;d.style.display='block';}
-  }).catch(function(){});
+  if(typeof loadNotifBadge==='function') loadNotifBadge('notifDot');
 })();
 </script>
 <script>

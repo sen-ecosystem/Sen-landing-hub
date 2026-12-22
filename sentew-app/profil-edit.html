@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Modifier mon profil - SEN TEW</title>
@@ -70,7 +71,7 @@ async function saveProfile(ev){
   var addr=document.getElementById('fAddress').value.trim();
   if(name.length<2){show('Nom trop court.',false);return;}
   try{
-    var r=await fetch(SUPA_URL+'/rest/v1/rpc/sentew_update_profile',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_id:ME.id,p_full_name:name,p_phone:phone,p_city:city,p_address:addr})});
+    var r=await fetch(SUPA_URL+'/rest/v1/rpc/sentew_update_profile',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:currentSessionToken(),p_id:ME.id,p_full_name:name,p_phone:phone,p_city:city,p_address:addr})});
     var ok=await r.json().catch(function(){return false;});
     if(!r.ok||ok===false){show('Enregistrement impossible. Réessaie.',false);return;}
     ME.full_name=name;ME.phone=phone;ME.city=city;ME.address=addr;

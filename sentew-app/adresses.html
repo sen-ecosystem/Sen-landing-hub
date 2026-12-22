@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mes adresses — SEN TEW</title>
@@ -64,9 +65,10 @@
 <script src="js/dark-mode.js?v=50"></script>
 <script>lucide.createIcons();</script>
 <script src="js/buttons-audit.js?v=51"></script>
+<script src="js/supabase.js"></script>
 <script src="js/i18n.js"></script>
 <script>
-const SUPA_URL="https://tjqkruhwmjzgfvtouqza.supabase.co",SUPA_KEY="sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j";
+/* SUPA_URL et SUPA_KEY fournis par js/supabase.js */
 const H={"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY,"Content-Type":"application/json"};
 async function sbGet(t,q){const r=await fetch(SUPA_URL+"/rest/v1/"+t+"?"+q,{headers:H});return r.ok?await r.json():[];}
 async function sbPost(t,b){const r=await fetch(SUPA_URL+"/rest/v1/"+t,{method:"POST",headers:Object.assign({},H,{"Prefer":"return=representation"}),body:JSON.stringify(b)});return r.ok;}
@@ -81,7 +83,7 @@ function iconFor(l){l=(l||'').toLowerCase();for(const k in ICONS){if(l.indexOf(k
 async function loadAddr(){
   const em=getEmail(),box=document.getElementById("addrList");
   if(!em){box.innerHTML='<p style="color:#7f1d1d;font-size:13px;padding:0 16px">Connecte-toi (Profil) pour gérer tes adresses.</p>';return;}
-  const a=await sbGet("addresses","select=*&user_email=eq."+encodeURIComponent(em)+"&order=is_default.desc,created_at.asc");
+  let a=await supaRpc("sentew_my_addresses",{p_token:currentSessionToken()}); if(!Array.isArray(a)) a=[];
   if(!a.length){box.innerHTML='<p style="color:#4a5a52;font-size:13px;padding:0 16px">Aucune adresse enregistrée. Touche + pour en ajouter une.</p>';return;}
   box.innerHTML=a.map(x=>
    '<article class="card-adresse" style="margin-bottom:12px">'
@@ -120,25 +122,20 @@ async function saveAddr(){
     city:document.getElementById('fCity').value.trim(),phone:document.getElementById('fPhone').value.trim()};
   if(!d.name||!d.street||!d.city){toast('Nom, rue et ville sont obligatoires.',false);return;}
   let ok;
-  if(id){ok=await sbPatch('addresses','id=eq.'+id,d);}
-  else{
-    const existing=await sbGet('addresses','select=id&user_email=eq.'+encodeURIComponent(em)+'&limit=1');
-    if(!existing.length)d.is_default=true;
-    ok=await sbPost('addresses',d);
-  }
+  var res=await supaRpc('sentew_address_save',{p_token:currentSessionToken(),p_id:id||null,p_payload:d});
+  ok=!!(res&&!res.error);
   if(ok){toast('Adresse enregistrée.');closeForm();loadAddr();}
   else toast('Erreur d enregistrement. Réessaie.',false);
 }
 
 async function setDefault(id){
   const em=getEmail();
-  await sbPatch('addresses','user_email=eq.'+encodeURIComponent(em),{is_default:false});
-  const ok=await sbPatch('addresses','id=eq.'+id,{is_default:true});
+  const ok=await supaRpc('sentew_address_set_default',{p_token:currentSessionToken(),p_id:id});
   if(ok){toast('Adresse par défaut mise à jour.');loadAddr();}
 }
 async function delAddr(id){
   if(!confirm('Supprimer cette adresse ?'))return;
-  const ok=await sbDel('addresses','id=eq.'+id);
+  const ok=await supaRpc('sentew_address_delete',{p_token:currentSessionToken(),p_id:id});
   if(ok){toast('Adresse supprimée.');loadAddr();}
 }
 

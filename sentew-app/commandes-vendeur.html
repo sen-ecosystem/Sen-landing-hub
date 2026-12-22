@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Commandes - Espace Vendeur</title>
@@ -176,11 +177,8 @@ function load(manual){
   pv.then(function(v){
     if (!v) { document.getElementById('list').innerHTML = '<div class="empty">Vendeur introuvable</div>'; return; }
     VENDOR = v;
-    supa('orders', 'select=*&order=created_at.desc&limit=50').then(function(rows){
-      // Commandes contenant un produit de CE vendeur
-      ORDERS = (Array.isArray(rows)?rows:[]).filter(function(o){
-        return (o.items || []).some(function(i){ return (i.slug && i.slug === v.slug) || (i.vendor_id && i.vendor_id === v.id) || (i.vendor && i.vendor === v.shop_name); });
-      });
+    supaRpc('sentew_vendor_orders', { p_token: currentSessionToken() }).then(function(rows){
+      ORDERS = Array.isArray(rows) ? rows : [];
       document.getElementById('msNew').textContent  = ORDERS.filter(function(o){ return o.status==='confirmed'; }).length;
       document.getElementById('msPrep').textContent = ORDERS.filter(function(o){ return o.status==='preparing'; }).length;
       document.getElementById('msShip').textContent = ORDERS.filter(function(o){ return o.status==='picked_up'||o.status==='in_transit'; }).length;
@@ -238,8 +236,8 @@ function render(){
 
 // Statut : confirmed → preparing
 function setStatus(id, status){
-  supaWrite('orders', 'PATCH', { status: status }, 'id=eq.' + id).then(function(){
-    supaWrite('order_events', 'POST', { order_id: id, status: status, actor: 'vendor', note: VENDOR.shop_name + ' prépare le colis' });
+  supaRpc('sentew_vendor_order_status', { p_token: currentSessionToken(), p_order_id: id, p_status: status, p_note: (status === 'preparing' ? VENDOR.shop_name + ' prépare le colis' : VENDOR.shop_name + ' met à jour la commande') }).then(function(ok){
+    if (!ok) { toast('Action impossible'); return; }
     toast(status === 'preparing' ? '📦 En préparation — le client est notifié' : '✓');
     load();
   });

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Promotions & Abonnements - SEN TEW Vendeur</title>
@@ -68,6 +69,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body>
 
@@ -178,12 +180,10 @@ var PLAN_DUREE={gratuit:24,silver:24,gold:48,platinum:72};
 var PLAN_NAMES={gratuit:'Gratuit',silver:'Silver',gold:'Gold',platinum:'Platinum'};
 
 /* ===== Charger mon plan ===== */
-fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+VENDOR_ID+'&select=shop_name,plan,plan_expires_at',{
-  headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
-.then(function(r){return r.json()})
-.then(function(rows){
-  if(rows&&rows.length){MY_PLAN=rows[0].plan||'gratuit';
-    renderMyPlan(rows[0]);markButtons();}
+supaRpc('sentew_vendor_me',{})
+.then(function(v){
+  if(v&&v.shop_name){MY_PLAN=v.plan||'gratuit';
+    renderMyPlan(v);markButtons();}
   loadProducts();
 }).catch(function(){renderMyPlan(null);loadProducts()});
 
@@ -217,21 +217,15 @@ function subscribe(plan,price){
   var duree=PLAN_DUREE[plan];
   if(!confirm('Passer au plan '+PLAN_NAMES[plan]+' — '+fmt(price)+'/mois ?\n\nTu obtiens :\n• '+PLAN_QUOTA[plan]+'\n• Photo IA '+(plan==='silver'?'10 photos/mois':plan==='gold'?'50 photos/mois':'illimitée')+'\n• Boosts de '+duree+'h\n\nLe paiement mobile/carte s\'activera au lancement PayDunya. En attendant, l\'admin active ton plan manuellement après réception.'))return;
   /* Enregistre la demande d'abonnement */
-  fetch(SUPA_URL+'/rest/v1/ads_subscriptions',{
-    method:'POST',
-    headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
-    body:JSON.stringify({vendor_id:VENDOR_ID,plan:plan,prix:price,status:'pending',created_at:new Date().toISOString()})
-  }).catch(function(){});
+  supaRpc('sentew_ads_subscribe',{p_plan:plan,p_price:price}).catch(function(){});
   alert('Demande envoyée !\n\nPlan '+PLAN_NAMES[plan]+' ('+fmt(price)+'/mois)\n\nL\'administration te contacte pour le paiement, puis ton plan est activé. Tu seras notifié dans Messages.');
 }
 
 /* ===== Mes produits à booster ===== */
 var MY_PRODUCTS=[];
 function loadProducts(){
-  fetch(SUPA_URL+'/rest/v1/products?vendor_id=eq.'+VENDOR_ID+'&is_active=eq.true&select=id,name,price,is_sponsored,sponsored_until&order=created_at.desc',{
-    headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
-  .then(function(r){return r.json()})
-  .then(function(rows){MY_PRODUCTS=rows||[];renderBoosts()})
+  supaRpc('sentew_vendor_products',{})
+  .then(function(rows){MY_PRODUCTS=(Array.isArray(rows)?rows:[]).filter(function(p){return p.is_active;});renderBoosts()})
   .catch(function(){document.getElementById('boostList').innerHTML='<div class="empty">Erreur de chargement.</div>'});
 }
 function renderBoosts(){
@@ -253,21 +247,10 @@ function renderBoosts(){
 }
 function boost(pid,name){
   if(!confirm('Booster « '+name+' » ?\n\nTon produit passe en tête de l\'accueil et des recherches pendant '+PLAN_DUREE[MY_PLAN]+'h avec le badge ⚡ Sponsorisé.\n\nQuota utilisé selon ton plan '+PLAN_NAMES[MY_PLAN]+' ('+PLAN_QUOTA[MY_PLAN]+').'))return;
-  var until=new Date(Date.now()+PLAN_DUREE[MY_PLAN]*3600*1000).toISOString();
-  /* Enregistre le boost */
-  fetch(SUPA_URL+'/rest/v1/ads_boosts',{
-    method:'POST',
-    headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
-    body:JSON.stringify({vendor_id:VENDOR_ID,product_id:pid,expires_at:until,views:0,clicks:0})
-  }).catch(function(){});
-  /* Marque le produit sponsorisé */
-  fetch(SUPA_URL+'/rest/v1/products?id=eq.'+pid,{
-    method:'PATCH',
-    headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({is_sponsored:true,sponsored_until:until})
-  })
-  .then(function(){loadProducts()})
-  .catch(function(){loadProducts()});
+  supaRpc('sentew_boost_product',{p_token:currentSessionToken(),p_product_id:pid}).then(function(res){
+    if(res&&!res.ok) alert(res.msg||'Boost impossible.');
+    loadProducts();
+  }).catch(function(){loadProducts();});
 }
 </script>
   <script src="js/i18n.js"></script>

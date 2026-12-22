@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Programme fidélité - SEN TEW</title>
@@ -239,12 +240,7 @@ cartBadge();
   try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user'));}catch(e){}
   if(!u||!u.email) return; // visiteur non connecté : on garde l'affichage local
 
-  fetch(SUPA_URL+'/rest/v1/rpc/loyalty_balance',{
-    method:'POST',
-    headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({p_email:u.email})
-  })
-  .then(function(r){return r.json();})
+  supaRpc('sentew_loyalty_balance',{p_token:currentSessionToken()})
   .then(function(pts){
     if(typeof pts!=='number') return;
     var fmt=function(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');};

@@ -17,6 +17,7 @@ body{background:linear-gradient(135deg,#0F6B4E,#0A4D38);min-height:100vh;display
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="js/supabase.js"></script>
 </head>
 <body>
 <div class="success-icon">✅</div>
@@ -47,12 +48,8 @@ function show(){
 if(oid){
   (async function(){
     try{
-      var enc=encodeURIComponent(oid);
-      var r=await fetch(SUPA_URL+'/rest/v1/orders?or=(id.eq.'+enc+',tracking_code.eq.'+enc+',ref.eq.'+enc+')&select=id,tracking_code,ref,total,payment_method,status',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}});
-      var rows=await r.json();
-      if(rows&&rows.code){ rows=[]; }
-      if(rows&&rows[0]){
-        var o=rows[0];
+      var o=await supaRpc('sentew_track_order',{p_code:oid,p_token:currentSessionToken()||null});
+      if(o&&!o.code&&o.id){
         show();
         document.getElementById('orderId').textContent=o.tracking_code||o.ref||('#'+String(o.id).slice(0,8));
         document.getElementById('orderAmount').textContent=Number(o.total||0).toLocaleString('fr-FR')+' FCFA';
