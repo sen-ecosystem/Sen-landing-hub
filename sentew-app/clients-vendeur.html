@@ -57,6 +57,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .bottom-nav a.on{color:#0f6b4e}
 .bottom-nav a i{width:20px;height:20px}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body>
 
@@ -118,13 +121,18 @@ function fmt(n){return (n||0).toLocaleString('fr-FR')+' F'}
 function $(id){return document.getElementById(id)}
 
 var CLIENTS=[],FILTER='all',QUERY='';
+var ME=null;try{ME=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||'null');}catch(e){}
+var VENDOR_ID=(ME&&(ME.vendor_id||ME.id))||null;
+if(!VENDOR_ID){location.replace('login.html?next=clients-vendeur.html');}
 
-/* Charge les commandes et construit les profils clients */
-fetch(SUPA_URL+'/rest/v1/orders?select=client_id,total,status,created_at&order=created_at.desc&limit=300',{
+/* Charge les commandes du vendeur connecté et construit les profils clients */
+fetch(SUPA_URL+'/rest/v1/orders?select=client_id,total,status,created_at,items&order=created_at.desc&limit=300',{
   headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
 .then(function(r){return r.json()})
 .then(function(orders){
-  return buildClients(orders||[]);
+  orders=Array.isArray(orders)?orders:[];
+  orders=orders.filter(function(o){return (o.items||[]).some(function(i){return (i.vendor_id&&i.vendor_id===VENDOR_ID)||(ME.slug&&i.slug===ME.slug);});});
+  return buildClients(orders);
 })
 .then(function(){
   renderSummary();renderList();
@@ -148,9 +156,7 @@ function buildClients(orders){
   var ids=Object.keys(map);
   if(!ids.length){CLIENTS=[];return Promise.resolve()}
   /* Récupère les infos clients */
-  return fetch(SUPA_URL+'/rest/v1/users?id=in.('+ids.join(',')+')&select=id,full_name,phone,avatar_url,loyalty_points',{
-    headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
-  .then(function(r){return r.json()})
+  return fetch(SUPA_URL+'/rest/v1/rpc/sentew_users_public',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_ids:ids})}).then(function(r){return r.json();})
   .then(function(users){
     CLIENTS=(users||[]).map(function(u){
       var m=map[u.id]||{count:0,total:0};

@@ -1,30 +1,16 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://tjqkruhwmjzgfvtouqza.supabase.co; script-src 'sha256-QFnesJNR15iyAfMJO8aOe/Q2+Wi7t6CLd5u9ikwBESQ='; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><title>SEN TEW — Formulaire vendeur pilote</title><style>body{margin:0;padding:1rem;background:#edf4ef;color:#153128;font:1rem/1.5 system-ui}main{max-width:34rem;margin:2rem auto;padding:1.4rem;background:white;border-radius:1rem}label,input,button{display:block}label{margin:.8rem 0}input,button{width:100%;box-sizing:border-box;padding:.65rem;font:inherit}button{background:#075541;color:white;border:0;border-radius:.5rem}button:disabled{opacity:.6}#resultat{font-weight:bold;min-height:2rem}</style></head><body><main><h1>Devenir vendeur — pilote</h1><p>Compte de test uniquement. N’entre aucune donnée réelle dans le brouillon. Aucune pièce n’est demandée et aucune boutique n’est activée.</p><form autocomplete="off"><label>E-mail du compte de test<input name="email" type="email" required autocapitalize="none"></label><label>Mot de passe du compte de test<input name="password" type="password" required></label><label>Nom de boutique fictif<input name="shop" minlength="2" maxlength="80" value="Boutique de démonstration" required></label><label>Ville fictive<input name="city" minlength="2" maxlength="80" value="Ville Démo" required></label><button>Enregistrer le brouillon fictif</button></form><p id="resultat" role="status"></p></main><script>const host = 'https://tjqkruhwmjzgfvtouqza.supabase.co', key = 'sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
-const form=document.querySelector('form'), out=document.querySelector('#resultat'), button=form.querySelector('button');
-const fields=form.elements;
-async function call(path,payload,token){
- const headers={apikey:key}; if(token) headers.Authorization='Bearer '+token;
- if(payload!==undefined) headers['Content-Type']='application/json';
- return fetch(host+path,{method:'POST',headers,body:payload===undefined?undefined:JSON.stringify(payload),credentials:'omit',cache:'no-store'});
-}
-form.addEventListener('submit',async e=>{
- e.preventDefault(); if(button.disabled)return;
- button.disabled=true; out.textContent='Vérification…'; let token;
- try{
-  const pending=call('/auth/v1/token?grant_type=password',{email:fields.email.value.trim(),password:fields.password.value});
-  fields.password.value='';
-  const login=await pending;
-  if(!login.ok){out.textContent='Connexion non confirmée.';return;}
-  const session=await login.json(); token=session.access_token;
-  if(!token||!session.user?.id){out.textContent='Session non confirmée.';return;}
-  const response=await call('/rest/v1/rpc/sentew_kyc_pilot_save_draft',{p_shop_name:fields.shop.value.trim(),p_city:fields.city.value.trim()},token);
-  const result=await response.json().catch(()=>null);
-  if(response.ok&&result===true){out.textContent='OK — Brouillon fictif enregistré sous ton compte pilote.';}
-  else if(result?.code==='42501'){out.textContent='Ce compte ne peut pas enregistrer de brouillon pilote.';}
-  else {out.textContent='Brouillon non enregistré. Vérifie la configuration ou les champs.';}
- }catch{out.textContent='Connexion interrompue. Réessaie.';}
- finally{
-  if(token){try{await call('/auth/v1/logout?scope=local',undefined,token);}catch{}}
-  button.disabled=false;
- }
-});
-</script></body></html>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Page retirée - SEN TEW</title>
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="refresh" content="0;url=index.html">
+<script>location.replace('index.html');</script>
+<style>body{font-family:-apple-system,sans-serif;text-align:center;padding:60px 20px}</style>
+</head>
+<body>
+<p>Cette page de test a été retirée de l'application publique.</p>
+<p><a href="index.html">Retour à l'accueil SEN TEW</a></p>
+</body>
+</html>

@@ -2,174 +2,110 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Avis clients - SEN TEW</title>
-<meta name="theme-color" content="#FAFAF7">
-<link rel="stylesheet" href="css/app.css">
 <script src="https://unpkg.com/lucide@latest"></script>
-<script src="js/ai.js"></script>
-<script src="js/translate-live.js"></script>
+<script src="js/security-shield.js"></script>
+<script src="js/supabase.js"></script>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-bottom:80px}
-  .app-header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:10}
-  .header-btn{width:38px;height:38px;border-radius:50%;background:#f5f5f0;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#0f6b4e}
-  .header-btn i{width:20px;height:20px}
-  .header-btn.gold{background:#fdf3e3;color:#b8860b}
-  .stats-card{margin:16px;background:#fff;border-radius:16px;padding:16px;display:flex;gap:16px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.06)}
-  .chips{display:flex;gap:8px;padding:0 16px 14px;overflow-x:auto;scrollbar-width:none}
-  .chips::-webkit-scrollbar{display:none}
-  .chip{flex-shrink:0;padding:8px 14px;border-radius:20px;border:1.5px solid #e5e7eb;background:#fff;font-size:12px;font-weight:700;color:#4a5a52;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:inherit}
-  .chip i{width:14px;height:14px}
-  .chip.active{background:#0f6b4e;color:#fff;border-color:#0f6b4e}
-  .review-card{background:#fff;border-radius:14px;padding:14px;margin:0 16px 10px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
-  .review-card .like-btn,.review-card .reply-btn,.review-card .report-btn{cursor:pointer;display:inline-flex;align-items:center;gap:4px;background:none;border:none;font-family:inherit;font-size:11px;color:#6B7280;font-weight:600;padding:4px 6px;border-radius:8px}
-  .review-card .like-btn.liked{color:#0f6b4e;font-weight:800}
-  .review-card button:active{transform:scale(.94)}
-  .review-card .act-ic{width:14px;height:14px}
-  .app-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;justify-content:space-around;align-items:center;padding:8px 0 calc(8px + env(safe-area-inset-bottom));border-top:1px solid #e5e7eb;z-index:100;box-shadow:0 -2px 10px rgba(0,0,0,.05)}
-  .app-nav a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:#666;padding:4px 10px}
-  .app-nav a.active{color:#0f6b4e}
-  .app-nav a i{width:22px;height:22px}
-  .app-nav .nav-label{font-size:10px;font-weight:600}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;color:#0a1f17;padding-bottom:90px}
+.app-header{display:flex;align-items:center;gap:8px;padding:14px 12px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:20}
+.header-btn{width:36px;height:36px;border-radius:50%;border:none;background:#f5f5f0;color:#0f6b4e;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.stats-card{background:#fff;margin:12px 14px;border-radius:16px;padding:16px;display:flex;gap:16px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.rating-bar{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:11px;color:#6B7280}
+.rating-bar .track{flex:1;height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden}
+.rating-bar .fill{height:100%;background:linear-gradient(90deg,#d4a574,#b8860b)}
+.review-card{background:#fff;margin:10px 14px;padding:14px;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.review-card .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.review-card .who{font-weight:800;font-size:13px}
+.review-card .date{font-size:11px;color:#6B7280}
+.stars{color:#d4a574;font-size:13px}
+.empty{text-align:center;padding:40px 20px;color:#6B7280;font-size:13px;line-height:1.6}
+.app-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;justify-content:space-around;padding:8px 0;border-top:1px solid #e5e7eb;z-index:30}
+.app-nav a{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:#666;font-size:10px;font-weight:600}
+.app-nav a.active{color:#0f6b4e}
+.app-nav a svg{width:22px;height:22px}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body>
-<div class="app">
-  <header class="app-header">
-    <button class="header-btn" onclick="history.back()"><i data-lucide="arrow-left"></i></button>
-    <div style="flex:1;text-align:center;font-weight:800;color:#0A4D38;font-size:16px;display:flex;align-items:center;justify-content:center;gap:7px"><i data-lucide="star" style="width:19px;height:19px;color:#d4a574;fill:#d4a574"></i> Avis clients</div>
-    <button class="header-btn gold" onclick="writeReview()"><i data-lucide="edit-3"></i></button>
-  </header>
-
-  <main>
-    <!-- Note globale + barres -->
-    <div class="stats-card">
-      <div style="text-align:center;flex-shrink:0">
-        <div style="font-size:38px;font-weight:900;color:#b8860b;line-height:1">4.9</div>
-        <div id="starsTop" style="display:flex;gap:2px;justify-content:center;margin-top:4px"></div>
-        <div style="font-size:11px;color:#6B7280;margin-top:4px;font-weight:600">127 avis</div>
-      </div>
-      <div style="flex:1" id="ratingBars"></div>
-    </div>
-
-    <!-- Filtres -->
-    <div class="chips">
-      <button class="chip active" onclick="filt('all',this)">Tous</button>
-      <button class="chip" onclick="filt('photos',this)"><i data-lucide="camera"></i> Avec photos</button>
-      <button class="chip" onclick="filt('5star',this)"><i data-lucide="star"></i> 5 étoiles</button>
-      <button class="chip" onclick="filt('recent',this)"><i data-lucide="clock"></i> Récents</button>
-    </div>
-
-    <div id="reviews"></div>
-    <div style="height:20px"></div>
-  </main>
-
-  <nav class="app-nav">
-    <a href="index.html"><i data-lucide="home"></i><div class="nav-label">Accueil</div></a>
-    <a href="categories.html"><i data-lucide="layout-grid"></i><div class="nav-label">Catégories</div></a>
-    <a href="panier.html"><i data-lucide="shopping-cart"></i><div class="nav-label">Panier</div></a>
-    <a href="messages.html"><i data-lucide="message-circle"></i><div class="nav-label">Messages</div></a>
-    <a href="profil.html"><i data-lucide="user"></i><div class="nav-label">Profil</div></a>
-  </nav>
+<header class="app-header">
+  <a class="header-btn" href="index.html"><i data-lucide="arrow-left"></i></a>
+  <div style="flex:1;text-align:center;font-weight:800;color:#0f6b4e;font-size:16px">Avis clients</div>
+  <button class="header-btn" title="Donner mon avis" onclick="writeReview()"><i data-lucide="edit-3"></i></button>
+</header>
+<div class="stats-card">
+  <div style="text-align:center;min-width:82px">
+    <div id="avg" style="font-size:34px;font-weight:900;color:#b8860b;line-height:1">—</div>
+    <div id="starsTop" class="stars"></div>
+    <div id="total" style="font-size:11px;color:#6B7280;margin-top:4px;font-weight:600">0 avis</div>
+  </div>
+  <div style="flex:1" id="ratingBars"></div>
 </div>
-
+<div id="reviews"><div class="empty">Chargement…</div></div>
+<nav class="app-nav">
+  <a href="index.html"><i data-lucide="home"></i><span>Accueil</span></a>
+  <a href="categories.html"><i data-lucide="layout-grid"></i><span>Catégories</span></a>
+  <a href="panier.html"><i data-lucide="shopping-cart"></i><span>Panier</span></a>
+  <a href="messages.html"><i data-lucide="message-circle"></i><span>Messages</span></a>
+  <a href="profil.html"><i data-lucide="user"></i><span>Profil</span></a>
+</nav>
 <script>
-lucide.createIcons();
-
-/* 5 étoiles en haut */
-document.getElementById('starsTop').innerHTML =
-  '<i data-lucide="star" style="width:14px;height:14px;color:#d4a574;fill:#d4a574"></i>'.repeat(5);
-lucide.createIcons();
-
-/* Barres de notation */
-var barData=[{stars:5,percent:85},{stars:4,percent:10},{stars:3,percent:3},{stars:2,percent:1},{stars:1,percent:1}];
-var barsHTML='';
-barData.forEach(function(b){
-  barsHTML+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">'+
-    '<span style="font-size:11px;width:16px;color:#0a1f17;font-weight:700">'+b.stars+'★</span>'+
-    '<div style="flex:1;height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden">'+
-    '<div style="height:100%;width:'+b.percent+'%;background:linear-gradient(90deg,#d4a574,#b8860b);border-radius:3px"></div></div>'+
-    '<span style="font-size:10px;color:#6B7280;width:32px;text-align:right;font-weight:600">'+b.percent+'%</span></div>';
-});
-document.getElementById('ratingBars').innerHTML=barsHTML;
-
-/* Avis */
-var reviews=[
-  {name:'Aminata Diop',avatar:'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=200',rating:5,date:'27 juil 2026',text:'Produit magnifique, livraison ultra rapide ! Je recommande à 100%.',photos:2,likes:24,product:'Boubou wax premium',hasPhotos:true},
-  {name:'Moussa Sall',avatar:'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=200',rating:5,date:'25 juil 2026',text:'Excellente qualité, exactement comme sur la photo. Vendeur très professionnel.',photos:0,likes:18,product:'Sac cuir africain',hasPhotos:false},
-  {name:'Fatou Ndiaye',avatar:'https://images.unsplash.com/photo-1594736797933-d0501ba2fe65?w=200',rating:5,date:'22 juil 2026',text:'Superbe finition, tissu authentique. Merci beaucoup !',photos:3,likes:31,product:'Boubou wax',hasPhotos:true},
-  {name:'Ibrahima Ba',avatar:'https://images.unsplash.com/photo-1507081323647-4d250478b919?w=200',rating:4,date:'20 juil 2026',text:'Bon produit, livraison un peu lente mais qualité au rendez-vous.',photos:1,likes:12,product:'Écouteurs Pro',hasPhotos:true},
-  {name:'Awa Mbaye',avatar:'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=200',rating:5,date:'18 juil 2026',text:'Parfait ! Emballage soigné, produit conforme. Je reviendrai !',photos:0,likes:9,product:'Bracelet ethnique',hasPhotos:false},
-  {name:'Cheikh Diouf',avatar:'https://images.unsplash.com/photo-1595152772835-219674b2a8a6?w=200',rating:5,date:'15 juil 2026',text:'Vraiment top ! SEN TEW mérite d\u2019être connu partout en Afrique.',photos:2,likes:45,product:'Sandales cuir',hasPhotos:true}
-];
-
-function starsHTML(n){
-  var s='';
-  for(var i=0;i<5;i++){
-    s+='<i data-lucide="star" style="width:13px;height:13px;color:'+(i<n?'#d4a574':'#e5e7eb')+';fill:'+(i<n?'#d4a574':'#e5e7eb')+'"></i>';
+var SUPA_URL='https://tjqkruhwmjzgfvtouqza.supabase.co';
+var SUPA_KEY='sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
+var H={'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'};
+var REVIEWS=[];
+function esc(s){var d=document.createElement('div');d.textContent=String(s==null?'':s);return d.innerHTML;}
+function stars(n){n=Math.max(0,Math.min(5,Math.round(Number(n)||0)));return '★'.repeat(n)+'☆'.repeat(5-n);}
+function maskEmail(em){em=String(em||'');var p=em.split('@');if(p.length<2)return 'Client SEN TEW';return p[0].slice(0,2)+'***@'+p[1];}
+function render(){
+  var avg=REVIEWS.length?REVIEWS.reduce(function(s,r){return s+(Number(r.rating)||0);},0)/REVIEWS.length:0;
+  document.getElementById('avg').textContent=REVIEWS.length?avg.toFixed(1):'—';
+  document.getElementById('starsTop').textContent=REVIEWS.length?stars(avg):'';
+  document.getElementById('total').textContent=REVIEWS.length+(REVIEWS.length===1?' avis':' avis');
+  var bars='';
+  for(var n=5;n>=1;n--){
+    var c=REVIEWS.filter(function(r){return Math.round(Number(r.rating)||0)===n;}).length;
+    var pct=REVIEWS.length?Math.round(c/REVIEWS.length*100):0;
+    bars+='<div class="rating-bar"><span style="width:18px">'+n+'★</span><div class="track"><div class="fill" style="width:'+pct+'%"></div></div><span style="width:30px;text-align:right">'+pct+'%</span></div>';
   }
-  return '<span style="display:inline-flex;gap:1px">'+s+'</span>';
-}
-
-function renderReviews(list){
-  var html='';
-  list.forEach(function(r,idx){
-    html+='<div class="review-card">'+
-      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">'+
-      '<img src="'+r.avatar+'" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #d4a574">'+
-      '<div style="flex:1;min-width:0">'+
-      '<div style="font-weight:700;font-size:13px;color:#0a1f17">'+r.name+'</div>'+
-      '<div style="font-size:11px;color:#6B7280;margin-top:1px">'+r.date+' · '+r.product+'</div></div>'+
-      starsHTML(r.rating)+'</div>'+
-      '<div style="font-size:13px;color:#0a1f17;line-height:1.5;margin-bottom:2px" class="st-review-text" data-idx="'+idx+'">'+r.text+'</div>'+'<div class="st-tr-slot" data-idx="'+idx+'" style="margin-bottom:6px"></div>';
-    if(r.photos>0){
-      html+='<div style="display:flex;gap:6px;margin-bottom:8px">';
-      for(var p=0;p<r.photos;p++){
-        html+='<div style="width:60px;height:60px;background:linear-gradient(135deg,#0f6b4e,#d4a574);border-radius:8px;display:flex;align-items:center;justify-content:center"><i data-lucide="camera" style="width:20px;height:20px;color:#fff"></i></div>';
-      }
-      html+='</div>';
-    }
-    html+='<div style="display:flex;gap:8px">'+
-      '<button class="like-btn" onclick="likeReview(this,'+idx+')"><i data-lucide="thumbs-up" class="act-ic"></i> <span>'+r.likes+'</span></button>'+
-      '<button class="reply-btn" onclick="location.href=\'messages.html\'"><i data-lucide="message-circle" class="act-ic"></i> Répondre</button>'+
-      '<button class="report-btn" onclick="location.href=\'signaler.html\'"><i data-lucide="flag" class="act-ic"></i> Signaler</button>'+
-      '</div></div>';
-  });
-  document.getElementById('reviews').innerHTML=html||'<p style="text-align:center;color:#6B7280;padding:40px">Aucun avis</p>';
+  document.getElementById('ratingBars').innerHTML=bars;
+  var box=document.getElementById('reviews');
+  if(!REVIEWS.length){box.innerHTML='<div class="empty">Aucun avis publié pour le moment.<br>Les avis apparaissent après une commande livrée.</div>';lucide.createIcons();return;}
+  box.innerHTML=REVIEWS.map(function(r){
+    var d=r.created_at?new Date(r.created_at).toLocaleDateString('fr-FR'):'';
+    return '<div class="review-card"><div class="head"><span class="who">'+esc(maskEmail(r.user_email))+'</span><span class="date">'+d+'</span></div><div class="stars">'+stars(r.rating)+'</div><div style="font-size:13px;line-height:1.5;margin-top:6px">'+esc(r.comment||'')+'</div></div>';
+  }).join('');
   lucide.createIcons();
-  document.querySelectorAll('.st-review-text').forEach(function(el){
-    var slot = document.querySelector('.st-tr-slot[data-idx="'+el.dataset.idx+'"]');
-    if(slot) stTrAttachButton(el, {container: slot});
-  });
 }
-
-function likeReview(btn,idx){
-  var span=btn.querySelector('span');
-  var n=parseInt(span.textContent)||0;
-  if(btn.classList.toggle('liked')) span.textContent=n+1;
-  else span.textContent=n-1;
+async function load(){
+  try{
+    var r=await fetch(SUPA_URL+'/rest/v1/reviews?select=rating,comment,user_email,created_at&order=created_at.desc&limit=50',{headers:H});
+    var rows=await r.json();
+    REVIEWS=Array.isArray(rows)?rows:[];
+  }catch(e){REVIEWS=[];}
+  render();
 }
-
-function writeReview(){
-  var note=prompt('⭐ Ta note (1 à 5) :','5');
+async function writeReview(){
+  var u=(typeof getCurrentUser==='function')?getCurrentUser():null;
+  if(!u||!u.email){ alert('Connecte-toi pour laisser un avis.'); location.href='login.html?next=avis.html'; return; }
+  var note=prompt('Ta note (1 à 5) :','5');
   if(!note) return;
-  var txt=prompt('✏️ Ton avis :');
-  if(!txt) return;
-  alert('✅ Merci ! Ton avis ('+note+'★) sera publié après vérification.');
+  var n=parseInt(note,10);
+  if(!(n>=1&&n<=5)){alert('Choisis une note entre 1 et 5.');return;}
+  var txt=prompt('Ton avis :');
+  if(!txt||txt.trim().length<5){return;}
+  var r=await fetch(SUPA_URL+'/rest/v1/reviews',{method:'POST',headers:H,body:JSON.stringify({user_email:u.email,rating:n,comment:txt.trim(),created_at:new Date().toISOString()})});
+  if(!r.ok){alert('Envoi impossible. Réessaie.');return;}
+  alert('Merci ! Ton avis est publié.');
+  load();
 }
-
-function filt(type,el){
-  document.querySelectorAll('.chip').forEach(function(c){c.classList.remove('active');});
-  el.classList.add('active');
-  var list=reviews;
-  if(type==='photos') list=reviews.filter(function(r){return r.hasPhotos;});
-  if(type==='5star') list=reviews.filter(function(r){return r.rating===5;});
-  if(type==='recent') list=reviews.slice(0,3);
-  renderReviews(list);
-}
-renderReviews(reviews);
+lucide.createIcons();
+load();
 </script>
- <script src="js/i18n.js"></script>
+<script src="js/i18n.js"></script>
 </body>
 </html>

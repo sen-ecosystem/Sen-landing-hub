@@ -67,6 +67,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .m-box p{font-size:12px;color:#6B7280;line-height:1.7}
 .m-box button{width:100%;margin-top:12px;padding:12px;border:none;border-radius:12px;background:#0f6b4e;color:#fff;font-weight:800;cursor:pointer}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body>
 
@@ -117,7 +120,8 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 </div>
 
 <script>
-var VENDOR_SLUG = new URLSearchParams(location.search).get('v') || 'aicha-couture';
+var VENDOR_SLUG = new URLSearchParams(location.search).get('v') || null;
+var ME = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
 var VENDOR = null, PRODS = [], FIL = 'all', QUOTA_MSG = '';
 
 function setFil(f, el){
@@ -128,7 +132,9 @@ function setFil(f, el){
 }
 
 function load(){
-  getVendorBySlug(VENDOR_SLUG).then(function(v){
+  if(!VENDOR_SLUG && !(ME && ME.id)){ location.replace('login.html?next=produits-vendeur.html'); return; }
+  var pv = VENDOR_SLUG ? getVendorBySlug(VENDOR_SLUG) : (typeof getVendorById==='function' ? getVendorById(ME.vendor_id||ME.id) : Promise.resolve(null));
+  pv.then(function(v){
     if (!v) { document.getElementById('list').innerHTML = '<div class="empty">Vendeur introuvable</div>'; return; }
     VENDOR = v;
     supa('products', 'select=*&vendor_id=eq.' + v.id + '&order=created_at.desc').then(function(rows){

@@ -65,6 +65,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .bottom-nav a.on{color:#0f6b4e}
 .bottom-nav a i{width:20px;height:20px}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body>
 
@@ -77,7 +80,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <div class="card">
   <h3><i data-lucide="store"></i>Ma boutique</h3>
   <div class="logo-zone">
-    <img id="logoPreview" src="assets/Logo.png" onerror="this.src='assets/Logo.png'">
+    <img id="logoPreview" src="assets/logo.png" onerror="this.src='assets/logo.png'">
     <div class="lz-txt"><b>Logo de la boutique</b><span>Carré, fond clair. Visible par tous les clients.</span></div>
     <button class="lz-btn" onclick="document.getElementById('logoInput').click()">Changer</button>
     <input type="file" id="logoInput" accept="image/*" style="display:none">
@@ -203,12 +206,14 @@ var SUPA_KEY='sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
 function $(id){return document.getElementById(id)}
 
 var USER=null;
-try{USER=JSON.parse(localStorage.getItem('st_user'))}catch(e){}
-var VENDOR_ID=(USER&&USER.vendor_id)||'11111111-1111-1111-1111-111111111111';
+try{USER=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||localStorage.getItem('st_user')||'null')}catch(e){}
+var VENDOR_ID=(USER&&(USER.vendor_id||USER.id))||null;
+if(!VENDOR_ID){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').pop()+location.search));}
+
 var NEW_LOGO_URL=null;
 
 /* Charger les données actuelles */
-fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+VENDOR_ID+'&select=*',{
+fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+VENDOR_ID+'&select=id,slug,shop_name,logo_url,category,city,country,rating,followers,is_verified,plan,created_at,description,banner_url,phone,rccm_number,default_carrier',{
   headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
 .then(function(r){return r.json()})
 .then(function(rows){
@@ -218,7 +223,7 @@ fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+VENDOR_ID+'&select=*',{
   $('pDesc').value=v.description||'';
   $('pCity').value=v.city||'';
   if(v.logo_url)$('logoPreview').src=v.logo_url;
-  if(v.pending_phone)$('pPayPhone').value=v.pending_phone;
+  if(v.phone)$('pPayPhone').value=v.phone;
 }).catch(function(){});
 
 /* Logo preview local */
@@ -263,10 +268,10 @@ $('rccmBtn').onclick=function(){
   if(rccm.length<6){alert('Entre ton numéro RCCM ou NINEA complet.');return}
   if(!confirm('Soumettre « '+rccm+' » pour vérification ?\n\nL\'admin vérifie sous 24h. Si valide :\n• Badge vert ✓ officiel\n• Commission 8% → 5%\n• Produits illimités\n• Top des recherches'))return;
   /* Enregistre la demande (en attente de validation admin) */
-  fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+VENDOR_ID,{
-    method:'PATCH',
+  fetch(SUPA_URL+'/rest/v1/rpc/sentew_vendor_update',{
+    method:'POST',
     headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify({banner_url:'RCCM_PENDING:'+rccm}) /* champ temporaire, remplacé par colonne dédiée à l'audit */
+    body:JSON.stringify({p_vendor:VENDOR_ID,p_rccm:rccm})
   }).then(function(){
     alert('✅ Demande envoyée !\n\nTon numéro est en vérification par l\'administration.\nTu seras notifié dans Messages sous 24h.\n\nSi valide → tu passes Xeweul ✓ immédiatement.');
     $('pRccm').value='';
@@ -280,16 +285,13 @@ $('saveBtn').onclick=function(){
   var name=$('pShopName').value.trim();
   if(name.length<3){alert('Nom de boutique trop court.');return}
   var btn=this;btn.disabled=true;btn.innerHTML='Enregistrement…';
-  fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+VENDOR_ID,{
-    method:'PATCH',
+  fetch(SUPA_URL+'/rest/v1/rpc/sentew_vendor_update',{
+    method:'POST',
     headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({
-      shop_name:name,
-      description:$('pDesc').value.trim(),
-      city:$('pCity').value.trim(),
-      pending_phone:$('pPayPhone').value.replace(/\s/g,''),
-      default_carrier:document.getElementById('pPayMethod').value
-    }) 
+    body:JSON.stringify({
+      p_vendor:VENDOR_ID,p_shop_name:name,p_description:$('pDesc').value.trim(),p_city:$('pCity').value.trim(),
+      p_phone:$('pPayPhone').value.replace(/\s/g,''),p_default_carrier:document.getElementById('pPayMethod').value
+    })
   })
   .then(function(r){
     btn.disabled=false;btn.innerHTML='<i data-lucide="save"></i>Enregistrer les modifications';lucide.createIcons();

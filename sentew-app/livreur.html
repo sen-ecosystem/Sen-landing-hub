@@ -61,6 +61,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .bottom-nav a.active{color:#0f6b4e}
 .bottom-nav a svg{width:22px;height:22px}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body>
 
@@ -138,7 +141,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 </nav>
 
 <script>
-var DRIVER_ID = '88888888-8888-8888-8888-888888888888';
+var ME = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+var DRIVER_ID = (ME && (ME.driver_id || ME.id)) ? (ME.driver_id || ME.id) : null;
+if(!DRIVER_ID){ location.replace('login.html?next=livreur.html'); }
 var TAB = 'open', ORDERS = [];
 var SCAN_ORDER = null, SCAN_MODE = null, qrScanner = null;
 
@@ -159,6 +164,7 @@ function setTab(t, el){
 }
 
 function load(){
+  if(!DRIVER_ID) return;
   supa('orders', 'select=*&order=created_at.desc').then(function(rows){
     ORDERS = rows || [];
     var mine = ORDERS.filter(function(o){ return o.driver_id === DRIVER_ID; });
@@ -233,13 +239,14 @@ function render(){
 
 /* ===== GPS du livreur ===== */
 function sendGPS(){
-  if (!navigator.geolocation) return Promise.resolve(null);
+  if (!navigator.geolocation || !DRIVER_ID) return Promise.resolve(null);
   return new Promise(function(resolve){
     navigator.geolocation.getCurrentPosition(function(pos){
-      supaWrite('drivers', 'PATCH', {
-        last_lat: pos.coords.latitude, last_lng: pos.coords.longitude,
-        last_gps_at: new Date().toISOString()
-      }, 'id=eq.' + DRIVER_ID);
+      fetch(SUPA_URL+'/rest/v1/rpc/sentew_driver_location',{
+        method:'POST',
+        headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
+        body:JSON.stringify({p_driver:DRIVER_ID,p_lat:pos.coords.latitude,p_lng:pos.coords.longitude})
+      }).catch(function(){});
       resolve(pos.coords);
     }, function(){ resolve(null); }, {timeout: 8000});
   });
@@ -260,14 +267,10 @@ function startGpsSharing(driverId){
   if(!navigator.geolocation){alert('⚠️ Active le GPS de ton téléphone pour recevoir des courses.');return}
   if(gpsWatch)navigator.geolocation.clearWatch(gpsWatch);
   gpsWatch=navigator.geolocation.watchPosition(function(pos){
-    fetch(SUPA_URL+'/rest/v1/drivers?id=eq.'+driverId,{
-      method:'PATCH',
+    fetch(SUPA_URL+'/rest/v1/rpc/sentew_driver_location',{
+      method:'POST',
       headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({
-        last_lat:pos.coords.latitude,
-        last_lng:pos.coords.longitude,
-        last_gps_at:new Date().toISOString()
-      })
+      body:JSON.stringify({p_driver:driverId,p_lat:pos.coords.latitude,p_lng:pos.coords.longitude})
     }).catch(function(){});
   },function(){
     alert('⚠️ GPS refusé. Le client ne peut pas te suivre — active la localisation.');
@@ -280,7 +283,7 @@ function stopGpsSharing(){
 /* ===== Actions ===== */
 function accept(orderId){
   supaWrite('orders', 'PATCH', { driver_id: DRIVER_ID }, 'id=eq.' + orderId).then(function(){
-    logEvent(orderId, 'confirmed', 'Course acceptée par Omar Ndiaye');
+    logEvent(orderId, 'confirmed', 'Course acceptée par '+(ME&&ME.full_name?ME.full_name:'le livreur'));
     toast('✅ Course acceptée ! Va chez le vendeur.');
     load();
   });
@@ -388,5 +391,6 @@ lucide.createIcons();
   }).catch(function(){});
 })();
 </script>
+  <script src="js/i18n.js"></script>
 </body>
 </html>

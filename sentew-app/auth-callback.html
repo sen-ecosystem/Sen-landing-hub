@@ -16,6 +16,9 @@ p{font-size:13px;color:#6b7280;line-height:1.6}
 .err{display:none;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:14px;font-size:13px;font-weight:700;margin-top:14px;line-height:1.5}
 .btn{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:12px;background:#0f6b4e;color:#fff;font-weight:800;font-size:13px;text-decoration:none}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body>
 <div class="box">
@@ -40,10 +43,10 @@ function showErr(msg){
 
 async function sha256(m){var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(m));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');}
 
-async function findByEmail(table, email){
-  var r = await fetch(SUPA_URL+'/rest/v1/'+table+'?email=eq.'+encodeURIComponent(email)+'&select=*', {headers:H});
-  var j = await r.json();
-  return (j && j.length) ? j[0] : null;
+async function rpcAuth(fn, args){
+  var r = await fetch(SUPA_URL+'/rest/v1/rpc/'+fn, {method:'POST', headers:H, body:JSON.stringify(args||{})});
+  var j = await r.json().catch(function(){return null;});
+  return j;
 }
 
 function goSession(u, role){
@@ -74,64 +77,26 @@ async function run(){
   var googleId = profile.id || '';
 
   try{
-    if(role === 'vendor'){
-      var v = await findByEmail('vendors', email);
-      if(v){
-        if(v.status==='pending'){ return showErr('Ton compte vendeur est en cours de validation par l\u2019équipe SEN TEW (24-48h).'); }
-        if(v.status==='suspended' || v.status==='archived'){ return showErr('Compte vendeur suspendu. Contacte le support.'); }
-        goSession(v, 'vendeur');
-        document.getElementById('ttl').textContent='Bienvenue '+ (v.shop_name||fullName)+' !';
-        document.getElementById('sub').textContent='Redirection vers ta boutique…';
-        setTimeout(function(){location.href='vendeur.html';}, 700);
-        return;
-      }
-      // pas encore vendeur -> préremplir l'inscription vendeur (étape infos) et laisser terminer le KYC
-      sessionStorage.setItem('sentew_g_prefill', JSON.stringify({name:fullName, email:email, google_id:googleId}));
-      document.getElementById('ttl').textContent='Compte Google vérifié ✅';
-      document.getElementById('sub').textContent='Finalise ton inscription vendeur (infos boutique + documents).';
-      setTimeout(function(){location.href='devenir-vendeur.html?g=1';}, 800);
-      return;
-    }
-
-    // role generic : cherche dans vendors puis users (clients) puis drivers
-    var vend = await findByEmail('vendors', email);
-    if(vend){
-      if(vend.status==='pending'){ return showErr('Ton compte vendeur est en cours de validation par l\u2019équipe SEN TEW (24-48h).'); }
-      if(vend.status==='suspended' || vend.status==='archived'){ return showErr('Compte vendeur suspendu. Contacte le support.'); }
-      goSession(vend, 'vendeur');
+    var res = await rpcAuth('sentew_google_auth', {p_email:email, p_full_name:fullName, p_google_id:googleId});
+    if(!res || !res.id){ throw new Error('auth_failed'); }
+    if(res.status==='suspended' || res.status==='archived'){ return showErr('Compte suspendu. Contacte le support.'); }
+    if(res.status==='pending'){ return showErr('Ton compte est en cours de validation par l\u2019équipe SEN TEW (24-48h).'); }
+    var sess = {id:res.id, email:res.email||email, full_name:res.full_name||res.shop_name||fullName, role:res.role||'client', ts:Date.now()};
+    if(sess.role==='vendeur') sess.vendor_id=res.id;
+    if(sess.role==='livreur') sess.driver_id=res.id;
+    sessionStorage.setItem('sentew_user', JSON.stringify(sess));
+    localStorage.setItem('sentew_user', JSON.stringify(sess));
+    if(sess.role==='vendeur'){
+      document.getElementById('ttl').textContent='Bienvenue '+ (res.shop_name||fullName) +' !';
       document.getElementById('sub').textContent='Redirection vers ta boutique…';
       setTimeout(function(){location.href='vendeur.html';}, 700);
-      return;
-    }
-    var drv = await findByEmail('drivers', email);
-    if(drv){
-      if(drv.status==='pending'){ return showErr('Ton compte livreur est en cours de validation par l\u2019équipe SEN TEW (24-48h).'); }
-      if(drv.status==='suspended' || drv.status==='archived'){ return showErr('Compte livreur suspendu. Contacte le support.'); }
-      goSession(drv, 'livreur');
+    } else if(sess.role==='livreur'){
       document.getElementById('sub').textContent='Redirection…';
       setTimeout(function(){location.href='livreur.html';}, 700);
-      return;
-    }
-    var usr = await findByEmail('users', email);
-    if(usr){
-      if(usr.status==='suspended' || usr.status==='archived'){ return showErr('Compte suspendu. Contacte le support.'); }
-      goSession(usr, 'client');
+    } else {
       document.getElementById('sub').textContent='Redirection vers l\u2019accueil…';
       setTimeout(function(){location.href='index.html';}, 700);
-      return;
     }
-
-    // Aucun compte trouvé -> création automatique d'un compte client (l'email Google est déjà vérifié par Google)
-    var ph = await sha256('google:'+googleId+':'+Date.now());
-    var rc = await fetch(SUPA_URL+'/rest/v1/users', {method:'POST', headers:Object.assign({},H,{Prefer:'return=representation'}), body: JSON.stringify({email:email, full_name:fullName, phone:'', password_hash:ph, role:'client', points:100, auth_provider:'google', google_id:googleId, created_at:new Date().toISOString()})});
-    if(!rc.ok){ throw new Error('insert_failed'); }
-    var rows = await rc.json();
-    var nu = (rows && rows[0]) ? rows[0] : {email:email, full_name:fullName};
-    goSession(nu, 'client');
-    fetch(SUPA_URL+'/rest/v1/notifications', {method:'POST', headers:H, body:JSON.stringify({audience:'admin', user_email:email, type:'new_client', title:'Nouveau client inscrit (Google)', message:fullName+' ('+email+') vient de créer un compte via Google.'})}).catch(function(){});
-    document.getElementById('ttl').textContent='Bienvenue '+fullName+' !';
-    document.getElementById('sub').textContent='+100 points offerts 🎁 — Redirection…';
-    setTimeout(function(){location.href='index.html';}, 900);
   }catch(e){
     showErr('Erreur réseau pendant la connexion Google. Réessaie.');
   }

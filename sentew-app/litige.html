@@ -19,6 +19,9 @@
 .pv img{width:64px;height:64px;border-radius:10px;object-fit:cover;border:2px solid #e3ede8}
 .warn{background:#FEF3C7;border-left:4px solid #F59E0B;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#92400E;line-height:1.6;margin-top:8px}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body class="light-mode">
 
@@ -108,7 +111,7 @@
 var SUPA_URL='https://tjqkruhwmjzgfvtouqza.supabase.co';
 var SUPA_KEY='sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
 function H(){return {'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=representation'};}
-var USER=null; try{USER=JSON.parse(localStorage.getItem('sentew_user')||'null');}catch(e){}
+var USER=null; try{USER=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||'null');}catch(e){}
 var NB_PHOTOS=0, MY_ORDERS=[];
 
 document.getElementById('dPhotos').addEventListener('change',function(e){
@@ -121,8 +124,8 @@ async function loadOrders(){
   var sel=document.getElementById('dOrder');
   if(!USER||!USER.email){ sel.innerHTML='<option value="">⚠️ Connecte-toi d\'abord (Profil)</option>'; return; }
   try{
-    var q=encodeURIComponent(USER.email);
-    var r=await fetch(SUPA_URL+'/rest/v1/orders?select=id,tracking_code,total,status,created_at,items&or=(user_email.eq.'+q+',customer_email.eq.'+q+')&order=created_at.desc&limit=30',{headers:H()});
+    if(!USER.id){ sel.innerHTML='<option value="">⚠️ Reconnecte-toi pour voir tes commandes</option>'; return; }
+    var r=await fetch(SUPA_URL+'/rest/v1/orders?select=id,tracking_code,total,status,created_at,items&client_id=eq.'+encodeURIComponent(USER.id)+'&order=created_at.desc&limit=30',{headers:H()});
     var j=await r.json(); MY_ORDERS=Array.isArray(j)?j:[];
     if(!MY_ORDERS.length){ sel.innerHTML='<option value="">Aucune commande trouvée</option>'; return; }
     sel.innerHTML='<option value="">— Choisis la commande —</option>'+MY_ORDERS.map(function(o){

@@ -46,17 +46,20 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;color:#0
 .pro-links a{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 8px;border-radius:12px;font-size:11px;font-weight:800;text-decoration:none;border:1.5px solid #e5e7eb;color:#374151;background:#fff}
 .pro-links a svg{width:14px;height:14px;color:#0f6b4e}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body>
 <div class="topbar">
-  <img src="assets/Logo.png" alt="SEN TEW" onerror="this.style.display='none'">
+  <img src="assets/logo.png" alt="SEN TEW" onerror="this.style.display='none'">
   <h1>Connexion</h1>
   <a href="index.html">✕</a>
 </div>
 <div class="wrap">
   <div class="err" id="err"></div>
   <div class="hero">
-    <img src="assets/Logo.png" alt="" onerror="this.style.display='none'">
+    <img src="assets/logo.png" alt="" onerror="this.style.display='none'">
     <h2>Bon retour !</h2>
     <p>Connecte-toi pour commander partout en Afrique.</p>
   </div>
@@ -91,13 +94,14 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;color:#0
     <a href="devenir-vendeur.html"><i data-lucide="store"></i> Vendre sur SEN TEW</a>
     <a href="register-livreur.html"><i data-lucide="bike"></i> Devenir livreur</a>
   </div>
-  <div class="register-link">Pas de compte ? <a href="register.html">S'inscrire →</a></div>
+  <div class="register-link"><a href="mot-de-passe-oublie.html">Mot de passe oublié ?</a> · Pas de compte ? <a href="register.html" id="regLink">S'inscrire →</a></div>
 </div>
 <script>
 lucide.createIcons();
 var SUPA_URL='https://tjqkruhwmjzgfvtouqza.supabase.co';
 var SUPA_KEY='sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
 var MODE='email';
+function nextUrl(){ try{ var n=new URLSearchParams(location.search).get('next'); if(n && /^[a-z0-9_-]+\.html(\?[^#]*)?$/i.test(n)) return n; }catch(e){} return 'index.html'; }
 function v(id){return (document.getElementById(id).value||'').trim();}
 function err(m){var e=document.getElementById('err');e.textContent='⚠ '+m;e.style.display=m?'block':'none';window.scrollTo(0,0);}
 function togglePwd(){var i=document.getElementById('lPwd');i.type=i.type==='password'?'text':'password';}
@@ -126,6 +130,14 @@ async function loginAsClient(field,idValue,hash){
   if(r.ok&&Array.isArray(rows)&&rows.length)return rows[0];
   return null;
 }
+async function staffLogin(field,idValue,hash){
+  var body={p_email:field==='email'?idValue:null,p_phone:field==='phone'?idValue:null,p_password_hash:hash};
+  try{
+    var r=await fetch(SUPA_URL+'/rest/v1/rpc/sentew_staff_login',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    var rows=await r.json();
+    return (Array.isArray(rows)&&rows.length)?rows[0]:null;
+  }catch(e){return null;}
+}
 async function doLogin(){
   var pwd=v('lPwd');
   if(pwd.length<1)return err('Entre ton mot de passe.');
@@ -144,29 +156,32 @@ async function doLogin(){
     /* 1) Clients (table users) : vérification sécurisée côté serveur */
     var u=await loginAsClient(field,idValue,hash);
     if(u){
-      sessionStorage.setItem('sentew_user',JSON.stringify({id:u.id,email:u.email||'',full_name:u.full_name||u.shop_name||'',role:'client',ts:Date.now()}));
-      location.href='index.html';
+      var uu0={id:u.id,email:u.email||'',full_name:u.full_name||u.shop_name||'',role:'client',ts:Date.now()};
+      sessionStorage.setItem('sentew_user',JSON.stringify(uu0));
+      localStorage.setItem('sentew_user',JSON.stringify(uu0));
+      location.href=nextUrl();
       return;
     }
 
-    /* 2) Vendeurs / Livreurs : recherche directe (à sécuriser prochainement comme la table users) */
-    var tables=[['vendors','vendeur'],['drivers','livreur']];
-    for(var i=0;i<tables.length;i++){
-      var uu=await findIn(tables[i][0],field,idValue);
-      if(uu){
-        if(uu.password_hash!==hash){btn.disabled=false;btn.textContent='Se connecter';return err('Mot de passe incorrect.');}
-        if(uu.status==='pending'){btn.disabled=false;btn.textContent='Se connecter';return err('Ton compte est en cours de validation par l\'équipe SEN TEW (24-48h).');}
-        if(uu.status==='suspended'||uu.status==='archived'){btn.disabled=false;btn.textContent='Se connecter';return err('Compte suspendu. Contacte le support.');}
-        sessionStorage.setItem('sentew_user',JSON.stringify({id:uu.id,email:uu.email||'',full_name:uu.full_name||uu.shop_name||'',role:tables[i][1],ts:Date.now()}));
-        location.href=tables[i][1]==='vendeur'?'vendeur.html':'livreur.html';
-        return;
-      }
+    /* 2) Vendeurs / Livreurs : vérification côté serveur via RPC sentew_staff_login */
+    var staff=await staffLogin(field,idValue,hash);
+    if(staff && staff.id){
+      if(!staff.password_ok){btn.disabled=false;btn.textContent='Se connecter';return err('Mot de passe incorrect.');}
+      if(staff.status==='pending'){btn.disabled=false;btn.textContent='Se connecter';return err('Ton compte est en cours de validation par l\'équipe SEN TEW (24-48h).');}
+      if(staff.status==='suspended'||staff.status==='archived'){btn.disabled=false;btn.textContent='Se connecter';return err('Compte suspendu. Contacte le support.');}
+      var su={id:staff.id,email:staff.email||'',full_name:staff.full_name||staff.shop_name||'',role:staff.role||'vendeur',ts:Date.now()};
+      if(su.role==='vendeur')su.vendor_id=staff.id; else su.driver_id=staff.id;
+      sessionStorage.setItem('sentew_user',JSON.stringify(su));
+      localStorage.setItem('sentew_user',JSON.stringify(su));
+      location.href=(su.role==='vendeur')?'vendeur.html':'livreur.html';
+      return;
     }
     btn.disabled=false;btn.textContent='Se connecter';
     err('Aucun compte trouvé. Vérifie tes informations ou inscris-toi.');
   }catch(e){btn.disabled=false;btn.textContent='Se connecter';err('Erreur réseau. Réessaie.');}
 }
 document.getElementById('lPwd').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin();});
+(function(){try{var n=new URLSearchParams(location.search).get('next');if(n){var r=document.getElementById('regLink');if(r)r.href='register.html?next='+encodeURIComponent(n);}}catch(e){}})();
 </script>
   <script src="js/i18n.js"></script>
 </body>

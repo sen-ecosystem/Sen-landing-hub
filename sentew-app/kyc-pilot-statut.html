@@ -1,48 +1,16 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://tjqkruhwmjzgfvtouqza.supabase.co; script-src 'sha256-hgnEwwbm3AVwMQlRO7WJcWC8DXKQbJpPWFW379omEcY='; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><title>SEN TEW — Statut KYC pilote</title><style>body{background:#edf4ef;color:#153128;font:1rem/1.5 system-ui;margin:0;padding:1rem}main{background:white;max-width:33rem;margin:2rem auto;padding:1rem 1.3rem;border-radius:1rem}label,input,button{display:block}label{margin-top:1rem}input,button{width:100%;box-sizing:border-box;padding:.65rem;font:inherit}button{background:#075541;color:white;border:0;border-radius:.45rem;margin-top:1rem}button:disabled{opacity:.55}hr{margin-top:1.3rem}#resultat{font-weight:bold;min-height:2rem}</style><body><main><h1>Statut KYC pilote</h1><p>Lecture seule. Utilise uniquement un compte de test, jamais le compte admin. Aucun document ne sera affiché.</p><form autocomplete="off"><label>Adresse du compte de test<input type="email" name="email" required autocapitalize="none"></label><label>Mot de passe du compte de test<input type="password" name="password" autocomplete="off" required></label><button type="submit">Voir le statut du dossier</button></form><hr><button type="button" id="visiteur">Tester sans connexion</button><p id="resultat" role="status"></p></main><script>"use strict";
-const host = 'https://tjqkruhwmjzgfvtouqza.supabase.co', key = 'sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
-const form = document.querySelector('form'), out = document.querySelector('#resultat');
-const buttons = [...document.querySelectorAll('button')];
-const rpc = '/rest/v1/rpc/sentew_kyc_pilot_my_status';
-function call(path, token, payload) {
- const headers = {apikey:key};
- if (token) headers.Authorization = 'Bearer ' + token;
- if (payload !== undefined) headers['Content-Type'] = 'application/json';
- return fetch(host + path, {method:'POST', headers, credentials:'omit', cache:'no-store', body:payload === undefined ? undefined : JSON.stringify(payload)});
-}
-async function run(mode) {
- buttons.forEach(b=>b.disabled=true);
- out.textContent='Vérification…';
- let token;
- try {
-  if (mode==='candidat') {
-   const input=form.elements.namedItem('password');
-   const request=call('/auth/v1/token?grant_type=password',null,{email:form.elements.namedItem('email').value.trim(),password:input.value});
-   input.value='';
-   const login=await request;
-   if (!login.ok) {out.textContent=`Connexion non confirmée (HTTP ${login.status}).`;return;}
-   const session=await login.json();
-   token=session.access_token;
-   if (!token || !session.user?.id) {out.textContent='Session de test non confirmée.';return;}
-  }
-  const response=await call(rpc,token,{});
-  const result=await response.json().catch(()=>null);
-  if(mode==='visiteur') {
-   out.textContent=(!response.ok && [401,403].includes(response.status) && result?.code==='42501') ? 'OK — Supabase refuse l’appel sans connexion.' : `Contrôle visiteur non confirmé (HTTP ${response.status}).`;
-  } else if(!response.ok || !Array.isArray(result)) {
-   out.textContent=`Lecture non confirmée (HTTP ${response.status}).`;
-  } else if(result.length===0) {
-   out.textContent='Aucun dossier visible pour ce compte.';
-  } else if(result.length===1 && result[0].statut==='pending' && result[0].boutique_active===false && result[0].boutique_verifiee===false) {
-   out.textContent='OK — Dossier en attente · Boutique inactive · Non vérifiée.';
-  } else {
-   out.textContent='Résultat inattendu : ne modifie pas le dossier pilote.';
-  }
- } catch {out.textContent='Contrôle interrompu. Vérifie la connexion puis réessaie.';}
- finally {
-  if(token) { try { await call('/auth/v1/logout?scope=local',token); } catch {} }
-  buttons.forEach(b=>b.disabled=false);
- }
-}
-form.addEventListener('submit',e=>{e.preventDefault();run('candidat');});
-document.querySelector('#visiteur').addEventListener('click',()=>run('visiteur'));
-</script></body></html>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Page retirée - SEN TEW</title>
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="refresh" content="0;url=index.html">
+<script>location.replace('index.html');</script>
+<style>body{font-family:-apple-system,sans-serif;text-align:center;padding:60px 20px}</style>
+</head>
+<body>
+<p>Cette page de test a été retirée de l'application publique.</p>
+<p><a href="index.html">Retour à l'accueil SEN TEW</a></p>
+</body>
+</html>

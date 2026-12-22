@@ -65,12 +65,15 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .bottom-nav a.on{color:#0f6b4e}
 .bottom-nav a i{width:20px;height:20px}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body>
 
 <div class="topbar">
   <div class="tb-row">
-    <img class="logo" id="shopLogo" src="assets/Logo.png" onerror="this.style.background='#4ade80'">
+    <img class="logo" id="shopLogo" src="assets/logo.png" onerror="this.style.background='#4ade80'">
     <div class="sn"><b id="shopName">Ma boutique</b><span id="shopStats">Chargement…</span></div>
     <a class="tb-ico" href="messages.html"><i data-lucide="message-circle"></i></a>
     <a class="tb-ico" href="profil.html"><i data-lucide="settings"></i></a>
@@ -131,8 +134,10 @@ function fmt(n){return (n||0).toLocaleString('fr-FR')+' F'}
 function $(id){return document.getElementById(id)}
 
 var USER=null;
-try{USER=JSON.parse(localStorage.getItem('st_user')||sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user'))}catch(e){}
-var VENDOR_ID=(USER&&USER.vendor_id)||'11111111-1111-1111-1111-111111111111';
+try{USER=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||localStorage.getItem('st_user')||'null')}catch(e){}
+var VENDOR_ID=(USER&&(USER.vendor_id||USER.id))||null;
+if(!VENDOR_ID){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').pop()+location.search));}
+
 
 /* ===== Niveaux vendeur ===== */
 var LEVELS={
@@ -160,13 +165,14 @@ function levelFromPoints(pts,hasDocs){
 
 /* ===== Chargement principal ===== */
 Promise.all([
-  fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+VENDOR_ID+'&select=*',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}}).then(function(r){return r.json()}),
+  fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+VENDOR_ID+'&select='+(typeof VENDOR_COLS!=='undefined'?VENDOR_COLS:'id,slug,shop_name,logo_url,category,city,country,rating,followers,is_verified,plan,created_at'),{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}}).then(function(r){return r.json()}),
   fetch(SUPA_URL+'/rest/v1/products?vendor_id=eq.'+VENDOR_ID+'&select=id,name,price,sold_count,rating',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}}).then(function(r){return r.json()}),
   fetch(SUPA_URL+'/rest/v1/orders?select=id,ref,tracking_code,total,status,items,city,created_at&order=created_at.desc&limit=100',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}}).then(function(r){return r.json()})
 ]).then(function(res){
   var vendor=(res[0]||[])[0]||{shop_name:'Ma boutique',rating:5,followers:0,is_verified:false,commission_rate:8};
-  var products=res[1]||[];
-  var orders=res[2]||[];
+  var products=Array.isArray(res[1])?res[1]:[];
+  var allOrders=Array.isArray(res[2])?res[2]:[];
+  var orders=allOrders.filter(function(o){return (o.items||[]).some(function(i){return (i.vendor_id&&i.vendor_id===vendor.id)||(i.slug&&i.slug===vendor.slug)||(i.vendor&&i.vendor===vendor.shop_name);});});
 
   $('shopName').textContent=vendor.shop_name;
   $('shopStats').textContent='★ '+(vendor.rating||5)+' · '+(vendor.followers||0)+' abonnés · '+products.length+' produits';

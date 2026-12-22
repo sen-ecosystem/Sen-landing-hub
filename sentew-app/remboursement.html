@@ -6,6 +6,9 @@
 <title>Remboursement - SEN TEW</title>
 <link rel="stylesheet" href="css/app.css?v=51">
 <script src="https://unpkg.com/lucide@latest"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body class="light-mode">
 
@@ -71,14 +74,16 @@ let SEL=null;
 async function loadOrders(){
   const em=getEmail(),box=document.getElementById("orderList");
   if(!em){box.innerHTML='<p style="color:#7f1d1d;font-size:13px">Connecte-toi d abord (Profil) pour voir tes commandes.</p>';return;}
+  let u=null;try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||'null');}catch(e){}
+  if(!u||!u.id){box.innerHTML='<p style="color:#7f1d1d;font-size:13px">Connecte-toi d abord (Profil) pour voir tes commandes.</p>';return;}
   let o=[];
-  try{o=await sbGet("orders","select=*&user_email=eq."+encodeURIComponent(em)+"&order=created_at.desc&limit=20");}catch(e){}
+  try{o=await sbGet("orders","select=*&client_id=eq."+encodeURIComponent(u.id)+"&order=created_at.desc&limit=20");}catch(e){}
   if(!o.length){box.innerHTML='<p style="color:#4a5a52;font-size:13px">Aucune commande trouvée. Le remboursement concerne une commande livrée sous 48 h.</p>';return;}
   box.innerHTML=o.map(function(x){const code=x.tracking_code||x.code||(""+x.id);const title=(x.items&&x.items[0]&&(x.items[0].name||x.items[0].title))||x.product_name||"Commande";const amt=x.total||x.amount||0;
-   return '<div class="setting-row" data-code="'+code+'" data-amt="'+(+amt)+'" onclick="selOrder(this)" style="cursor:pointer"><div><strong>Commande #'+code+'</strong><br><small>'+title+' — '+fmt(amt)+'</small></div><i data-lucide="chevron-right"></i></div>';}).join("");
+   return '<div class="setting-row" data-id="'+x.id+'" data-code="'+code+'" data-amt="'+(+amt)+'" onclick="selOrder(this)" style="cursor:pointer"><div><strong>Commande #'+code+'</strong><br><small>'+title+' — '+fmt(amt)+'</small></div><i data-lucide="chevron-right"></i></div>';}).join("");
   if(window.lucide)lucide.createIcons();
 }
-function selOrder(el){document.querySelectorAll("[data-code]").forEach(function(e){e.style.border="";});el.style.border="2px solid #0f6b4e";el.style.borderRadius="10px";SEL={code:el.dataset.code,amt:+el.dataset.amt};}
+function selOrder(el){document.querySelectorAll("[data-code]").forEach(function(e){e.style.border="";});el.style.border="2px solid #0f6b4e";el.style.borderRadius="10px";SEL={id:el.dataset.id,code:el.dataset.code,amt:+el.dataset.amt};}
 function prevPhotos(inp){const n=Math.min(inp.files.length,3);if(n)toast(n+" photo(s) jointe(s).");}
 async function submitRefund(){
   if(!SEL){toast("Sélectionne d abord la commande concernée.",false);return;}
@@ -87,10 +92,10 @@ async function submitRefund(){
   if(desc.trim().length<10){toast("Décris le problème (10 caractères min).",false);return;}
   const em=getEmail();if(!em){toast("Connecte-toi d abord.",false);return;}
   const code="RB-"+Date.now().toString(36).toUpperCase();
-  const ok=await sbPost("disputes",{code:code,order_id:SEL.code,tracking_code:SEL.code,user_email:em,type:"remboursement",details:motif+" — "+desc,amount:SEL.amt,status:"ouvert"});
+  const ok=await sbPost("disputes",{code:code,order_id:/^[0-9a-f-]{36}$/i.test(SEL.id||'')?SEL.id:null,tracking_code:SEL.code,user_email:em,type:"remboursement",details:motif+" — "+desc,amount:SEL.amt,status:"ouvert"});
   if(!ok){toast("Envoi impossible. Écris à contact@sen-ecosystem.com",false);return;}
-  try{await sbPost("notifications",{user_email:"admin",audience:"admin",title:"Demande de remboursement "+code,body:"Commande "+SEL.code+" · "+fmt(SEL.amt)+" · "+motif,is_read:false,created_at:new Date().toISOString()});}catch(e){}
-  try{await sbPost("notifications",{user_email:em,audience:"user",title:"Remboursement "+code+" reçu",body:"Traitement sous 48 h ouvrées. Le livreur retirera le colis (scan QR) si retour nécessaire.",is_read:false,created_at:new Date().toISOString()});}catch(e){}
+  try{await sbPost("notifications",{user_email:"admin",audience:"admin",title:"Demande de remboursement "+code,message:"Commande "+SEL.code+" · "+fmt(SEL.amt)+" · "+motif,is_read:false,created_at:new Date().toISOString()});}catch(e){}
+  try{await sbPost("notifications",{user_email:em,audience:"user",title:"Remboursement "+code+" reçu",message:"Traitement sous 48 h ouvrées. Le livreur retirera le colis (scan QR) si retour nécessaire.",is_read:false,created_at:new Date().toISOString()});}catch(e){}
   toast("Demande "+code+" envoyée. Traitement sous 48 h ouvrées.");
   setTimeout(function(){location.href="commandes.html";},1800);
 }

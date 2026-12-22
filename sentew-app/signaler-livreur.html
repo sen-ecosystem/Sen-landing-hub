@@ -23,6 +23,9 @@
     .field textarea { resize: vertical; min-height: 100px; }
     .btn { width: calc(100% - 32px); background: linear-gradient(135deg, #dc2626, #991b1b); color: #fff; border: none; padding: 14px; border-radius: 10px; font-weight: 700; margin: 12px 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
   </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body class="light-mode">
 
@@ -41,14 +44,14 @@
   <h3>Détails</h3>
   <div class="field">
     <label>Livreur concerné</label>
-    <select>
-      <option>Amadou Diallo (livraison actuelle)</option>
+    <select id="sLivreur">
+      <option>Livreur de ma commande</option>
       <option>Autre livreur</option>
     </select>
   </div>
   <div class="field">
     <label>Type de problème</label>
-    <select>
+    <select id="sType">
       <option>Retard important</option>
       <option>Comportement inapproprié</option>
       <option>Colis endommagé</option>
@@ -58,7 +61,7 @@
   </div>
   <div class="field">
     <label>Description</label>
-    <textarea placeholder="Expliquez le problème..."></textarea>
+    <textarea id="sDesc" placeholder="Expliquez le problème..."></textarea>
   </div>
 </div>
 
@@ -68,12 +71,25 @@
 
 <script>
   lucide.createIcons();
+  var SUPA_URL='https://tjqkruhwmjzgfvtouqza.supabase.co';
+  var SUPA_KEY='sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
   function submit() {
-    alert('✅ Signalement envoyé');
-    location.href = 'support.html';
+    var desc=document.getElementById('sDesc').value.trim();
+    if(desc.length<10){alert('Décris le problème (10 caractères minimum).');return;}
+    var u=null; try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||'null');}catch(e){}
+    var code='SL-'+Date.now().toString(36).toUpperCase();
+    fetch(SUPA_URL+'/rest/v1/disputes',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({
+      code:code, order_id:null, user_email:(u&&u.email)||'', type:'signalement_livreur',
+      details:'Livreur : '+document.getElementById('sLivreur').value+' — '+document.getElementById('sType').value+' — '+desc,
+      status:'ouvert', amount:0
+    })}).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      alert('✅ Signalement enregistré ('+code+'). L\'équipe SEN TEW revient vers toi sous 24h.');
+      location.href='support.html';
+    }).catch(function(){ alert('❌ Enregistrement impossible. Réessaie ou contacte le support.'); });
   }
-  <script src="js/buttons-audit.js?v=51"></script>
 </script>
+  <script src="js/buttons-audit.js?v=51"></script>
   <script src="js/i18n.js"></script>
 </body>
 </html>

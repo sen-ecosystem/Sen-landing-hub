@@ -40,6 +40,9 @@
   .bottom-nav a i{width:22px;height:22px;}
   .footer-info{text-align:center;font-size:11px;color:#999;padding:8px 16px 16px;}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body class="light-mode">
 
@@ -141,7 +144,7 @@ function loadProfil(){
       var d=document.getElementById('notifDot');
       if(d&&n>0){d.textContent=n>9?'9+':n;d.style.display='block';}
     }).catch(function(){});
-    fetch(SUPA_URL+'/rest/v1/orders?client_email=eq.'+encodeURIComponent(u.email)+'&select=total,status',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
+    fetch(SUPA_URL+'/rest/v1/orders?client_id=eq.'+encodeURIComponent(u.id||'')+'&select=total,status',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
     .then(function(r){return r.json();}).then(function(rows){
       rows=rows||[];
       document.getElementById('stCmd').textContent=rows.length;

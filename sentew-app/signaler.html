@@ -6,6 +6,9 @@
 <title>Signaler un livreur — SEN TEW</title>
 <link rel="stylesheet" href="css/app.css?v=50">
 <script src="https://unpkg.com/lucide@latest"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body class="light-mode">
 
@@ -22,7 +25,7 @@
     <p style="font-size:13px;color:#7f1d1d;line-height:1.4">Votre signalement est traité en <strong>moins de 24h</strong>. En cas d'urgence, appelez le <a href="tel:17" style="color:#ef4444;font-weight:800">17</a> (Police).</p>
   </div>
 
-  <form onsubmit="event.preventDefault(); alert('Signalement envoyé ! Numéro de dossier : SIG-'+Math.floor(Math.random()*9999)); location.href='profil.html'">
+  <form id="sigForm" onsubmit="submitSignalement(event)">
 
     <!-- Motif -->
     <h2 class="section-title"><i data-lucide="flag" class="icon icon-sm icon-rouge"></i> MOTIF DU SIGNALEMENT</h2>
@@ -80,7 +83,7 @@
     <!-- Description -->
     <h2 class="section-title"><i data-lucide="file-text" class="icon icon-sm icon-vert"></i> DÉCRIVEZ LA SITUATION</h2>
     <div style="background:#fff;border:1px solid #e5e5e0;border-radius:14px;padding:14px;margin-bottom:16px;box-shadow:0 2px 8px rgba(15,107,78,0.05)">
-      <textarea rows="5" placeholder="Décrivez précisément ce qui s'est passé (date, heure, comportement, propos exacts si possible)..." required></textarea>
+      <textarea id="sigDesc" rows="5" placeholder="Décrivez précisément ce qui s'est passé (date, heure, comportement, propos exacts si possible)..." required></textarea>
     </div>
 
     <!-- Preuves -->
@@ -109,6 +112,23 @@
 
 <script src="js/dark-mode.js?v=50"></script>
 <script>lucide.createIcons();</script>
+<script>
+var SUPA_URL='https://tjqkruhwmjzgfvtouqza.supabase.co';
+var SUPA_KEY='sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
+function submitSignalement(ev){
+  ev.preventDefault();
+  var m=document.querySelector('input[name="motif"]:checked');
+  var desc=(document.getElementById('sigDesc').value||'').trim();
+  if(!m){alert('Choisis un motif.');return;}
+  if(desc.length<10){alert('Décris la situation (10 caractères minimum).');return;}
+  var u=null;try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||'null');}catch(e){}
+  var code='SIG-'+Date.now().toString(36).toUpperCase();
+  fetch(SUPA_URL+'/rest/v1/disputes',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({
+    code:code,order_id:null,user_email:(u&&u.email)||'',type:'signalement_livreur',details:'Motif : '+m.value+' — '+desc,status:'ouvert',amount:0
+  })}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);alert('✅ Signalement enregistré. Numéro de dossier : '+code);location.href='profil.html';})
+  .catch(function(){alert('❌ Envoi impossible. Réessaie ou contacte le support.');});
+}
+</script>
   <script src="js/buttons-audit.js?v=51"></script>
   <script src="js/i18n.js"></script>
 </body>

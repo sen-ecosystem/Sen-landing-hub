@@ -77,6 +77,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .bottom-nav a svg{width:22px;height:22px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body>
 
@@ -147,7 +150,8 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 </nav>
 
 <script>
-var VENDOR_SLUG = new URLSearchParams(location.search).get('v') || 'aicha-couture';
+var VENDOR_SLUG = new URLSearchParams(location.search).get('v') || null;
+var ME = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
 var VENDOR = null, ORDERS = [], TAB = 'todo';
 
 var LABELS = {
@@ -167,13 +171,15 @@ function setTab(t, el){
 }
 
 function load(manual){
-  getVendorBySlug(VENDOR_SLUG).then(function(v){
+  if(!VENDOR && !VENDOR_SLUG && !(ME && ME.id)){ location.replace('login.html?next=commandes-vendeur.html'); return; }
+  var pv = VENDOR ? Promise.resolve(VENDOR) : (VENDOR_SLUG ? getVendorBySlug(VENDOR_SLUG) : (typeof getVendorById==='function' ? getVendorById(ME.vendor_id||ME.id) : Promise.resolve(null)));
+  pv.then(function(v){
     if (!v) { document.getElementById('list').innerHTML = '<div class="empty">Vendeur introuvable</div>'; return; }
     VENDOR = v;
     supa('orders', 'select=*&order=created_at.desc&limit=50').then(function(rows){
       // Commandes contenant un produit de CE vendeur
-      ORDERS = (rows || []).filter(function(o){
-        return (o.items || []).some(function(i){ return i.slug === v.slug; });
+      ORDERS = (Array.isArray(rows)?rows:[]).filter(function(o){
+        return (o.items || []).some(function(i){ return (i.slug && i.slug === v.slug) || (i.vendor_id && i.vendor_id === v.id) || (i.vendor && i.vendor === v.shop_name); });
       });
       document.getElementById('msNew').textContent  = ORDERS.filter(function(o){ return o.status==='confirmed'; }).length;
       document.getElementById('msPrep').textContent = ORDERS.filter(function(o){ return o.status==='preparing'; }).length;
@@ -202,7 +208,7 @@ function render(){
     var st = LABELS[o.status] || ['st-confirmed', o.status];
     var date = new Date(o.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) + ' ' + new Date(o.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
     // Articles de CE vendeur seulement + sa part
-    var myItems = (o.items || []).filter(function(i){ return i.slug === VENDOR.slug; });
+    var myItems = (o.items || []).filter(function(i){ return (i.slug && i.slug === VENDOR.slug) || (i.vendor_id && i.vendor_id === VENDOR.id) || (i.vendor && i.vendor === VENDOR.shop_name); });
     var myShare = Math.round(myItems.reduce(function(s,i){ return s + i.price * i.qty; }, 0) * 0.95);
     var itemsHtml = myItems.map(function(i){ return '<b>' + i.qty + '×</b> ' + i.name; }).join('<br>');
 
@@ -285,5 +291,6 @@ function printLabel(id,address,items,pickup){
   w.document.write(h);w.document.close();
 }
 </script>
+  <script src="js/i18n.js"></script>
 </body>
 </html>
