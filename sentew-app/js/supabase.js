@@ -27,14 +27,46 @@ function supaWrite(table, method, body, query) {
   }).then(function (r) { return r.json().catch(function () { return {}; }); });
 }
 
-// --- Appel RPC ---
+// --- Jeton de session (cree par les RPC de connexion) ---
+function currentSessionToken() {
+  var u = getCurrentUser();
+  return (u && u.session_token) ? u.session_token : '';
+}
+// RPC publiques qui ne prennent pas de p_token
+var PUBLIC_RPCS = {
+  user_login: 1, user_login_phone: 1, sentew_staff_login: 1, sentew_register_client: 1,
+  sentew_register_vendor: 1, sentew_register_driver: 1, sentew_google_auth: 1,
+  sentew_add_kyc_document: 1, sentew_reviews_public: 1, sentew_driver_public: 1,
+  sentew_admin_login_session: 1
+};
+// --- Appel RPC (ajoute automatiquement le jeton de session) ---
 function supaRpc(fn, args) {
+  var payload = {};
+  if (args) Object.keys(args).forEach(function (k) { payload[k] = args[k]; });
+  if (!PUBLIC_RPCS[fn] && payload.p_token === undefined) {
+    var t = currentSessionToken();
+    if (t) payload.p_token = t;
+  }
   return fetch(SUPA_URL + '/rest/v1/rpc/' + fn, {
     method: 'POST',
     headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(args || {})
+    body: JSON.stringify(payload)
   }).then(function (r) { return r.json().catch(function () { return null; }); })
     .catch(function () { return null; });
+}
+function sentewLogout() {
+  var t = currentSessionToken();
+  if (t) supaRpc('sentew_logout', { p_token: t });
+  try { sessionStorage.removeItem('sentew_user'); localStorage.removeItem('sentew_user'); } catch (e) {}
+}
+function loadNotifBadge(id) {
+  var t = currentSessionToken();
+  if (!t) return;
+  supaRpc('sentew_unread_count', { p_token: t }).then(function (n) {
+    n = (typeof n === 'number') ? n : 0;
+    var d = document.getElementById(id || 'notifDot');
+    if (d && n > 0) { d.textContent = n > 9 ? '9+' : String(n); d.style.display = 'block'; }
+  });
 }
 
 // --- Utilisateur connecté ---
@@ -287,38 +319,11 @@ function calcShipping(cartItems, zone, payMethod) {
 // SEN TEW ADS — Boosts produits
 // ============================================
 function boosterProduit(vendor, product) {
-  var now = new Date();
-  var plan = vendor.plan || 'gratuit';
-  if (vendor.plan_expires_at && new Date(vendor.plan_expires_at) < now) plan = 'gratuit';
-
-  return supa('ads_plans', 'plan=eq.' + plan).then(function (plans) {
-    var p = plans && plans[0];
-    if (!p || p.code) return { ok: false, msg: 'Plan introuvable' };
-    var since = new Date(now);
-    if (p.quota_semaine > 0) since.setDate(since.getDate() - 7);
-    else since.setHours(0, 0, 0, 0);
-
-    return supa('ads_boosts',
-      'vendor_id=eq.' + vendor.id + '&started_at=gte.' + since.toISOString() + '&select=id'
-    ).then(function (boosts) {
-      var used = boosts ? boosts.length : 0;
-      var quota = p.quota_semaine > 0 ? p.quota_semaine : p.quota_jour;
-      var periode = p.quota_semaine > 0 ? 'cette semaine' : "aujourd'hui";
-      if (used >= quota) {
-        return { ok: false, msg: '❌ Quota épuisé : ' + quota + ' boost(s) ' + periode + ' avec le plan ' + plan.toUpperCase() };
-      }
-      var exp = new Date(now.getTime() + p.duree_heures * 3600 * 1000);
-      return supaWrite('products', 'PATCH',
-        { is_sponsored: true, sponsored_until: exp.toISOString() },
-        'id=eq.' + product.id
-      ).then(function () {
-        return supaWrite('ads_boosts', 'POST', {
-          vendor_id: vendor.id, product_id: product.id, expires_at: exp.toISOString()
-        }).then(function () {
-          return { ok: true, msg: '🚀 "' + product.name + '" boosté pour ' + p.duree_heures + 'h ! (' + (used + 1) + '/' + quota + ' ' + periode + ')' };
-        });
-      });
-    });
+  var t = currentSessionToken();
+  if (!t) return Promise.resolve({ ok: false, msg: 'Connecte-toi en tant que vendeur.' });
+  return supaRpc('sentew_boost_product', { p_token: t, p_product_id: product.id }).then(function (res) {
+    if (!res || typeof res !== 'object') return { ok: false, msg: 'Erreur reseau, reessaie.' };
+    return { ok: !!res.ok, msg: res.msg || (res.ok ? 'Boost active !' : 'Boost impossible.') };
   });
 }
 
