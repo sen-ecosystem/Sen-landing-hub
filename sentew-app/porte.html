@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Connexion requise - SEN TEW</title>
+<meta name="robots" content="noindex">
+<script src="js/security-shield.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#f5f5f0}
+body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,sans-serif;color:#0a1f17;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:#fff;border-bottom:1px solid #e5e7eb}
+.back{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:#f5f5f0;color:#0f6b4e;text-decoration:none;flex-shrink:0}
+.brand{font-size:16px;font-weight:900;color:#0f6b4e;letter-spacing:.2px}
+.brand b{color:#b8860b}
+.home-link{margin-left:auto;font-size:12px;font-weight:800;color:#0f6b4e;text-decoration:none}
+.door{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:56px 26px 36px;max-width:460px;margin:0 auto;width:100%}
+.avatar{position:relative;width:108px;height:108px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(15,107,78,.10);border:1px solid #e8e2d4;margin-bottom:26px}
+.avatar svg{width:52px;height:52px}
+.alert{position:absolute;right:8px;bottom:8px;width:27px;height:27px;border-radius:50%;background:#d4a574;color:#fff;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid #f5f5f0}
+h1{font-size:20px;line-height:1.35;font-weight:800;color:#0a1f17;margin-bottom:14px;max-width:310px}
+.sub{font-size:14.5px;line-height:1.55;color:#4b5563;margin-bottom:30px;max-width:320px}
+.btn{display:block;width:100%;max-width:360px;padding:15px 18px;border-radius:14px;background:#0f6b4e;color:#fff;text-decoration:none;font-size:15px;font-weight:800;text-align:center;box-shadow:0 6px 16px rgba(15,107,78,.24);transition:background .15s}
+.btn:active{background:#0a4d38}
+.back-home{display:inline-block;margin-top:18px;font-size:12.5px;font-weight:700;color:#0f6b4e;text-decoration:none}
+.foot{margin-top:auto;text-align:center;font-size:11px;color:#8a968f;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+@media(min-width:720px){.door{padding-top:80px}}
+</style>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" id="backBtn" href="index.html" aria-label="Retour">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+  </a>
+  <span class="brand">SEN <b>TEW</b></span>
+  <a class="home-link" href="index.html">Accueil</a>
+</header>
+
+<main class="door">
+  <div class="avatar" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#0f6b4e" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-3.9 3.4-6.8 7.5-6.8s7.5 2.9 7.5 6.8"/></svg>
+    <span class="alert" aria-hidden="true">!</span>
+  </div>
+  <h1>Veuillez vous connecter pour accéder à ce contenu</h1>
+  <p class="sub">Si vous n'êtes pas inscrit, connectez-vous simplement avec votre e-mail</p>
+  <a class="btn" id="accessBtn" href="login.html?next=index.html">Accéder au compte</a>
+  <a class="back-home" href="index.html">Retour à l'accueil</a>
+</main>
+
+<div class="foot">SEN TEW · Marketplace panafricaine</div>
+
+<script>
+(function(){
+  'use strict';
+  function validNext(n){
+    return !!(n && /^[a-z0-9_-]+\.html(\?[^#]*)?$/i.test(n) && !/^(admin|login-admin)/i.test(n));
+  }
+  var raw = '';
+  try { raw = new URLSearchParams(location.search).get('next') || ''; } catch (e) {}
+  var next = validNext(raw) ? raw : 'index.html';
+
+  var btn = document.getElementById('accessBtn');
+  btn.setAttribute('href', 'login.html?next=' + encodeURIComponent(next));
+
+  var back = document.getElementById('backBtn');
+  if (document.referrer && document.referrer.indexOf(location.origin) === 0 && history.length > 1) {
+    back.setAttribute('href', 'javascript:history.back()');
+  }
+
+  /* Deja connecte (session a jeton valide) : on repart vers la page demandee. */
+  try {
+    var u = JSON.parse(sessionStorage.getItem('sentew_user') || localStorage.getItem('sentew_user') || 'null');
+    if (u && u.id && u.email && u.role && u.session_token && /^[0-9a-f-]{36}$/i.test(String(u.session_token))) {
+      location.replace(next);
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

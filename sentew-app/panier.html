@@ -12,17 +12,29 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{overflow-x:hidden;max-width:100vw}
 body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-bottom:96px;color:#0a1f17}
-.topbar{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:40}
-.topbar h1{font-size:17px;font-weight:800;color:#0f6b4e;display:flex;align-items:center;gap:8px;flex:1}
-.icon-btn{width:38px;height:38px;border-radius:50%;background:#f5f5f0;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#0f6b4e}
+.topbar{display:block;padding:calc(8px + env(safe-area-inset-top)) 12px 10px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:60;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.top-row{display:flex;align-items:center;gap:8px;margin-bottom:9px;max-width:1180px;margin-left:auto;margin-right:auto}
+.top-title{flex:1;min-width:0;font-size:17px;font-weight:900;color:#0f6b4e;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-title h1{font-size:17px;font-weight:900;color:#0f6b4e;display:inline}
+.top-title small{display:block;font-size:11px;font-weight:600;color:#6b7280;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{width:38px;height:38px;border-radius:50%;background:#f5f5f0;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#0f6b4e;flex-shrink:0;position:relative}
+.icon-btn svg{width:19px;height:19px}
+.search-wrap{display:flex;align-items:center;gap:8px;background:#f3f4f6;border:1.5px solid #e5e7eb;border-radius:14px;padding:0 14px;height:44px;max-width:1180px;margin:0 auto}
+.search-wrap:focus-within{border-color:#0f6b4e;background:#fff}
+.search-wrap svg{width:18px;height:18px;color:#6b7280;flex-shrink:0}
+.search-wrap input{flex:1;border:none;background:transparent;font-size:15px;font-family:inherit;color:#0a1f17;outline:none;min-width:0}
 .cart-item{display:flex;gap:12px;background:#fff;margin:10px 14px 0;padding:12px;border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
-.cart-item img{width:86px;height:86px;object-fit:cover;border-radius:12px;flex-shrink:0;cursor:pointer;background:#eee}
+.cart-item img{width:78px;height:78px;object-fit:cover;border-radius:12px;flex-shrink:0;cursor:pointer;background:#eee}
 .ci-info{flex:1;min-width:0;display:flex;flex-direction:column}
 .ci-vendor{font-size:10px;color:#b8860b;font-weight:700;cursor:pointer}
 .ci-name{font-size:13px;font-weight:800;color:#0a1f17;line-height:1.3;cursor:pointer}
 .ci-price{font-size:15px;font-weight:900;color:#0f6b4e;margin-top:3px}
 .ci-ship{font-size:10px;color:#0f6b4e;font-weight:700;margin-top:2px}
-.ci-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:8px}
+.ci-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:8px}
+.ci-unit{font-size:10px;color:#6b7280;font-weight:600;margin-left:6px}
+.ci-sub{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;text-align:right;min-width:70px;flex-shrink:0}
+.ci-sub span{font-size:9.5px;color:#6b7280;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+.ci-sub b{font-size:13px;font-weight:900;color:#0f6b4e;white-space:nowrap;margin-top:2px}
 .qty-box{display:flex;align-items:center;border:1.5px solid #e5e7eb;border-radius:10px;overflow:hidden}
 .qty-box button{width:30px;height:30px;background:#fff;border:none;font-size:15px;font-weight:800;color:#0f6b4e;cursor:pointer}
 .qty-box span{padding:0 10px;font-size:13px;font-weight:800;min-width:30px;text-align:center}
@@ -125,12 +137,78 @@ body{padding-bottom:110px}
 
 .btn-order{position:fixed!important;left:50%!important;transform:translateX(-50%)!important;width:calc(100% - 32px)!important;max-width:440px!important;bottom:calc(58px + env(safe-area-inset-bottom))!important;z-index:98;margin:0!important;box-shadow:0 4px 18px rgba(0,0,0,.25);border-radius:14px!important}
 #page{padding-bottom:200px!important}
+.cart-layout{display:block}
+.buy-lines{display:flex;flex-direction:column;gap:10px}
+.buy-lines .cart-item{margin:0}
+.buy-lines .free-bar{margin:2px 0 0}
+.buy-lines .tip{margin:0}
+.buy-lines .bloc{margin:0}
+.buy-lines .trust-strip{margin:0}
+.recap .recap-count{font-size:12px;color:#6B7280;font-weight:600;margin:-4px 0 8px}
+.recap .recap-count b{color:#0a1f17}
+.recap .btn-order{position:static!important;transform:none!important;width:100%!important;max-width:none!important;margin:10px 0 0!important;box-shadow:none!important}
+.recap .checkout{padding:0}
+@media(min-width:960px){
+  .cart-layout{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:18px;align-items:start;max-width:1160px;margin:0 auto;padding:0 16px}
+  .cart-side{position:sticky;top:126px;padding-top:12px}
+  .cart-col{padding-top:2px}
+  .cart-col > .cart-item,.cart-col > .bloc,.cart-col > .free-bar,.cart-col > .tip,.cart-col > .trust-strip{margin-left:0;margin-right:0}
+  .cart-col > .cart-item:first-child{margin-top:10px}
+  .cart-side .bloc{margin:0}
+  .cart-side .checkout{padding:12px 0 0}
+  .btn-order{position:static!important;transform:none!important;width:100%!important;max-width:none!important;margin:12px 0 0!important;box-shadow:none!important}
+  #page{padding-bottom:40px!important}
+  body{padding-bottom:40px}
+  .bottom-nav a{min-width:64px}
+}
 .trust-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 16px 10px;background:#fff;border:1px solid #f0f0ea;border-radius:14px;padding:12px 10px}
 .trust-strip .tb{background:#f0faf5;border:1.5px solid #d3ece0;border-radius:12px;padding:10px 6px;text-align:center}
 .trust-strip .tb .ti{font-size:18px}
 .trust-strip .tb .tt{font-size:9.5px;font-weight:900;color:#0f6b4e;margin-top:3px;line-height:1.25}
 .trust-strip .tb .ts{font-size:8.5px;color:#6B7280;line-height:1.2}
+.acct-ico{position:relative;display:flex;align-items:center;justify-content:center;width:22px;height:22px}
+.acct-init{width:22px;height:22px;border-radius:50%;background:#0f6b4e;color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;line-height:1}
+.acct-dot{position:absolute;right:-3px;bottom:-2px;width:9px;height:9px;border-radius:50%;background:#22c55e;border:2px solid #fff}
+.bottom-nav a.connected{color:#0f6b4e}
+/* ===== Mode sombre ===== */
+body.dark-mode,body[data-theme='dark']{background:#0e1512;color:#e8f2ee}
+body.dark-mode .topbar,body.dark-mode .bottom-nav{background:#17221d;border-color:#26372f}
+body.dark-mode .top-title,body.dark-mode .top-title h1{color:#4ade80}
+body.dark-mode .icon-btn{background:#22322b;color:#4ade80}
+body.dark-mode .search-wrap{background:#1d2b25;border-color:#26372f}
+body.dark-mode .search-wrap input{color:#e8f2ee}
+body.dark-mode .cart-item,body.dark-mode .bloc,body.dark-mode .trust-strip{background:#17221d;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+body.dark-mode .trust-strip{border-color:#26372f}
+body.dark-mode .trust-strip .tb{background:#14231d;border-color:#244436}
+body.dark-mode .trust-strip .tb .ts{color:#8fa89f}
+body.dark-mode .ci-name,body.dark-mode .sum-row.total{color:#e8f2ee}
+body.dark-mode .ci-price,body.dark-mode .ci-sub b{color:#4ade80}
+body.dark-mode .ci-vendor{color:#e8c468}
+body.dark-mode .qty-box{background:#17221d;border-color:#2a4438}
+body.dark-mode .qty-box button{background:#17221d;color:#4ade80}
+body.dark-mode .ci-del{background:#1d2b25;border-color:#3a2a2a}
+body.dark-mode .sum-row{color:#c3d4cc}
+body.dark-mode .bloc h2{color:#e8c468}
+body.dark-mode .pay-opt,body.dark-mode .zone-opt,body.dark-mode .pts-opt{background:#1d2b25;border-color:#2a4438}
+body.dark-mode .pay-opt.on,body.dark-mode .zone-opt.on{background:#0f3b2c;border-color:#4ade80}
+body.dark-mode .pay-opt b,body.dark-mode .zone-opt b{color:#e8f2ee}
+body.dark-mode .addr-input,body.dark-mode .promo-row input{background:#1d2b25;border-color:#2a4438;color:#e8f2ee}
+body.dark-mode .free-bar{background:#17221d}
+body.dark-mode .free-bar .fb-txt{color:#e8f2ee}
+body.dark-mode .tip{background:#2a2416;border-color:#4a3d1c;color:#f0d9a8}
+body.dark-mode .sim-card{background:#1d2b25;border-color:#26372f}
+body.dark-mode .sim-card .sn2{color:#e8f2ee}
+body.dark-mode .modal .m-box{background:#17221d;color:#e8f2ee}
+body.dark-mode .sum-row.total .tv{color:#4ade80}
+body.dark-mode .recap .recap-count{color:#8fa89f}
+body.dark-mode .recap .recap-count b{color:#e8f2ee}
+body.dark-mode .promo-link,body.dark-mode .bloc h2 span{color:#4ade80}
+body.dark-mode .free-bar.won{background:#14231d;border-color:#2a6b4c}
+body.dark-mode .success h2{color:#e8f2ee}
+body.dark-mode .bottom-nav a{color:#9fb8ad}
+body.dark-mode .bottom-nav a.active{color:#4ade80}
 </style>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -138,9 +216,16 @@ body{padding-bottom:110px}
 <body>
 
 <header class="topbar">
-  <button class="icon-btn" onclick="history.back()"><i data-lucide="arrow-left"></i></button>
-  <h1><i data-lucide="shopping-cart"></i> Mon Panier <span id="nbItems" style="color:#9aa5a0;font-size:13px;font-weight:700"></span></h1>
-  <button class="icon-btn" onclick="clearCart()"><i data-lucide="trash-2"></i></button>
+  <div class="top-row">
+    <button class="icon-btn" onclick="history.back()" aria-label="Retour"><i data-lucide="arrow-left"></i></button>
+    <div class="top-title"><h1>Mon panier</h1> <small id="nbItems"></small></div>
+    <button class="icon-btn" data-theme-toggle aria-label="Mode sombre" type="button"><i data-lucide="moon"></i></button>
+    <button class="icon-btn" onclick="clearCart()" aria-label="Vider le panier"><i data-lucide="trash-2"></i></button>
+  </div>
+  <form class="search-wrap" role="search" action="recherche-resultats.html" method="get">
+    <i data-lucide="search"></i>
+    <input name="q" type="search" placeholder="Rechercher sur SEN TEW" autocomplete="off" enterkeyhint="search" aria-label="Rechercher sur SEN TEW">
+  </form>
 </header>
 
 <div id="page"><div class="empty">Chargement…</div></div>
@@ -158,7 +243,7 @@ body{padding-bottom:110px}
   <a href="categories.html"><i data-lucide="layout-grid"></i><span>Catégories</span></a>
   <a href="panier.html" class="active"><i data-lucide="shopping-cart"></i><span>Panier</span></a>
   <a href="favoris.html"><i data-lucide="heart"></i><span>Favoris</span></a>
-  <a href="profil.html"><i data-lucide="user"></i><span>Profil</span></a>
+  <a href="profil.html" id="compteTab" aria-label="Compte (non connecté)"><span class="acct-ico"><i data-lucide="user"></i></span><span>Compte</span></a>
 </nav>
 
 <script>
@@ -183,7 +268,7 @@ var PROMOS = {
 var PROMO = null, ZONE = 'Dakar', PAY = 'cash', INST = 1, PTS_USED = null;
 
 var TIPS = {
-  shipping: ['🚚 Livraison SEN TEW', '<b>3 façons d\'avoir la livraison GRATUITE à Dakar :</b><br><br>1️⃣ Commande ≥ 20 000 F<br>2️⃣ Paie en ligne (mobile money, carte)<br>3️⃣ Articles « livraison gratuite vendeur »<br><br><b>Banlieue</b> : 2 000 F · <b>Régions</b> : 2 500 à 5 000 F.<br><br>💳 <b>À la livraison</b> : +1 500 F de garantie (remboursable si colis non conforme).'],
+  shipping: ['🚚 Livraison SEN TEW', '<b>2 façons d\'avoir la livraison GRATUITE à Dakar :</b><br><br>1️⃣ Commande ≥ 20 000 F<br>2️⃣ Articles « livraison gratuite vendeur »<br><br><b>Banlieue</b> : 2 000 F · <b>Régions</b> : 2 500 à 5 000 F.<br><br>💵 <b>À la livraison</b> : +1 500 F de garantie (remboursable si colis non conforme).'],
   payment: ['💳 Modes de paiement', '<b>À la livraison</b> — tu paies en espèces à la réception du colis, +1 500 F de garantie remboursable si le colis n\'est pas conforme.<br><br>📱 <b>Mobile money et carte bancaire</b> — le paiement en ligne sera activé prochainement.<br><br>🔒 SEN TEW ne demande et ne stocke aucune donnée bancaire.'],
   installments: ['📅 Payer en 2x ou 3x', '<b>Étale ton paiement !</b><br><br>• <b>2x</b> : moitié aujourd\'hui, reste à 30 jours<br>• <b>3x</b> : un tiers aujourd\'hui, puis 30 et 60 jours<br><br>✅ Sans frais jusqu\'à 100 000 F<br>💳 Carte bancaire obligatoire<br>📦 Expédition dès la 1ère tranche'],
   card: ['💳 Pourquoi la carte pour les tranches ?', 'Le 2x/3x nécessite une <b>carte bancaire</b> pour le prélèvement automatique des échéances.<br><br>🔒 3D Secure : ta banque te confirme par SMS.<br><br>Astuce : les cartes prépayées rechargeables par mobile money marchent parfaitement !'],
@@ -198,7 +283,7 @@ function showTip(key){
 function render(){
   var items = cartGet();
   var page = document.getElementById('page');
-  document.getElementById('nbItems').textContent = items.length ? '(' + cartCount() + ')' : '';
+  document.getElementById('nbItems').textContent = items.length ? (cartCount() + (cartCount() > 1 ? ' articles' : ' article') + ' · ' + fmtPrix(cartTotal()) + ' FCFA') : '';
 
   if (!items.length) {
     page.innerHTML = '<div class="empty"><i data-lucide="shopping-cart" style="width:48px;color:#d1d5db"></i><h3>Ton panier est vide</h3><p>Découvre nos articles et ajoute ce qui te plaît.</p><a href="index.html">Voir les articles</a></div>';
@@ -212,17 +297,20 @@ function render(){
   var total = Math.max(0, subtotal - discount - ptsDiscount + ship.fee + ship.cashFee);
 
   var html = items.map(function(it, i){
+    var lineSub = (Number(it.price) || 0) * (Number(it.qty) || 0);
     return '<div class="cart-item">' +
       '<img src="' + it.img + '" alt="" onclick="location.href=\'produit.html?pid=' + it.id + '\'">' +
       '<div class="ci-info">' +
         (it.vendor ? '<div class="ci-vendor" onclick="location.href=\'boutique.html?slug=' + it.slug + '\'">' + it.vendor + '</div>' : '') +
         '<div class="ci-name" onclick="location.href=\'produit.html?pid=' + it.id + '\'">' + it.name + '</div>' +
-        '<div class="ci-price">' + fmtPrix(it.price) + ' FCFA</div>' +
+        '<div class="ci-price">' + fmtPrix(it.price) + ' FCFA<span class="ci-unit">l\'unité</span></div>' +
         (it.free_shipping ? '<div class="ci-ship">🚚 Livraison gratuite vendeur</div>' : '') +
         '<div class="ci-bottom">' +
-          '<div class="qty-box"><button onclick="chQty(' + i + ',-1)">−</button><span>' + it.qty + '</span><button onclick="chQty(' + i + ',1)">+</button></div>' +
-          '<button class="ci-del" onclick="delItem(' + i + ')"><i data-lucide="trash-2" style="width:13px"></i></button>' +
-        '</div></div></div>';
+          '<div class="qty-box"><button onclick="chQty(' + i + ',-1)" aria-label="Diminuer">−</button><span>' + it.qty + '</span><button onclick="chQty(' + i + ',1)" aria-label="Augmenter">+</button></div>' +
+          '<button class="ci-del" onclick="delItem(' + i + ')" aria-label="Retirer l\'article"><i data-lucide="trash-2" style="width:13px"></i></button>' +
+        '</div></div>' +
+      '<div class="ci-sub"><span>Sous-total</span><b>' + fmtPrix(lineSub) + ' F</b></div>' +
+    '</div>';
   }).join('');
 
   if (ship.free) {
@@ -230,13 +318,13 @@ function render(){
   } else if (ship.progress) {
     html += '<div class="free-bar"><div class="fb-txt"><i data-lucide="target"></i> Plus que <b style="color:#0f6b4e">' + fmtPrix(ship.progress.rest) + ' F</b> pour la LIVRAISON GRATUITE</div>' +
       '<div class="fb-track"><div class="fb-fill" style="width:' + ship.progress.pct + '%"></div></div>' +
-      '<div class="fb-sub">ou paie en ligne → livraison offerte à Dakar</div></div>';
+      '<div class="fb-sub">ou un article « livraison gratuite vendeur »</div></div>';
   }
 
-  html += '<div class="tip" onclick="showTip(\'shipping\')"><i data-lucide="info"></i><span><b>3 façons d\'avoir la livraison gratuite</b> — seuil 20 000 F, paiement en ligne, ou produit offert. Touche pour les détails.</span></div>';
+  html += '<div class="tip" onclick="showTip(\'shipping\')"><i data-lucide="info"></i><span><b>2 façons d\'avoir la livraison gratuite</b> — commande ≥ ' + fmtPrix(SHIP.free_threshold) + ' F à Dakar ou article « livraison gratuite vendeur ». Touche pour les détails.</span></div>';
 
   // Promo
-  html += '<div class="trust-strip"><div class="tb"><div class="ti">🛡️</div><div class="tt">PROTECTION 48H</div><div class="ts">Réclamation après livraison</div></div><div class="tb"><div class="ti">📦</div><div class="tt">QR COLIS SUIVI</div><div class="ts">Preuve de livraison par scan</div></div><div class="tb"><div class="ti">💳</div><div class="tt">PAIEMENT AGRÉÉ</div><div class="ts">Mobile Money · Carte · Livraison</div></div></div>';
+  html += '<div class="trust-strip"><div class="tb"><div class="ti">🛡️</div><div class="tt">PROTECTION 48H</div><div class="ts">Réclamation après livraison</div></div><div class="tb"><div class="ti">📦</div><div class="tt">QR COLIS SUIVI</div><div class="ts">Preuve de livraison par scan</div></div><div class="tb"><div class="ti">💵</div><div class="tt">PAIEMENT À LA LIVRAISON</div><div class="ts">Espèces à la réception du colis</div></div></div>';
     html += '<div class="bloc"><h2><i data-lucide="ticket" style="width:14px"></i> CODE PROMO</h2>';
   if (PROMO) {
     html += '<div class="promo-ok"><i data-lucide="badge-check" style="width:15px"></i> <span><b>' + PROMO.code + '</b> · ' + PROMO.label + ' appliqué</span><button onclick="rmPromo()">Retirer</button></div>';
@@ -288,9 +376,15 @@ function render(){
     '<div class="tip" style="margin:10px 0 0"><i data-lucide="info"></i><span>📱 Mobile money et carte bancaire : <b>paiement en ligne bientôt disponible</b>. La commande se règle aujourd\'hui à la livraison.</span></div>' +
   '</div>';
 
-  // Résumé
+  // Suggestions
+  html += '<div class="bloc"><h2><i data-lucide="sparkles" style="width:14px"></i> COMPLÈTE TA COMMANDE</h2>' +
+    '<div style="font-size:11px;color:#6B7280;margin-bottom:8px">Ces articles vont bien avec ton panier — la livraison reste la même</div>' +
+    '<div class="sim-wrap"><div class="sim-row" id="cartSim"><div style="color:#9aa5a0;font-size:12px;padding:8px">Chargement…</div></div></div></div>';
+
+  // Récapitulatif (colonne de droite sur grand écran)
   var today = INST > 1 ? Math.round(total / INST) : total;
-  html += '<div class="bloc"><h2><i data-lucide="receipt" style="width:14px"></i> RÉSUMÉ DÉTAILLÉ</h2>' +
+  var side = '<div class="bloc recap"><h2><i data-lucide="receipt" style="width:14px"></i> RÉCAPITULATIF DE COMMANDE</h2>' +
+    '<div class="recap-count">Panier : <b>' + cartCount() + (cartCount() > 1 ? ' articles' : ' article') + '</b> · Total : <b>' + fmtPrix(total) + ' FCFA</b></div>' +
     '<div class="sum-row"><span>Sous-total (' + cartCount() + ' article' + (cartCount()>1?'s':'') + ')</span><b>' + fmtPrix(subtotal) + ' F</b></div>' +
     (discount ? '<div class="sum-row discount"><span>Code ' + PROMO.code + ' (' + PROMO.label + ')</span><b>−' + fmtPrix(discount) + ' F</b></div>' : '') +
     (ptsDiscount ? '<div class="sum-row discount"><span>⭐ Points (' + PTS_USED.label + ')</span><b>−' + fmtPrix(ptsDiscount) + ' F</b></div>' : '') +
@@ -299,20 +393,13 @@ function render(){
     '<div class="sum-row total"><span>Total</span><span class="tv">' + fmtPrix(total) + ' FCFA</span></div>' +
     (INST > 1 ? '<div class="sum-row today"><span>💳 À payer aujourd\'hui (' + INST + '×)</span><b>' + fmtPrix(today) + ' F</b></div>' : '') +
     '<div class="sum-row" style="color:#b45309;font-weight:700"><span>⭐ Tu vas gagner</span><b>+' + fmtPrix(pointsForOrder(total)) + ' points</b></div>' +
-  '</div>';
-
-  // Suggestions
-  html += '<div class="bloc"><h2><i data-lucide="sparkles" style="width:14px"></i> COMPLÈTE TA COMMANDE</h2>' +
-    '<div style="font-size:11px;color:#6B7280;margin-bottom:8px">Ces articles vont bien avec ton panier — la livraison reste la même</div>' +
-    '<div class="sim-wrap"><div class="sim-row" id="cartSim"><div style="color:#9aa5a0;font-size:12px;padding:8px">Chargement…</div></div></div></div>';
-
-  // Bouton
-  html += '<div class="checkout">' +
+  '</div>' +
+  '<div class="checkout">' +
     '<button class="btn-order" id="btnOrder" onclick="order()"><i data-lucide="lock" style="width:16px"></i> ' + (INST > 1 ? 'Payer ' + fmtPrix(today) + ' F (' + INST + '× sans frais)' : 'Commander · ' + fmtPrix(total) + ' FCFA') + '</button>' +
     '<div class="secure-row"><span><i data-lucide="shield-check" style="width:11px"></i> Sécurisé</span><span><i data-lucide="rotate-ccw" style="width:11px"></i> Retour 7 jours</span><span><i data-lucide="package-check" style="width:11px"></i> Suivi en direct</span><span><i data-lucide="star" style="width:11px"></i> +' + fmtPrix(pointsForOrder(total)) + ' pts</span></div>' +
   '</div>';
 
-  page.innerHTML = html;
+  page.innerHTML = '<div class="cart-layout"><div class="cart-col">' + html + '</div><aside class="cart-side">' + side + '</aside></div>';
   lucide.createIcons();
   loadCartSuggestions();
 }
@@ -439,6 +526,24 @@ setTimeout(renderIcons, 600);
 cartBadge();
 </script>
 <script src="js/dark-mode.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  var tab = document.getElementById('compteTab');
+  if (!tab) return;
+  var u = null;
+  try { u = JSON.parse(sessionStorage.getItem('sentew_user') || localStorage.getItem('sentew_user')); } catch (e) {}
+  var ok = !!(u && u.id && u.email && u.role && u.session_token && /^[0-9a-f-]{36}$/i.test(String(u.session_token)));
+  var ico = tab.querySelector('.acct-ico');
+  if (ok && ico) {
+    tab.classList.add('connected');
+    var init = String(u.full_name || u.email || '?').trim().charAt(0).toUpperCase() || '?';
+    ico.innerHTML = '<span class="acct-init">' + init + '</span><span class="acct-dot" aria-hidden="true"></span>';
+    tab.setAttribute('aria-label', 'Compte connecté');
+  } else {
+    tab.setAttribute('aria-label', 'Compte (non connecté)');
+  }
+});
+</script>
   <script src="js/i18n.js"></script>
 </body>
 </html>

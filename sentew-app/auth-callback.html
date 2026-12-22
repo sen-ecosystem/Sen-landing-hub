@@ -49,10 +49,6 @@ async function rpcAuth(fn, args){
   return j;
 }
 
-function goSession(u, role){
-  sessionStorage.setItem('sentew_user', JSON.stringify({id:u.id, email:u.email||'', full_name:u.full_name||u.shop_name||'', role:role, ts:Date.now()}));
-}
-
 async function run(){
   var params = new URLSearchParams(location.search);
   var role = params.get('role') || 'generic'; // 'generic' | 'vendor'
@@ -86,16 +82,18 @@ async function run(){
     if(sess.role==='livreur') sess.driver_id=res.id;
     sessionStorage.setItem('sentew_user', JSON.stringify(sess));
     localStorage.setItem('sentew_user', JSON.stringify(sess));
+    var nx = params.get('next');
+    var nextOk = (nx && /^[a-z0-9_-]+\.html(\?[^#]*)?$/i.test(nx) && !/^(admin|login-admin)/i.test(nx)) ? nx : '';
     if(sess.role==='vendeur'){
       document.getElementById('ttl').textContent='Bienvenue '+ (res.shop_name||fullName) +' !';
       document.getElementById('sub').textContent='Redirection vers ta boutique…';
-      setTimeout(function(){location.href='vendeur.html';}, 700);
+      setTimeout(function(){location.href=nextOk||'vendeur.html';}, 700);
     } else if(sess.role==='livreur'){
       document.getElementById('sub').textContent='Redirection…';
-      setTimeout(function(){location.href='livreur.html';}, 700);
+      setTimeout(function(){location.href=nextOk||'livreur.html';}, 700);
     } else {
-      document.getElementById('sub').textContent='Redirection vers l\u2019accueil…';
-      setTimeout(function(){location.href='index.html';}, 700);
+      document.getElementById('sub').textContent='Redirection…';
+      setTimeout(function(){location.href=nextOk||'index.html';}, 700);
     }
   }catch(e){
     showErr('Erreur réseau pendant la connexion Google. Réessaie.');

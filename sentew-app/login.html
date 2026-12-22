@@ -8,8 +8,12 @@
 <script src="js/security-shield.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;color:#0a1f17;min-height:100vh}
-.topbar{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#fff;border-bottom:1px solid #e5e7eb}
+html{background:#f5f5f0}
+body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;color:#0a1f17;min-height:100vh;min-height:100dvh;
+  padding-top:calc(56px + env(safe-area-inset-top));overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
+.topbar{position:fixed;top:0;left:0;right:0;z-index:1000;display:flex;align-items:center;gap:10px;
+  height:calc(56px + env(safe-area-inset-top));padding:calc(11px + env(safe-area-inset-top)) 16px 11px;
+  background:#fff;border-bottom:1px solid #e5e7eb;box-shadow:0 1px 8px rgba(0,0,0,.05)}
 .topbar img{height:30px}
 .topbar h1{font-size:14px;font-weight:900;color:#0f6b4e;flex:1}
 .topbar a{color:#9aa5a0;text-decoration:none;font-size:13px;font-weight:700}
@@ -46,6 +50,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;color:#0
 .pro-links a{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 8px;border-radius:12px;font-size:11px;font-weight:800;text-decoration:none;border:1.5px solid #e5e7eb;color:#374151;background:#fff}
 .pro-links a svg{width:14px;height:14px;color:#0f6b4e}
 </style>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -101,7 +106,8 @@ lucide.createIcons();
 var SUPA_URL='https://tjqkruhwmjzgfvtouqza.supabase.co';
 var SUPA_KEY='sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
 var MODE='email';
-function nextUrl(){ try{ var n=new URLSearchParams(location.search).get('next'); if(n && /^[a-z0-9_-]+\.html(\?[^#]*)?$/i.test(n)) return n; }catch(e){} return 'index.html'; }
+function nextUrl(){ try{ var n=new URLSearchParams(location.search).get('next'); if(n && /^[a-z0-9_-]+\.html(\?[^#]*)?$/i.test(n) && !/^(admin|login-admin)/i.test(n)) return n; }catch(e){} return 'index.html'; }
+function hasNext(){ try{ var n=new URLSearchParams(location.search).get('next'); return !!(n && /^[a-z0-9_-]+\.html(\?[^#]*)?$/i.test(n) && !/^(admin|login-admin)/i.test(n)); }catch(e){return false;} }
 function v(id){return (document.getElementById(id).value||'').trim();}
 function err(m){var e=document.getElementById('err');e.textContent='⚠ '+m;e.style.display=m?'block':'none';window.scrollTo(0,0);}
 function togglePwd(){var i=document.getElementById('lPwd');i.type=i.type==='password'?'text':'password';}
@@ -114,7 +120,7 @@ function setMode(m){
   err('');
 }
 async function sha256(m){var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(m));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');}
-function googleLogin(){location.href=SUPA_URL+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(location.origin+location.pathname.replace('login.html','auth-callback.html')+'?role=generic');}
+function googleLogin(){var cb=location.origin+location.pathname.replace('login.html','auth-callback.html')+'?role=generic'+(hasNext()?'&next='+encodeURIComponent(nextUrl()):'');location.href=SUPA_URL+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(cb);}
 async function findIn(table,field,value){
   var r=await fetch(SUPA_URL+'/rest/v1/'+table+'?'+field+'=eq.'+encodeURIComponent(value)+'&select=*',{headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}});
   var rows=await r.json();
@@ -173,7 +179,7 @@ async function doLogin(){
       if(su.role==='vendeur')su.vendor_id=staff.id; else su.driver_id=staff.id;
       sessionStorage.setItem('sentew_user',JSON.stringify(su));
       localStorage.setItem('sentew_user',JSON.stringify(su));
-      location.href=(su.role==='vendeur')?'vendeur.html':'livreur.html';
+      location.href=hasNext()?nextUrl():((su.role==='vendeur')?'vendeur.html':'livreur.html');
       return;
     }
     btn.disabled=false;btn.textContent='Se connecter';

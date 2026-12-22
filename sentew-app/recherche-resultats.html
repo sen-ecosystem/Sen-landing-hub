@@ -29,6 +29,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .bottom-nav a.active{color:#0f6b4e}
 .bottom-nav a svg{width:22px;height:22px}
 </style>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -51,15 +52,20 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <script>
 var P=new URLSearchParams(location.search);
 var Q=(P.get('q')||'').trim();
+var C=(P.get('c')||'').trim().toLowerCase();
+var CAT_NOM={mode:'Mode',electronique:'Tech',tech:'Tech',beaute:'Beauté',maison:'Maison',alimentation:'Épicerie',alimentaire:'Épicerie',sport:'Sport',bebe:'Bébé & Maman'};
 document.getElementById('q').value=Q;
-function doSearch(){var v=document.getElementById('q').value.trim();location.href='recherche-resultats.html'+(v?'?q='+encodeURIComponent(v):'');}
+function doSearch(){var v=document.getElementById('q').value.trim();location.href='recherche-resultats.html'+(v?'?q='+encodeURIComponent(v)+(C?'&c='+encodeURIComponent(C):''):'');}
 function esc(s){var d=document.createElement('div');d.textContent=String(s==null?'':s);return d.innerHTML;}
 function render(rows){
   var grid=document.getElementById('grid');
   if(!Q){document.getElementById('count').textContent='Saisis un mot-clé pour chercher un produit.';grid.innerHTML='';return;}
   var q=Q.toLowerCase();
-  rows=(rows||[]).filter(function(p){return (p.name||'').toLowerCase().indexOf(q)>-1 || (p.description||'').toLowerCase().indexOf(q)>-1 || (p.category||'').toLowerCase().indexOf(q)>-1;});
-  document.getElementById('count').textContent=rows.length+(rows.length>1?' résultats':' résultat')+' pour « '+Q+' »';
+  rows=(rows||[]).filter(function(p){
+    if(C && String(p.category||'').toLowerCase()!==C && !(C==='tech' && String(p.category||'').toLowerCase()==='electronique')) return false;
+    return (p.name||'').toLowerCase().indexOf(q)>-1 || (p.description||'').toLowerCase().indexOf(q)>-1 || (p.category||'').toLowerCase().indexOf(q)>-1;
+  });
+  document.getElementById('count').textContent=rows.length+(rows.length>1?' résultats':' résultat')+' pour « '+Q+' »'+(C&&CAT_NOM[C]?' dans '+CAT_NOM[C]:'');
   if(!rows.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1">Aucun produit trouvé.<br><a href="index.html">Découvrir les articles</a></div>';lucide.createIcons();return;}
   grid.innerHTML=rows.map(function(p){
     var img=(p.images&&p.images[0])||'';
