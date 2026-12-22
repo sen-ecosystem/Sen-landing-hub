@@ -262,8 +262,53 @@ if (typeof pointsEarn !== 'function')  { function pointsEarn(n,reason){ var c=po
 if (typeof pointsForOrder !== 'function'){ function pointsForOrder(t){ return Math.floor(t/1000)*10; } }
 if (typeof getSmartSuggestions !== 'function'){ function getSmartSuggestions(ids){ return getProducts().then(function(r){ return (r||[]).filter(function(x){ return ids.indexOf(x.id)===-1; }).slice(0,8); }); } }
 
-/* Aucun code promo inventé côté navigateur : les bons réels sont listés sur bons-promo.html */
+/* Codes promo réels : lus dans la table coupons (aucun code en dur) */
+var COUPONS = [];
 var PROMO = null, ZONE = 'Dakar', PAY = 'cash', INST = 1, PTS_USED = null;
+function couponActive(c){
+  if(!c || !c.code) return false;
+  if(c.is_active === false) return false;
+  if(c.valid_until && new Date(c.valid_until).getTime() < Date.now()) return false;
+  if(c.max_uses && (Number(c.used_count)||0) >= Number(c.max_uses)) return false;
+  return true;
+}
+function couponIsPct(c){
+  var t = String(c && c.type || '').toLowerCase();
+  return t==='pourcentage' || t==='percent' || t==='pct' || t==='%';
+}
+function couponFreeShipping(c, subtotal){
+  if(!c) return false;
+  if(Number(c.min_order||0) > subtotal) return false;
+  var t = String(c.type||'').toLowerCase();
+  return t==='shipping' || t==='livraison' || t==='livraison_gratuite';
+}
+function couponDiscount(c, subtotal){
+  if(!c) return 0;
+  if(Number(c.min_order||0) > subtotal) return 0;
+  var v = Number(c.value||0);
+  if(couponIsPct(c)) return Math.min(subtotal, Math.round(subtotal * v / 100));
+  if(String(c.type||'').toLowerCase()==='shipping'||String(c.type||'').toLowerCase()==='livraison') return 0;
+  return Math.min(subtotal, v);
+}
+function couponLabel(c){
+  var t = String(c.type||'').toLowerCase();
+  if(t==='shipping' || t==='livraison' || t==='livraison_gratuite') return 'Livraison offerte';
+  if(couponIsPct(c)) return '-' + Number(c.value||0) + '%';
+  return '-' + fmtPrix(Number(c.value||0)) + ' F';
+}
+function loadCoupons(){
+  if(typeof supa !== 'function') return Promise.resolve([]);
+  return supa('coupons','is_active=eq.true&select=code,value,type,min_order,valid_until,max_uses,used_count,is_active&limit=200').then(function(rows){
+    COUPONS = Array.isArray(rows) ? rows : [];
+    var saved = null;
+    try { saved = localStorage.getItem('sentew_promo'); } catch(e) {}
+    if(saved && !PROMO){
+      var c = COUPONS.filter(function(x){ return String(x.code||'').toUpperCase() === String(saved).toUpperCase(); })[0];
+      if(c && couponActive(c)) PROMO = Object.assign({}, c, { code: c.code, label: couponLabel(c) });
+    }
+    return COUPONS;
+  }).catch(function(){ COUPONS = []; return COUPONS; });
+}
 
 var TIPS = {
   shipping: ['🚚 Livraison SEN TEW', '<b>2 façons d\'avoir la livraison GRATUITE à Dakar :</b><br><br>1️⃣ Commande ≥ 20 000 F<br>2️⃣ Articles « livraison gratuite vendeur »<br><br><b>Banlieue</b> : 2 000 F · <b>Régions</b> : 2 500 à 5 000 F.<br><br>💵 <b>À la livraison</b> : +1 500 F de garantie (remboursable si colis non conforme).'],
@@ -290,7 +335,8 @@ function render(){
 
   var ship = calcShipping(items, ZONE, PAY === 'cash' ? 'cash' : 'online');
   var subtotal = cartTotal();
-  var discount = PROMO ? Math.round(subtotal * PROMO.pct / 100) : 0;
+  if(PROMO && !ship.free && couponFreeShipping(PROMO, subtotal)){ ship = Object.assign({}, ship, { free:true, fee:0, reason:'Code promo : livraison offerte' }); }
+  var discount = PROMO ? couponDiscount(PROMO, subtotal) : 0;
   var ptsDiscount = PTS_USED ? PTS_USED.discount : 0;
   var total = Math.max(0, subtotal - discount - ptsDiscount + ship.fee + ship.cashFee);
 
@@ -322,10 +368,16 @@ function render(){
 
   html += '<div class="tip" onclick="showTip(\'shipping\')"><i data-lucide="info"></i><span><b>2 façons d\'avoir la livraison gratuite</b> — commande ≥ ' + fmtPrix(SHIP.free_threshold) + ' F à Dakar ou article « livraison gratuite vendeur ». Touche pour les détails.</span></div>';
 
-  // Bons et codes promo réels (page bons-promo)
+  // Bons et codes promo réels (page bons-promo + table coupons)
   html += '<div class="trust-strip"><div class="tb"><div class="ti">🛡️</div><div class="tt">PROTECTION 48H</div><div class="ts">Réclamation après livraison</div></div><div class="tb"><div class="ti">📦</div><div class="tt">QR COLIS SUIVI</div><div class="ts">Preuve de livraison par scan</div></div><div class="tb"><div class="ti">💵</div><div class="tt">PAIEMENT À LA LIVRAISON</div><div class="ts">Espèces à la réception du colis</div></div></div>';
-  html += '<div class="bloc"><h2><i data-lucide="ticket" style="width:14px"></i> BONS ET CODES PROMO</h2>' +
-    '<a class="promo-link" style="margin-top:0" href="bons-promo.html">Voir les bons et codes disponibles ›</a></div>';
+  html += '<div class="bloc"><h2><i data-lucide="ticket" style="width:14px"></i> BONS ET CODES PROMO</h2>';
+  if (PROMO) {
+    html += '<div class="promo-ok"><i data-lucide="badge-check" style="width:15px"></i> <span><b>' + PROMO.code + '</b> · ' + PROMO.label + ' appliqué</span><button onclick="rmPromo()">Retirer</button></div>';
+  } else {
+    html += '<div class="promo-row"><input type="text" id="promoInput" placeholder="Entre ton code" maxlength="20"><button onclick="applyPromo()">Appliquer</button></div>' +
+      '<div class="promo-err" id="promoErr"></div>';
+  }
+  html += '<a class="promo-link" href="bons-promo.html">Voir les bons et codes disponibles ›</a></div>';
 
   // ===== POINTS FIDÉLITÉ =====
   var myPts = pointsGet();
@@ -426,7 +478,23 @@ function clearCart(){ if (confirm('Vider tout le panier ?')) { cartSave([]); ren
 function setZone(z){ ZONE = z; render(); }
 function setPay(p){ PAY = p; if (p !== 'card') INST = 1; render(); }
 function setInst(n){ INST = n; render(); }
-function rmPromo(){ PROMO = null; render(); }
+function applyPromo(){
+  var code = document.getElementById('promoInput').value.trim().toUpperCase();
+  if (!code) return;
+  var c = COUPONS.filter(function(x){ return String(x.code||'').toUpperCase() === code; })[0];
+  if (c && couponActive(c)) {
+    if (Number(c.min_order||0) > cartTotal()) {
+      document.getElementById('promoErr').textContent = '❌ Code valable à partir de ' + fmtPrix(c.min_order) + ' F d\'achat';
+      return;
+    }
+    PROMO = Object.assign({}, c, { code: c.code, label: couponLabel(c) });
+    try { localStorage.setItem('sentew_promo', c.code); } catch(e) {}
+    toast('🎉 Code ' + c.code + ' appliqué !'); render();
+  } else {
+    document.getElementById('promoErr').textContent = '❌ Code invalide ou expiré';
+  }
+}
+function rmPromo(){ PROMO = null; try { localStorage.removeItem('sentew_promo'); } catch(e) {} render(); }
 function usePoints(pts, value, label){
   if (PTS_USED) { toast('Un seul avantage points par commande'); return; }
   var res = pointsSpend(pts, label, value);
@@ -450,7 +518,8 @@ function order(){
   PAY = 'cash';
   var ship = calcShipping(items, ZONE, 'cash');
   var subtotal = cartTotal();
-  var discount = PROMO ? Math.round(subtotal * PROMO.pct / 100) : 0;
+  if(PROMO && !ship.free && couponFreeShipping(PROMO, subtotal)){ ship = Object.assign({}, ship, { free:true, fee:0 }); }
+  var discount = PROMO ? couponDiscount(PROMO, subtotal) : 0;
   var ptsDiscount = PTS_USED ? PTS_USED.discount : 0;
   var total = Math.max(0, subtotal - discount - ptsDiscount + ship.fee + ship.cashFee);
   var btn = document.getElementById('btnOrder');
@@ -504,7 +573,7 @@ function order(){
   });
 }
 
-loadShippingRules().then(render);
+Promise.all([loadShippingRules(), loadCoupons()]).then(render);
 function renderIcons(){ if (window.lucide) lucide.createIcons(); }
 renderIcons();
 window.addEventListener('load', renderIcons);

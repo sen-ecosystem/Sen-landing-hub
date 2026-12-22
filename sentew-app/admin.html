@@ -445,7 +445,7 @@ window.onerror=function(m,s,l){__diag('JS ERREUR: '+m+' (ligne '+l+')',false);re
 window.addEventListener('unhandledrejection',function(e){__diag('PROMESSE: '+((e.reason&&e.reason.message)||e.reason),false);});
 window.addEventListener('load',function(){setTimeout(async function(){
   try{
-    var r=await rpc('admin_list_salaries',{p_limit:100});
+    var r=await rpc('sentew_admin_list_salaries',{p_limit:100});
     var n=Array.isArray(r)?r.length:-1;
     __diag('v8 OK - RPC OK - '+n+' bulletin(s) lisible(s)',true);
   }catch(e){__diag('v8 OK mais RPC refuse: '+((e&&e.message)||e)+' - reconnectez-vous',false);}
@@ -463,7 +463,7 @@ function adminToken(){
   try{var s=sessionStorage.getItem('sentew_admin')||localStorage.getItem('sentew_admin');
        var o=JSON.parse(s);return (o&&o.token)||'';}catch(e){return '';}}
 /* signatures exactes des fonctions serveur */
-var RPC_PARAMS={'admin_list_orders': ['p_token', 'p_limit'], 'admin_list_vendors': ['p_token', 'p_limit'], 'admin_list_drivers': ['p_token', 'p_limit'], 'admin_list_expenses': ['p_token', 'p_limit'], 'admin_list_invoices': ['p_token', 'p_limit'], 'admin_list_salaries': ['p_token', 'p_limit'], 'admin_list_payouts': ['p_token', 'p_limit'], 'admin_list_budgets': ['p_token'], 'admin_list_echeances': ['p_token', 'p_limit'], 'admin_list_deletion_requests': ['p_token', 'p_limit'], 'admin_list_notifications': ['p_token', 'p_audience', 'p_limit'], 'admin_count_unread_notifs': ['p_token'], 'admin_list_kyc_documents': ['p_token', 'p_limit'], 'admin_set_status': ['p_token', 'p_table', 'p_id', 'p_status'], 'admin_notify': ['p_token', 'p_audience', 'p_user_email', 'p_type', 'p_title', 'p_message'], 'admin_mark_notif_read': ['p_token', 'p_id'], 'admin_refund_order': ['p_token', 'p_order_id'], 'admin_add_expense': ['p_token', 'p_label', 'p_category', 'p_amount', 'p_expense_date', 'p_note'], 'admin_delete_expense': ['p_token', 'p_id'], 'admin_add_invoice': ['p_token', 'p_number', 'p_supplier', 'p_label', 'p_type', 'p_amount', 'p_tax', 'p_invoice_date'], 'admin_pay_invoice': ['p_token', 'p_id'], 'admin_add_salary': ['p_token', 'p_employee_name', 'p_role', 'p_period', 'p_base_salary', 'p_bonuses', 'p_deductions', 'p_country', 'p_email'], 'admin_pay_salary': ['p_token', 'p_id'], 'admin_pay_vendor': ['p_token', 'p_vendor_id', 'p_amount', 'p_method', 'p_iban_or_phone'], 'admin_pay_driver': ['p_token', 'p_driver_id', 'p_amount', 'p_method', 'p_iban_or_phone'], 'admin_set_budget': ['p_token', 'p_category', 'p_monthly_limit'], 'admin_delete_budget': ['p_token', 'p_category'], 'admin_add_echeance': ['p_token', 'p_label', 'p_category', 'p_amount', 'p_due_date', 'p_recurring'], 'admin_pay_echeance': ['p_token', 'p_id'], 'admin_delete_echeance': ['p_token', 'p_id'], 'admin_set_deletion_status': ['p_token', 'p_id', 'p_status'], 'admin_kyc_decision': ['p_token', 'p_doc_id', 'p_status', 'p_rejection_reason', 'p_verified_by'], 'admin_kyc_decision_bulk': ['p_token', 'p_subject_type', 'p_subject_id', 'p_status', 'p_rejection_reason', 'p_verified_by'], 'admin_kyc_archive': ['p_token', 'p_subject_type', 'p_subject_id']};
+var RPC_PARAMS={'admin_list_orders': ['p_token', 'p_limit'], 'admin_list_vendors': ['p_token', 'p_limit'], 'admin_list_drivers': ['p_token', 'p_limit'], 'sentew_admin_list_expenses': ['p_token', 'p_limit'], 'sentew_admin_list_invoices': ['p_token', 'p_limit'], 'sentew_admin_list_salaries': ['p_token', 'p_limit'], 'sentew_admin_list_payouts': ['p_token', 'p_limit'], 'sentew_admin_list_budgets': ['p_token'], 'sentew_admin_list_echeances': ['p_token', 'p_limit'], 'sentew_admin_list_deletion_requests': ['p_token', 'p_limit'], 'sentew_admin_list_notifications': ['p_token', 'p_audience', 'p_limit'], 'sentew_admin_unread_notifs': ['p_token'], 'admin_list_kyc_documents': ['p_token', 'p_limit'], 'admin_set_status': ['p_token', 'p_table', 'p_id', 'p_status'], 'admin_notify': ['p_token', 'p_audience', 'p_user_email', 'p_type', 'p_title', 'p_message'], 'admin_mark_notif_read': ['p_token', 'p_id'], 'admin_refund_order': ['p_token', 'p_order_id'], 'admin_add_expense': ['p_token', 'p_label', 'p_category', 'p_amount', 'p_expense_date', 'p_note'], 'admin_delete_expense': ['p_token', 'p_id'], 'admin_add_invoice': ['p_token', 'p_number', 'p_supplier', 'p_label', 'p_type', 'p_amount', 'p_tax', 'p_invoice_date'], 'admin_pay_invoice': ['p_token', 'p_id'], 'admin_add_salary': ['p_token', 'p_employee_name', 'p_role', 'p_period', 'p_base_salary', 'p_bonuses', 'p_deductions', 'p_country', 'p_email'], 'admin_pay_salary': ['p_token', 'p_id'], 'admin_pay_vendor': ['p_token', 'p_vendor_id', 'p_amount', 'p_method', 'p_iban_or_phone'], 'admin_pay_driver': ['p_token', 'p_driver_id', 'p_amount', 'p_method', 'p_iban_or_phone'], 'admin_set_budget': ['p_token', 'p_category', 'p_monthly_limit'], 'admin_delete_budget': ['p_token', 'p_category'], 'admin_add_echeance': ['p_token', 'p_label', 'p_category', 'p_amount', 'p_due_date', 'p_recurring'], 'admin_pay_echeance': ['p_token', 'p_id'], 'admin_delete_echeance': ['p_token', 'p_id'], 'admin_set_deletion_status': ['p_token', 'p_id', 'p_status'], 'admin_kyc_decision': ['p_token', 'p_doc_id', 'p_status', 'p_rejection_reason', 'p_verified_by'], 'admin_kyc_decision_bulk': ['p_token', 'p_subject_type', 'p_subject_id', 'p_status', 'p_rejection_reason', 'p_verified_by'], 'admin_kyc_archive': ['p_token', 'p_subject_type', 'p_subject_id']};
 function rpc(fn,args){
   args=args||{};args.p_token=adminToken();
   /* auto-compléter les paramètres obligatoires manquants avec des valeurs sûres */
@@ -640,7 +640,7 @@ loadInk('assets/signature-encre.PNG','s');
 function adminToken(){var s='';try{s=sessionStorage.getItem('sentew_admin')||localStorage.getItem('sentew_admin')||'';}catch(e){}if(s){try{var o=JSON.parse(s);if(o&&o.token&&/^[0-9a-f-]{36}$/i.test(o.token))return o.token;if(typeof o==='string'&&/^[0-9a-f-]{36}$/i.test(o))return o;}catch(e){}if(/^[0-9a-f-]{36}$/i.test(s))return s;}return'00000000-0000-0000-0000-000000000000';}
 function arr(x){return Array.isArray(x)?x:[];}
 async function rpc(fn,args){args=args||{};args.p_token=adminToken();try{var r=await fetch(SUPA+'/rest/v1/rpc/'+fn,{method:'POST',headers:Object.assign({},H,{'Content-Type':'application/json'}),body:JSON.stringify(args)});var j=null;try{j=await r.json();}catch(e){}if(!r.ok||(j&&!Array.isArray(j)&&typeof j==='object'&&(j.message||j.hint||j.code)))return{__err:fn+': '+((j&&(j.message||j.hint||j.code))||('HTTP '+r.status))};return j;}catch(e){return{__err:fn+' reseau: '+e.message};}}
-var RPC_READ={'orders':'admin_list_orders','vendors':'admin_list_vendors','drivers':'admin_list_drivers','expenses':'admin_list_expenses','invoices':'admin_list_invoices','salaries':'admin_list_salaries','payouts':'admin_list_payouts','budgets':'admin_list_budgets','echeances':'admin_list_echeances','notifications':'admin_list_notifications','deletion_requests':'admin_list_deletion_requests','kyc_documents':'admin_list_kyc_documents'};
+var RPC_READ={'orders':'admin_list_orders','vendors':'admin_list_vendors','drivers':'admin_list_drivers','expenses':'sentew_admin_list_expenses','invoices':'sentew_admin_list_invoices','salaries':'sentew_admin_list_salaries','payouts':'sentew_admin_list_payouts','budgets':'sentew_admin_list_budgets','echeances':'sentew_admin_list_echeances','notifications':'sentew_admin_list_notifications','deletion_requests':'sentew_admin_list_deletion_requests','kyc_documents':'admin_list_kyc_documents'};
 async function api(t,q,o){
 o=o||{};var m=(o.method||'GET').toUpperCase();
 function fail(x){toast('\u274c '+x);return{ok:false};}
@@ -782,11 +782,11 @@ async function loadAll(){
   DATA.vendors=await api('vendors','?select=*&order=created_at.desc');
   DATA.drivers=await api('drivers','?select=*&order=created_at.desc');
   DATA.orders=await api('orders','?select=*&order=created_at.desc&limit=300');
-  try{DATA.expenses=DATA.expenses=arr(await rpc('admin_list_expenses',{p_limit:100}));}catch(e){console.error(e);}
-  try{DATA.payouts=DATA.payouts=arr(await rpc('admin_list_payouts',{p_limit:50}));}catch(e){console.error(e);}
-  try{DATA.salaries=DATA.salaries=arr(await rpc('admin_list_salaries',{p_limit:100}));}catch(e){console.error(e);}
-  try{DATA.invoices=DATA.invoices=arr(await rpc('admin_list_invoices',{p_limit:100}));}catch(e){console.error(e);}
-  try{DATA.dels=DATA.dels=arr(await rpc('admin_list_deletion_requests',{p_limit:50}));}catch(e){console.error(e);}
+  try{DATA.expenses=DATA.expenses=arr(await rpc('sentew_admin_list_expenses',{p_limit:100}));}catch(e){console.error(e);}
+  try{DATA.payouts=DATA.payouts=arr(await rpc('sentew_admin_list_payouts',{p_limit:50}));}catch(e){console.error(e);}
+  try{DATA.salaries=DATA.salaries=arr(await rpc('sentew_admin_list_salaries',{p_limit:100}));}catch(e){console.error(e);}
+  try{DATA.invoices=DATA.invoices=arr(await rpc('sentew_admin_list_invoices',{p_limit:100}));}catch(e){console.error(e);}
+  try{DATA.dels=DATA.dels=arr(await rpc('sentew_admin_list_deletion_requests',{p_limit:50}));}catch(e){console.error(e);}
   try{await ['vendors','drivers','orders','expenses','payouts','salaries','invoices','dels'].forEach(function(k){DATA[k]=arr(DATA[k]);});
 loadPhotosIA();}catch(e){console.error('photosIA',e);}
   loadPilotage();
@@ -847,7 +847,7 @@ function loadPilotage(){
   DATA.dels.filter(function(x){return x.status==='pending';}).forEach(function(x){html+='<div class="card2"><div class="row"><div><div class="nm">🗑️ '+esc(x.user_email||'')+'</div><div class="meta">Suppression de compte · '+(x.reason?esc(x.reason)+' · ':'')+fmtDate(x.created_at)+'</div></div><span class="pill rejected">Churn</span></div><div class="actions"><button class="abtn blue" onclick="setDel(\''+x.id+'\',\'contacted\')"><i data-lucide="phone"></i>Contacté</button><button class="abtn danger" onclick="setDel(\''+x.id+'\',\'deleted\')"><i data-lucide="trash-2"></i>Compte supprimé</button></div></div>';});
   $('priorityList').innerHTML=html||'<div class="empty">✅ Aucune demande en attente. Tout est à jour !</div>';
 }
-async function setDel(id,st){await rpc('admin_set_deletion_status',{p_id:id,p_status:st});toast('Demande mise à jour ✅');DATA.dels=DATA.dels=arr(await rpc('admin_list_deletion_requests',{p_limit:50}));loadPilotage();}
+async function setDel(id,st){await rpc('admin_set_deletion_status',{p_id:id,p_status:st});toast('Demande mise à jour ✅');DATA.dels=DATA.dels=arr(await rpc('sentew_admin_list_deletion_requests',{p_limit:50}));loadPilotage();}
 
 /* â•â•â•â•â•â•â•â•â•â• STATISTIQUES â•â•â•â•â•â•â•â•â•â• */
 function renderStats(){
@@ -1085,7 +1085,7 @@ async function addExpense(){
   if(!l||!a){toast('Libellé et montant requis');return;}
   await rpc('admin_add_expense',{p_label:l,p_category:c,p_amount:a});
   toast('Dépense enregistrée ✅');
-  DATA.expenses=DATA.expenses=arr(await rpc('admin_list_expenses',{p_limit:100}));
+  DATA.expenses=DATA.expenses=arr(await rpc('sentew_admin_list_expenses',{p_limit:100}));
   renderCompta();
 }
 async function addInvoice(){
@@ -1094,7 +1094,7 @@ async function addInvoice(){
   var _r=await rpc('admin_add_invoice',{p_number:n,p_supplier:s,p_label:l,p_type:t,p_amount:a,p_tax:tax,p_invoice_date:new Date().toISOString().slice(0,10)});
   if(_r&&_r.__err){toast('❌ '+_r.__err);return;}
   toast('Facture enregistrée ✅');
-  DATA.invoices=DATA.invoices=arr(await rpc('admin_list_invoices',{p_limit:100}));
+  DATA.invoices=DATA.invoices=arr(await rpc('sentew_admin_list_invoices',{p_limit:100}));
   renderCompta();
 }
 function exportCompta(){
@@ -1180,7 +1180,7 @@ async function addSalary(){
   if(em)body.email=em;
   var _r=await rpc('admin_add_salary',{p_employee_name:n,p_role:r,p_period:p,p_base_salary:base,p_bonuses:bonus,p_deductions:ded,p_country:country,p_email:em||''});if(_r&&_r.__err){toast('❌ '+_r.__err);return;}
   toast('Bulletin créé ✅');
-  DATA.salaries=DATA.salaries=arr(await rpc('admin_list_salaries',{p_limit:100}));
+  DATA.salaries=DATA.salaries=arr(await rpc('sentew_admin_list_salaries',{p_limit:100}));
   var created=DATA.salaries.find(function(x){return x.employee_name===n&&x.period===p;});
   if(created&&em)LAST_SAL_EMAIL[created.id]=em;
   renderSalaries();
@@ -1190,7 +1190,7 @@ async function paySalary(id){
   var s=DATA.salaries.find(function(x){return String(x.id)===String(id);});
   if(s){var b=calcBulletinPan(s.country||'SN', s.base_salary,s.bonuses,s.deductions);
     sendDocEmail(s.email||LAST_SAL_EMAIL[id]||'','Votre salaire a été versé 💼','Bonjour '+s.employee_name+',\n\nVotre salaire net de '+fmtN(b.net)+' '+b.currency+' ('+(s.period||'')+') a été versé.\nVotre bulletin PDF signé par la direction vous est remis par l\u2019administration.\n\nSEN TEW SUARL');}
-  toast('Salaire marqué payé ✅');DATA.salaries=DATA.salaries=arr(await rpc('admin_list_salaries',{p_limit:100}));renderSalaries();
+  toast('Salaire marqué payé ✅');DATA.salaries=DATA.salaries=arr(await rpc('sentew_admin_list_salaries',{p_limit:100}));renderSalaries();
 }
 function dlBulletin(id){
   var s=DATA.salaries.find(function(x){return String(x.id)===String(id);});if(!s)return;
@@ -1352,7 +1352,7 @@ async function silentRefresh(){
     var d=await api('drivers','?status=eq.pending&select=id');setBadge('nbL',d.length);
     if(!$('pano').classList.contains('hidden')){
       PANO_T++;
-      if(PANO_T>=1){PANO_T=0;DATA.orders=await api('orders','?select=*&order=created_at.desc&limit=300');DATA.vendors=await api('vendors','?select=*&order=created_at.desc');DATA.drivers=await api('drivers','?select=*&order=created_at.desc');DATA.dels=DATA.dels=arr(await rpc('admin_list_deletion_requests',{p_limit:50}));renderPano();}
+      if(PANO_T>=1){PANO_T=0;DATA.orders=await api('orders','?select=*&order=created_at.desc&limit=300');DATA.vendors=await api('vendors','?select=*&order=created_at.desc');DATA.drivers=await api('drivers','?select=*&order=created_at.desc');DATA.dels=DATA.dels=arr(await rpc('sentew_admin_list_deletion_requests',{p_limit:50}));renderPano();}
     }
   }catch(e){}
 }
@@ -1665,7 +1665,7 @@ async function payDriver(id){
   await notify(d.email,title,msg);
   sendDocEmail(d.email,lang==='en'?'Your payment receipt SEN TEW':'Votre reçu de paiement SEN TEW',lang==='en'?('Amount paid: '+fl+' via '+mLbl+'.\nThe PDF receipt signed by management serves as proof of payment.'):('Montant versé : '+fl+' via '+mLbl+'.\nLe reçu PDF signé par la direction fait foi de paiement.'));
   toast('Livreur payé ✅');
-  DATA.payouts=DATA.payouts=arr(await rpc('admin_list_payouts',{p_limit:50}));
+  DATA.payouts=DATA.payouts=arr(await rpc('sentew_admin_list_payouts',{p_limit:50}));
   renderPayouts();
 }
 async function payNow(vendorId,email,name,amount,country){
@@ -1693,7 +1693,7 @@ async function payInvoice(id){
   var f=DATA.invoices.find(function(v){return String(v.id)===String(id);});
   if(f&&f.supplier&&String(f.supplier).indexOf('@')>-1){var ttc=(f.amount||0)+(f.tax||0);
     sendDocEmail(f.supplier,'Reçu de paiement - Facture '+(f.number||''),'SEN TEW SUARL a réglé votre facture '+(f.number||'')+' d\u2019un montant de '+fmtN(ttc)+' FCFA.\nLe reçu PDF signé par la direction fait foi de paiement.');}
-  toast('Facture soldée ✅');DATA.invoices=DATA.invoices=arr(await rpc('admin_list_invoices',{p_limit:100}));renderCompta();
+  toast('Facture soldée ✅');DATA.invoices=DATA.invoices=arr(await rpc('sentew_admin_list_invoices',{p_limit:100}));renderCompta();
 }
 
 function exportComptaPDF(){
@@ -1787,8 +1787,8 @@ function echeanceAlert(e){
 async function renderBudget(){
   var el=$('budget');
   el.innerHTML='<div class="loading">Chargement…</div>';
-  try{DATA.echeances=await rpc('admin_list_echeances',{p_limit:200})||[];}catch(e){DATA.echeances=DATA.echeances||[];}
-  try{DATA.budgets=await rpc('admin_list_budgets',{p_limit:100})||[];}catch(e){DATA.budgets=DATA.budgets||[];}
+  try{DATA.echeances=await rpc('sentew_admin_list_echeances',{p_limit:200})||[];}catch(e){DATA.echeances=DATA.echeances||[];}
+  try{DATA.budgets=await rpc('sentew_admin_list_budgets',{p_limit:100})||[];}catch(e){DATA.budgets=DATA.budgets||[];}
   var month=new Date().toISOString().slice(0,7);
   var spent={};
   (DATA.expenses||[]).forEach(function(x){var m=String(x.expense_date||x.created_at||'').slice(0,7);if(m===month)spent[x.category||'general']=(spent[x.category||'general']||0)+(x.amount||0);});
@@ -1857,7 +1857,7 @@ async function payEcheance(id){
     await rpc('admin_add_echeance',{p_label:e.label,p_category:e.category,p_amount:e.amount,p_due_date:d.toISOString().slice(0,10),p_recurring:e.recurring});
     toast('Payée ✅ + prochaine échéance créée ('+d.toISOString().slice(0,10)+')');
   }else{toast('Payée ✅ dépense créée en compta');}
-  DATA.expenses=DATA.expenses=arr(await rpc('admin_list_expenses',{p_limit:100}));
+  DATA.expenses=DATA.expenses=arr(await rpc('sentew_admin_list_expenses',{p_limit:100}));
   renderBudget();
 }
 async function delEcheance(id){
@@ -2198,7 +2198,7 @@ function renderLinks(){
   fpGet('payment_links','order=created_at.desc&limit=50').then(function(rows){
     document.getElementById('fpList').innerHTML=(rows||[]).map(function(l){
       var paid=l.status==='paid';
-      var url='https://sen-ecosystem.com/sentew-app/payer.html?id='+l.id;
+      var url='https://sen-ecosystem.com/sentew-app/commandes.html';
       return '<div style="background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;border-left:4px solid '+(paid?'#16a34a':'#d97706')+'">'
       +'<b>'+esc(l.client_name)+'</b> — '+fpFmt(l.amount)+' <span style="font-size:10px;color:#666">'+esc(l.description||'')+'</span><br>'
       +'<span style="font-size:10px;font-weight:800;color:'+(paid?'#16a34a':'#d97706')+'">'+(paid?'✅ PAYÉ':'⏳ EN ATTENTE')+'</span><br>'
@@ -2273,7 +2273,7 @@ function renderRelance(){
     +((rows||[]).map(function(l){
       var days=Math.floor((now-new Date(l.created_at).getTime())/86400000);
       var urg=days>=7?'#dc2626':days>=3?'#d97706':'#16a34a';
-      var msg='Bonjour '+l.client_name+', rappel amical : votre paiement SEN TEW de '+fpFmt(l.amount)+' ('+(l.description||'')+') est en attente depuis '+days+' jour(s). Lien : https://sen-ecosystem.com/sentew-app/payer.html?id='+l.id+' — Merci !';
+      var msg='Bonjour '+l.client_name+', rappel amical : votre paiement SEN TEW de '+fpFmt(l.amount)+' ('+(l.description||'')+') est en attente depuis '+days+' jour(s). Lien : https://sen-ecosystem.com/sentew-app/commandes.html — Merci !';
       return '<div style="background:#fff;border-radius:12px;padding:12px;margin-bottom:8px;border-left:4px solid '+urg+'">'
       +'<b>'+esc(l.client_name)+'</b> — '+fpFmt(l.amount)+' <span style="font-size:10px;color:'+urg+';font-weight:800">'+days+'j de retard</span><br>'
       +'<a target="_blank" href="https://wa.me/'+(l.phone||'')+'?text='+encodeURIComponent(msg)+'" style="display:block;text-align:center;background:#25d366;color:#fff;padding:9px;border-radius:9px;font-size:11px;font-weight:800;text-decoration:none;margin-top:7px">🔔 Relancer sur WhatsApp</a></div>';
@@ -2399,41 +2399,27 @@ function copyLiveLink(){
 </script>
 
 
-<div id="tab-archives" class="tabpane" style="display:none">
-<h3 style="margin:6px 0 10px">🗄 Archives</h3>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-<button class="btn-sm" onclick="loadArchives('lives')">Lives terminés</button>
-<button class="btn-sm" onclick="loadArchives('invoices')">Factures</button>
-<button class="btn-sm" onclick="loadArchives('payslips')">Bulletins</button>
-<input type="month" id="archMonth" onchange="renderArchives()" style="padding:8px;border-radius:8px;border:1px solid #d4ddd8">
-</div>
-<div id="archList" style="font-size:13px;color:#4a5a52">Choisis une catégorie.</div>
-</div>
 <script>
-var ARCH={type:null,rows:[]};
-function loadArchives(t){ARCH.type=t;var el=document.getElementById('archList');el.textContent='Chargement…';
-var map={lives:{t:'live_streams',f:'status=eq.ended'},invoices:{t:'invoices',f:''},payslips:{t:'salaries',f:''}};
-var m=map[t];if(!m)return;
-sbGet(m.t+'?select=*'+(m.f?'&'+m.f:'')+'&order=created_at.desc&limit=100').then(function(a){ARCH.rows=a||[];renderArchives();}).catch(function(){el.textContent='Erreur de chargement.';});}
-function renderArchives(){var el=document.getElementById('archList');var mo=document.getElementById('archMonth')?document.getElementById('archMonth').value:'';
-var rows=ARCH.rows.filter(function(r){if(!mo)return true;return String(r.created_at||r.period||'').slice(0,7)===mo;});
-if(!rows.length){el.textContent='Aucune archive pour ce filtre.';return;}
-el.innerHTML=rows.map(function(r){var d=String(r.created_at||'').slice(0,10);
-if(ARCH.type==='lives')return '<div style="padding:8px;border-bottom:1px solid #e8eeea">📺 <b>'+(r.title||'Live')+'</b> · '+(r.vendor||'')+' · '+d+' · <span style="color:#c0392b">terminé</span></div>';
-if(ARCH.type==='invoices')return '<div style="padding:8px;border-bottom:1px solid #e8eeea">🧾 <b>'+(r.number||r.id)+'</b> · '+(r.client_name||r.customer||'')+' · '+Math.round(r.total||0).toLocaleString('fr-FR')+' F · '+d+'</div>';
-return '<div style="padding:8px;border-bottom:1px solid #e8eeea">💼 <b>'+(r.employee_name||'')+'</b> · '+(r.period||'')+' · '+Math.round(r.base_salary||0).toLocaleString('fr-FR')+' F</div>';}).join('');}
-</script><script>
-function financeAuto(){var el=document.getElementById('finAuto');if(!el)return;el.textContent='Calcul…';
-Promise.all([sbGet('orders?select=total,status,created_at'),sbGet('invoices?select=total,status')]).then(function(r){
-var o=r[0]||[],inv=r[1]||[];var ca=0,pend=0;o.forEach(function(x){if(x.status!=='annule')ca+=(x.total||0);});
-inv.forEach(function(x){if(x.status==='impaye'||x.status==='unpaid')pend+=(x.total||0);});
-var com=Math.round(ca*0.08);
-el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0">'
-+'<div style="background:#e8f5ef;border-radius:12px;padding:12px;text-align:center"><div style="font-size:11px;color:#4a5a52">CA total</div><div style="font-weight:800;color:#0f6b4e">'+Math.round(ca).toLocaleString('fr-FR')+' F</div></div>'
-+'<div style="background:#e8f5ef;border-radius:12px;padding:12px;text-align:center"><div style="font-size:11px;color:#4a5a52">Commission 8%</div><div style="font-weight:800;color:#0f6b4e">'+com.toLocaleString('fr-FR')+' F</div></div>'
-+'<div style="background:#fdf1ec;border-radius:12px;padding:12px;text-align:center"><div style="font-size:11px;color:#4a5a52">Impayés</div><div style="font-weight:800;color:#c0392b">'+Math.round(pend).toLocaleString('fr-FR')+' F</div></div></div>';}).catch(function(){el.textContent='Finance auto indisponible.';});}
-</script><div id="finAuto" style="margin:6px 0"></div>
-<div id="archives" style="display:none">
+/* Lecture admin sans acces direct aux tables fermees : passe par les RPC admin */
+function sbGet(q){
+  var parts=String(q||'').split('?'), t=parts[0]||'', rq=parts[1]||'';
+  var map={orders:'admin_list_orders', invoices:'sentew_admin_list_invoices', salaries:'sentew_admin_list_salaries'};
+  if(map[t] && typeof rpc==='function'){
+    return Promise.resolve(rpc(map[t],{})).then(function(j){
+      if(j && j.__err) throw new Error(j.__err);
+      var rows=(j && j.data && Array.isArray(j.data)) ? j.data : (Array.isArray(j) ? j : []);
+      var m=rq.match(/status=eq\.([^&]+)/);
+      if(m) rows=rows.filter(function(r){ return r.status===decodeURIComponent(m[1]); });
+      var lm=rq.match(/limit=(\d+)/);
+      if(lm) rows=rows.slice(0, parseInt(lm[1],10));
+      return rows;
+    });
+  }
+  return fetch(SUPA+'/rest/v1/'+q,{headers:H}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }).then(function(j){ return Array.isArray(j)?j:[]; });
+}
+</script>
+<div id="finAuto" style="margin:6px 0"></div>
+<div id="archives" class="panel hidden">
 <h3 style="margin:6px 0 10px">🗄 Archives</h3>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
 <button class="btn-sm" onclick="loadArchives('lives')">Lives terminés</button>
@@ -2447,7 +2433,7 @@ el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px
 <script>
 var ARCH={type:null,rows:[]};
 function loadArchives(t){ARCH.type=t;var el=document.getElementById('archList');if(el)el.textContent='Chargement…';
-var map={lives:{t:'live_streams',f:'status=eq.ended'},invoices:{t:'invoices',f:''},payslips:{t:'salaries',f:''},orders:{t:'orders',f:'status=eq.livre'}};
+var map={lives:{t:'live_streams',f:'status=eq.ended'},invoices:{t:'invoices',f:''},payslips:{t:'salaries',f:''},orders:{t:'orders',f:'status=eq.delivered'}};
 var m=map[t];if(!m)return;
 sbGet(m.t+'?select=*'+(m.f?'&'+m.f:'')+'&order=created_at.desc&limit=200').then(function(a){ARCH.rows=a||[];renderArchives();}).catch(function(){if(el)el.textContent='Erreur de chargement.';});}
 function renderArchives(){var el=document.getElementById('archList');if(!el)return;

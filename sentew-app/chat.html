@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -108,7 +109,7 @@ var VENDOR_REPLIES = {
     ['taille', 'Nos boubous taillent normalement. Si tu hésites entre deux tailles, prends la plus grande. Je peux t\'envoyer le guide des mesures !'],
     ['stock', 'Oui, tout ce qui est affiché est en stock à Dakar. Expédition le jour même si tu commandes avant 16h !'],
     ['photo', 'Avec plaisir ! Je te prépare des photos réelles du modèle porté. Dis-moi la couleur qui t\'intéresse.'],
-    ['prix', 'Les prix sont déjà les meilleurs du marché, mais avec le code RAMADAN30 tu as -30% en ce moment ! 🎉'],
+    ['prix', 'Les prix sont déjà les meilleurs du marché. Regarde les codes actifs dans « Bons promo » : ils s’appliquent au panier.'],
     ['default', 'Salaam et bienvenue chez Aïcha Couture ! 👗 Pose-moi tes questions : tailles, couleurs, tissu, livraison… je réponds vite.']
   ],
   'moussa-tech': [
@@ -219,9 +220,11 @@ function replyWithTyping(userText){
 
 // ===== Init =====
 function initContact(){
-  if (cKey && SERVICES[cKey]) {
-    CONTACT = SERVICES[cKey];
-    THREAD_KEY = cKey;
+  var toKey = params.get('to') || '';
+  var svcKey = (cKey && SERVICES[cKey]) ? cKey : (SERVICES[toKey] ? toKey : (toKey.indexOf('driver-') === 0 ? 'driver_omar' : null));
+  if (svcKey) {
+    CONTACT = SERVICES[svcKey];
+    THREAD_KEY = svcKey;
     setupUI(null);
   } else if (vSlug) {
     getVendorBySlug(vSlug).then(function(v){

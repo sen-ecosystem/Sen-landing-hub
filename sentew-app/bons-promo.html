@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <script src="js/auth-guard.js"></script>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mes Bons & Promotions - SEN TEW</title>
@@ -224,26 +225,43 @@ async function loadGifts(){
 async function loadPromos(){
   const box=document.getElementById("promoList");
   const p=await sbGet("promo_codes","select=*&active=eq.true&order=created_at.desc");
-  if(!p.length){box.innerHTML='<p style="color:#666;font-size:13px">Aucun code promo actif pour le moment. Revenez bientôt !</p>';return;}
-  var pt=document.getElementById("promoTitle");if(pt)pt.textContent="CODES ACTIFS ("+p.length+")";box.innerHTML=p.map(x=>{const off=x.percent?('-'+x.percent+'%'):(x.amount?('-'+(+x.amount).toLocaleString("fr-FR")+' F'):(x.type==='shipping'?'GRATUIT':'PROMO'));
-   const valid=x.expires_at?('Valable jusqu\'au '+new Date(x.expires_at).toLocaleDateString("fr-FR")):'Valable illimité';
-   return '<div class="promo-item"><div class="promo-info"><div class="promo-code-title">'+x.code+' <button class="copy-btn" onclick="copyCode(\''+x.code+'\')"><i data-lucide="copy"></i></button></div><div class="promo-desc">'+(x.description||'Réduction sur vos achats')+'</div><div class="promo-valid"><i data-lucide="calendar"></i> '+valid+'</div></div><div class="promo-right"><div class="promo-reduc">'+off+'</div><button class="use-btn" onclick="usePromo(\''+x.code+'\')"><i data-lucide="check"></i> Utiliser</button></div></div>';}).join("");
+  const now=Date.now();
+  const active=(p||[]).filter(function(x){return !x.expires_at || new Date(x.expires_at).getTime()>now;});
+  if(!active.length){box.innerHTML='<p style="color:#666;font-size:13px">Aucun code promo actif pour le moment. Revenez bientôt !</p>';return;}
+  var pt=document.getElementById("promoTitle");if(pt)pt.textContent="CODES ACTIFS ("+active.length+")";
+  box.innerHTML=active.map(function(x){
+    const b=String(x.benefit||'');
+    const off=b.indexOf('premium')===0?'PREMIUM':(Number(x.value)>0?('-'+Number(x.value).toLocaleString("fr-FR")+' F'):'AVANTAGE');
+    const desc=b.indexOf('premium')===0?('Abonnement vendeur premium'+(b.replace('premium','')?' ('+b.replace('premium','').trim()+')':'')):('Avantage '+(b||'promo'));
+    const valid=x.expires_at?('Valable jusqu\'au '+new Date(x.expires_at).toLocaleDateString("fr-FR")):'Valable illimité';
+    return '<div class="promo-item"><div class="promo-info"><div class="promo-code-title">'+x.code+' <button class="copy-btn" onclick="copyCode(\''+x.code+'\')"><i data-lucide="copy"></i></button></div><div class="promo-desc">'+desc+'</div><div class="promo-valid"><i data-lucide="calendar"></i> '+valid+'</div></div><div class="promo-right"><div class="promo-reduc">'+off+'</div><button class="use-btn" onclick="usePromo(\''+x.code+'\')"><i data-lucide="check"></i> Utiliser</button></div></div>';
+  }).join("");
   if(window.lucide)lucide.createIcons();
 }
 
 async function loadCoupons(){
-  const em=getEmail(),box=document.getElementById("couponList"),ti=document.getElementById("couponTitle");
-  if(!em){box.innerHTML='<p style="color:#666;font-size:13px">Connecte-toi pour voir tes coupons.</p>';return;}
-  const c=await sbGet("coupons","select=*,vendors(shop_name,slug)&user_email=eq."+encodeURIComponent(em)+"&used=eq.false");
-  ti.textContent='Vos coupons ('+c.length+')';
-  if(!c.length){box.innerHTML='<p style="color:#666;font-size:13px">Aucun coupon pour le moment. Parraine un ami ou suis les lives pour en gagner !</p>';return;}
-  box.innerHTML=c.map(x=>{const vn=(x.vendors&&x.vendors.shop_name)||'Boutique';const slug=(x.vendors&&x.vendors.slug)||'';const val=x.percent?('-'+x.percent+'%'):('-'+(+x.amount||0).toLocaleString("fr-FR")+' FCFA');
-   return '<button class="coupon" onclick="useCoupon(\''+slug+'\',\''+x.code+'\')"><div class="coupon-avatar" style="background:linear-gradient(135deg,#0f6b4e,#0a4d38)">'+vn.charAt(0)+'</div><div class="coupon-body"><div class="coupon-type"><i data-lucide="store"></i> Coupon vendeur</div><div class="coupon-name">'+vn+'</div><div class="coupon-valid">'+(x.expires_at?('Valable jusqu\'au '+new Date(x.expires_at).toLocaleDateString("fr-FR")):'Valable illimité')+'</div><div class="coupon-hint"><i data-lucide="mouse-pointer-click"></i> Toucher pour utiliser</div></div><div class="coupon-value"><div class="big">'+val+'</div><small>'+(x.scope||'Sur la boutique')+'</small></div></button>';}).join("");
+  const box=document.getElementById("couponList"),ti=document.getElementById("couponTitle");
+  const c=await sbGet("coupons","select=*&is_active=eq.true&order=created_at.desc");
+  const now=Date.now();
+  const active=(c||[]).filter(function(x){
+    if(x.valid_until && new Date(x.valid_until).getTime()<=now) return false;
+    if(x.max_uses && (Number(x.used_count)||0)>=Number(x.max_uses)) return false;
+    return true;
+  });
+  ti.textContent='Coupons disponibles ('+active.length+')';
+  if(!active.length){box.innerHTML='<p style="color:#666;font-size:13px">Aucun coupon disponible pour le moment.</p>';return;}
+  box.innerHTML=active.map(function(x){
+    const t=String(x.type||'').toLowerCase();
+    const val=(t==='shipping'||t==='livraison'||t==='livraison_gratuite')?'LIVRAISON':((t==='pourcentage'||t==='percent'||t==='pct'||t==='%')?('-'+Number(x.value||0)+'%'):('-'+Number(x.value||0).toLocaleString("fr-FR")+' FCFA'));
+    const valid=x.valid_until?('Valable jusqu\'au '+new Date(x.valid_until).toLocaleDateString("fr-FR")):'Valable illimité';
+    const min=Number(x.min_order||0)>0?(' · dès '+Number(x.min_order).toLocaleString("fr-FR")+' F d\'achat'):'';
+    return '<button class="coupon" onclick="usePromo(\''+x.code+'\')"><div class="coupon-avatar" style="background:linear-gradient(135deg,#0f6b4e,#0a4d38)">%</div><div class="coupon-body"><div class="coupon-type"><i data-lucide="ticket"></i> Coupon</div><div class="coupon-name">'+x.code+'</div><div class="coupon-valid">'+valid+min+'</div><div class="coupon-hint"><i data-lucide="mouse-pointer-click"></i> Toucher pour utiliser</div></div><div class="coupon-value"><div class="big">'+val+'</div></div></button>';
+  }).join("");
   if(window.lucide)lucide.createIcons();
 }
 
 function usePromo(code){copyCodeSilent(code);toast('Code « '+code+' » appliqué — il sera utilisé au paiement.');localStorage.setItem('sentew_promo',code);setTimeout(()=>location.href='panier.html',900);}
-function useCoupon(slug,code){copyCodeSilent(code);localStorage.setItem('sentew_coupon',code);location.href='boutique.html?slug='+slug;}
+function useCoupon(slug,code){usePromo(code);}
 function buyGift(){toast('Achat de carte cadeau : activation bientôt. Contact : contact@sen-ecosystem.com');}
 
 async function addCode(){

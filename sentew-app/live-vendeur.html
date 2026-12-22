@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -73,7 +74,7 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh}
   <span id="viewers">👁 0</span>
   <span id="timer">00:00</span>
 </div>
-<div id="vendorInfo"><img id="vAvatar" src="https://raw.githubusercontent.com/sen-ecosystem/Sen-landing-hub/main/sentew-app/assets/logo.png"><div><b id="vName">—</b><span id="vSubs">0 abonné</span></div></div>
+<div id="vendorInfo"><img id="vAvatar" src="assets/logo.png"><div><b id="vName">—</b><span id="vSubs">0 abonné</span></div></div>
 <div id="comments"></div>
 <div id="hearts"></div>
 <div id="sideBar">
@@ -91,7 +92,6 @@ body{background:#000;color:#fff;overflow:hidden;height:100dvh}
 <script>
 const SUPA_URL="https://tjqkruhwmjzgfvtouqza.supabase.co";
 const SUPA_KEY="sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j";
-const WHIP="https://customer-k4ked423d85xz498.cloudflarestream.com/22984669988fefcad250cafac0644829/webRTC/publish";
 const WATCH="https://sen-ecosystem.com/sentew-app/live.html";
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
 let stream,pc,liveId,onAir=false,t0,clock,likes=0,facing="user",vendorName="",shopId="";
@@ -116,21 +116,24 @@ function addHeart(){likes++;$("likeCount").textContent=likes;
   if(liveId) sb.from("live_likes").insert({live_id:liveId}).then(()=>{});
 }
 async function loadShops(){
+  const sel=$("shopSel");sel.innerHTML="";
+  var u=null;try{u=JSON.parse(sessionStorage.getItem("sentew_user")||localStorage.getItem("sentew_user")||"null");}catch(e){}
+  var vid=u&&(u.vendor_id||u.id);
+  if(!u||u.role!=="vendeur"||!vid){sel.innerHTML="<option value=''>Boutique introuvable — reconnecte-toi</option>";return;}
   try{
-    const email=localStorage.getItem("st_email")||"";
-    const {data}=await sb.from("shops").select("id,name,verified").eq("owner_email",email);
-    const sel=$("shopSel");sel.innerHTML="";
-    (data||[]).forEach(s=>{const o=document.createElement("option");o.value=s.id+"|"+s.name;o.textContent=s.name+(s.verified?" ✓":"");sel.appendChild(o);});
-    if(!data||!data.length){sel.innerHTML="<option value='demo|Ma Boutique'>Ma Boutique</option>";}
-  }catch(e){$("shopSel").innerHTML="<option value='demo|Ma Boutique'>Ma Boutique</option>";}
+    const {data}=await sb.from("vendors").select("id,shop_name,is_verified").eq("id",vid).limit(1);
+    (data||[]).forEach(s=>{const o=document.createElement("option");o.value=s.id+"|"+s.shop_name;o.textContent=s.shop_name+(s.is_verified?" ✓":"");sel.appendChild(o);});
+    if(!data||!data.length){sel.innerHTML="<option value=''>Boutique introuvable</option>";}
+  }catch(e){sel.innerHTML="<option value=''>Boutique indisponible</option>";}
 }
 async function loadProducts(){
   if(!shopId)return;
-  const {data}=await sb.from("products").select("id,name,price,image_url").eq("shop_id",shopId).limit(10);
+  const {data}=await sb.from("products").select("id,name,price,images").eq("vendor_id",shopId).eq("is_active",true).limit(10);
   const bar=$("products");bar.innerHTML="";
   (data||[]).forEach(p=>{
     const d=document.createElement("div");d.className="prod";
-    d.innerHTML=(p.image_url?`<img src="${p.image_url}">`:"")+`<div><b>${p.name}</b><span>${Number(p.price).toLocaleString("fr-FR")} F</span></div>`;
+    const _img=(p.images&&p.images[0])||"";
+    d.innerHTML=(_img?`<img src="${_img}">`:"")+`<div><b>${p.name}</b><span>${Number(p.price).toLocaleString("fr-FR")} F</span></div>`;
     bar.appendChild(d);
   });
 }
@@ -149,34 +152,14 @@ async function flipCam(){
   if(onAir&&pc){const vt=stream.getVideoTracks()[0];const s=pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(s)s.replaceTrack(vt);}
 }
 async function toggleLive(){
-  if(!onAir){ // START
-    const v=($("shopSel").value||"demo|Ma Boutique").split("|");
-    shopId=v[0];vendorName=v[1];$("vName").textContent=vendorName;
-    const title=$("liveTitle").value.trim()||"Live "+vendorName;
-    try{
-      pc=new RTCPeerConnection();
-      stream.getTracks().forEach(t=>pc.addTrack(t,stream));
-      await pc.setLocalDescription(await pc.createOffer({offerToReceiveVideo:false,offerToReceiveAudio:false}));
-      const res=await fetch(WHIP,{method:"POST",headers:{"Content-Type":"application/sdp"},body:pc.localDescription.sdp});
-      if(!res.ok)throw new Error("WHIP "+res.status);
-      const sdp=await res.text();
-      await pc.setRemoteDescription({type:"answer",sdp});
-      // Live auto : aucune autorisation admin requise
-      const {data}=await sb.from("live_streams").insert({title,vendor:vendorName,shop_id:shopId,status:"live"}).select().single();
-      liveId=data?data.id:null;
-      onAir=true;$("liveBadge").classList.add("on");$("btnStart").textContent="⏹ Terminer le live";$("btnStart").style.background="#333";
-      t0=Date.now();clock=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$("timer").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");},1000);
-      addComment("Système","Live démarré — bienvenue !","sys");
-      subscribeLive();
-      loadProducts();
-    }catch(e){toast("Erreur diffusion : "+e.message);}
-  }else{ // STOP
-    if(pc)pc.close();
-    if(liveId)await sb.from("live_streams").update({status:"ended"}).eq("id",liveId);
-    onAir=false;clearInterval(clock);$("liveBadge").classList.remove("on");
-    $("btnStart").textContent="🔴 Passer EN DIRECT";$("btnStart").style.background="#e33";
-    addComment("Système","Live terminé. Merci !","sys");
+  if(!onAir){
+    toast("La diffusion vidéo en direct n'est pas encore activée.");
+    return;
   }
+  if(liveId)await sb.from("live_streams").update({status:"ended"}).eq("id",liveId);
+  onAir=false;clearInterval(clock);$("liveBadge").classList.remove("on");
+  $("btnStart").textContent="🔴 Passer EN DIRECT";$("btnStart").style.background="#e33";
+  addComment("Système","Live terminé. Merci !","sys");
 }
 function subscribeLive(){
   if(!liveId)return;
@@ -199,7 +182,7 @@ function subscribeLive(){
 function shareLive(){
   const url=WATCH+(liveId?"?id="+liveId:"");
   if(navigator.share){navigator.share({title:"Live SEN TEW",url});}
-  else{navigator.clipboard.writeText(url);toast("Lien copié — partage-le sur WhatsApp");}
+  else{navigator.clipboard.writeText(url);toast("Lien copié — partage-le");}
 }
 $("btnStart2").onclick=startCam;
 loadShops();

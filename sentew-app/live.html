@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Live — SEN TEW</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,'Segoe UI',sans-serif}
 body{background:#000;color:#fff;height:100dvh;overflow:hidden}
@@ -50,7 +50,7 @@ body{background:#000;color:#fff;height:100dvh;overflow:hidden}
 <div id="topBar">
   <a href="index.html">←</a>
   <span class="live-badge">● LIVE</span>
-  <div class="vinfo"><img src="https://raw.githubusercontent.com/sen-ecosystem/Sen-landing-hub/main/sentew-app/assets/logo.png"><b id="vName">—</b></div>
+  <div class="vinfo"><img src="assets/logo.png"><b id="vName">—</b></div>
   <button class="follow" id="btnFollow" onclick="follow()">+ Suivre</button>
   <span id="viewers">👁 0</span>
 </div>
@@ -76,7 +76,6 @@ body{background:#000;color:#fff;height:100dvh;overflow:hidden}
 <script>
 const SUPA_URL="https://tjqkruhwmjzgfvtouqza.supabase.co";
 const SUPA_KEY="sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j";
-const HLS="https://customer-k4ked423d85xz498.cloudflarestream.com/22984669988fefcad250cafac0644829/manifest/video.m3u8";
 const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
 const $=id=>document.getElementById(id);
 let liveId=new URLSearchParams(location.search).get("id");
@@ -111,14 +110,12 @@ async function init(){
      $("vName").textContent=data.vendor||"—";
      $("title").textContent=data.title||"";
      if(data.status!=="live"){$("offline").style.display="flex";return;}
-     loadProducts(data.shop_id);
+     loadProducts(data.vendor_id||data.shop_id);
+     $("offline").style.display="flex";
    }
  }
- // Vidéo HLS
- const v=$("video");
- if(Hls.isSupported()){const h=new Hls({lowLatencyMode:true});h.loadSource(HLS);h.attachMedia(v);}
- else if(v.canPlayType("application/vnd.apple.mpegurl"))v.src=HLS;
- else{$("offline").style.display="flex";}
+ // La diffusion vidéo en direct n'est pas encore branchée : écran d'attente.
+ $("offline").style.display="flex";
  // S'abonner aux commentaires/likes
  if(liveId){
    sb.channel("lv-"+liveId)
@@ -132,10 +129,10 @@ async function init(){
 }
 async function loadProducts(shopId){
  if(!shopId)return;
- const{data}=await sb.from("products").select("id,name,price,image_url").eq("shop_id",shopId).limit(10);
+ const{data}=await sb.from("products").select("id,name,price,images").eq("vendor_id",shopId).eq("is_active",true).limit(10);
  const bar=$("products");bar.innerHTML="";
- (data||[]).forEach(p=>{const d=document.createElement("div");d.className="prod";d.onclick=()=>location.href="produit.html?id="+p.id;
-  d.innerHTML=(p.image_url?`<img src="${p.image_url}">`:"")+`<div><b>${p.name}</b><span>${Number(p.price).toLocaleString("fr-FR")} F</span></div>`;bar.appendChild(d);});
+ (data||[]).forEach(p=>{const d=document.createElement("div");d.className="prod";d.onclick=()=>location.href="produit.html?pid="+p.id;
+  const _img=(p.images&&p.images[0])||"";d.innerHTML=(_img?`<img src="${_img}">`:"")+`<div><b>${p.name}</b><span>${Number(p.price).toLocaleString("fr-FR")} F</span></div>`;bar.appendChild(d);});
 }
 init();
 </script>

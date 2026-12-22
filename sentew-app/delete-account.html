@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <script src="js/auth-guard.js"></script>
+<script src="js/supabase.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Supprimer compte - SEN TEW</title>
@@ -34,6 +36,10 @@
     .btn-danger { width: 100%; background: #dc2626; color: #fff; border: none; padding: 14px; border-radius: 10px; font-weight: 700; margin-top: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; font-size: 15px; }
     .btn-danger i { width: 18px; height: 18px; }
     .btn-cancel { width: 100%; background: transparent; color: #0f6b4e; border: 2px solid #0f6b4e; padding: 12px; border-radius: 10px; font-weight: 700; margin-top: 8px; cursor: pointer; font-family: inherit; font-size: 14px; }
+    .btn-danger:disabled { opacity: .6; cursor: wait; }
+    .msg { display: none; padding: 11px 13px; border-radius: 10px; font-size: 13px; font-weight: 700; margin: 0 0 12px; line-height: 1.5; }
+    .msg.err { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+    .msg.ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
   </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
@@ -55,27 +61,28 @@
 <div class="card">
   <h3>⚠️ Ce qui sera supprimé :</h3>
   <div class="item"><i data-lucide="x-circle"></i><span>Profil et informations personnelles</span></div>
-  <div class="item"><i data-lucide="x-circle"></i><span>Historique commandes (12)</span></div>
-  <div class="item"><i data-lucide="x-circle"></i><span>Points fidélité (1 250)</span></div>
-  <div class="item"><i data-lucide="x-circle"></i><span>Adresses (3)</span></div>
+  <div class="item"><i data-lucide="x-circle"></i><span>Historique des commandes</span></div>
+  <div class="item"><i data-lucide="x-circle"></i><span>Points fidélité</span></div>
+  <div class="item"><i data-lucide="x-circle"></i><span>Adresses</span></div>
   <div class="item"><i data-lucide="x-circle"></i><span>Favoris</span></div>
   <div class="item"><i data-lucide="x-circle"></i><span>Solde portefeuille</span></div>
 </div>
 
 <div class="card">
   <h3>Avant de partir</h3>
+  <div class="msg" id="delMsg" role="status" aria-live="polite"></div>
   <div class="field">
-    <label>Raison</label>
-    <select>
-      <option>Choisir...</option>
+    <label for="delReason">Raison</label>
+    <select id="delReason">
+      <option value="">Choisir...</option>
       <option>Je n'utilise plus l'app</option>
       <option>Problèmes techniques</option>
       <option>Autre</option>
     </select>
   </div>
   <div class="field">
-    <label>Confirmer mot de passe</label>
-    <input type="password" placeholder="••••••••">
+    <label for="delPwd">Confirmer mot de passe</label>
+    <input type="password" id="delPwd" placeholder="••••••••" autocomplete="current-password">
   </div>
   <!-- CHECKBOX CADRÉE : texte à droite, ne déborde plus -->
   <div class="confirm-box">
@@ -84,7 +91,7 @@
       <span>Je comprends que cette action est irréversible</span>
     </label>
   </div>
-  <button class="btn-danger" onclick="deleteAccount()">
+  <button class="btn-danger" id="delBtn" onclick="deleteAccount()">
     <i data-lucide="trash-2"></i> Supprimer définitivement
   </button>
   <button class="btn-cancel" onclick="history.back()">Annuler</button>
@@ -92,15 +99,28 @@
 
 <script>
   lucide.createIcons();
-  function deleteAccount() {
-    if (!document.getElementById('confirm').checked) {
-      alert('Cochez la case de confirmation');
-      return;
-    }
-    if (confirm('DERNIÈRE CONFIRMATION : Supprimer définitivement ?')) {
-      alert('Compte supprimé.');
-      location.href = 'login.html';
-    }
+  async function sha256(m){var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(m));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');}
+  async function deleteAccount() {
+    var box=document.getElementById('delMsg');
+    function show(t,ok){box.textContent=t;box.className='msg '+(ok?'ok':'err');box.style.display='block';window.scrollTo(0,0);}
+    if (!document.getElementById('confirm').checked) { show('Coche la case de confirmation.',false); return; }
+    var pw=(document.getElementById('delPwd').value||'');
+    if(!pw){ show('Entre ton mot de passe pour confirmer.',false); return; }
+    if (!confirm('DERNIÈRE CONFIRMATION : demander la suppression définitive de ton compte ?')) return;
+    if(typeof supaRpc!=='function'){ show('Service indisponible. Réessaie.',false); return; }
+    var btn=document.getElementById('delBtn'); btn.disabled=true;
+    try{
+      var h=await sha256(pw);
+      var res=await supaRpc('sentew_request_deletion',{p_token:currentSessionToken(),p_reason:document.getElementById('delReason').value,p_password_hash:h});
+      if(res&&res.ok){
+        show('✅ Demande enregistrée. Notre équipe traite la suppression sous 48h ouvrées.',true);
+        try{ sentewLogout(); }catch(e){}
+        setTimeout(function(){ location.href='index.html'; }, 2500);
+      } else if(res&&res.error==='password') show('❌ Mot de passe incorrect.',false);
+      else if(res&&res.error==='session') show('Session expirée. Reconnecte-toi.',false);
+      else show('❌ Demande impossible. Réessaie ou contacte le support.',false);
+    }catch(e){ show('❌ Erreur réseau. Réessaie.',false); }
+    btn.disabled=false;
   }
 </script>
    <script src="js/i18n.js"></script>

@@ -113,18 +113,22 @@ function supa(table, query){
 
 var SLUGS = {'1':'aicha-couture','2':'moussa-tech','3':'mariama-b','4':'fatou-fashion'};
 var params = new URLSearchParams(location.search);
-var slug = params.get('slug') || SLUGS[params.get('id')] || 'moussa-tech';
+var slug = params.get('slug') || SLUGS[params.get('id')] || '';
 var SHOP = null;
 
 function fmt(n){ return Number(n).toLocaleString('fr-FR'); }
 
 function fail(msg){
+  var av=document.getElementById('shopAvatar'); if(av) av.style.display='none';
   document.getElementById('shopName').textContent = msg;
+  var sp=document.getElementById('stProducts'); if(sp) sp.textContent='0';
   document.getElementById('grid').innerHTML = '<div class="empty">⚠️ ' + msg + '<br><br>Réessaie dans quelques secondes.</div>';
+  var oh=document.getElementById('otherShops'); if(oh) oh.innerHTML='';
 }
 
 async function init(){
   try {
+    if(!slug){ fail('Boutique introuvable'); return; }
     var shops = await supa('vendors', 'select=id,slug,shop_name,description,logo_url,banner_url,category,city,country,rating,followers,is_verified,plan,created_at&slug=eq.' + slug);
     if (!Array.isArray(shops) || !shops.length) { shops = await supa('vendors', 'select=id,slug,shop_name,logo_url,category,city,country,rating,followers,is_verified,plan,created_at&slug=eq.' + slug); }
     if (!Array.isArray(shops) || !shops.length) { fail('Boutique introuvable'); return; }
@@ -162,7 +166,7 @@ async function init(){
     }).join('');
 
         /* Autres boutiques à découvrir */
-    var others=[];try{others=await supa('vendors','select=slug,shop_name,logo_url,rating,followers,city,category&status=eq.active&slug=neq.'+slug+'&limit=10&order=followers.desc');}catch(e2){}
+    var others=[];try{others=await supa('vendors','select=slug,shop_name,logo_url,rating,followers,city,category&slug=neq.'+slug+'&limit=10&order=followers.desc');}catch(e2){}
     var oh=document.getElementById('otherShops');
     if(!Array.isArray(others)||!others.length){oh.innerHTML='<div style="color:#9aa5a0;font-size:12px;padding:20px">Aucune autre boutique pour le moment.</div>';}
     else{oh.innerHTML=others.map(function(v){
