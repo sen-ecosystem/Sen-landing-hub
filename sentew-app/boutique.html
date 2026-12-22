@@ -121,7 +121,8 @@ function fail(msg){
 
 async function init(){
   try {
-    var shops = await supa('vendors', 'select=*&slug=eq.' + slug);
+    var shops = await supa('vendors', 'select=id,slug,shop_name,description,logo_url,banner_url,category,city,country,rating,followers,is_verified,plan,created_at&slug=eq.' + slug);
+    if (!Array.isArray(shops) || !shops.length) { shops = await supa('vendors', 'select=id,slug,shop_name,logo_url,category,city,country,rating,followers,is_verified,plan,created_at&slug=eq.' + slug); }
     if (!Array.isArray(shops) || !shops.length) { fail('Boutique introuvable'); return; }
     SHOP = shops[0];
 
