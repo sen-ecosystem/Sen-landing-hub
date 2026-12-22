@@ -1,23 +1,24 @@
-/* ── v7 : recherche locale garantie (marche même sans quota Gemini) ── */
+/* ── v8 : recherche locale garantie (fonctionne sans moteur IA configuré) ── */
 async function stAiLocalSearch(q){
   q=(q||'').toLowerCase().trim(); if(!q) return [];
-  var out=[];
+  var ps=[];
   try{
-    var r=await fetch(ST_AI.SUPA+'/rest/v1/products?select=id,name,price,category,images,vendors(shop_name)&is_active=eq.true&limit=80',{headers:{apikey:ST_AI.KEY,Authorization:'Bearer '+ST_AI.KEY}});
-    var ps=await r.json(); ps=Array.isArray(ps)?ps:[];
+    if(typeof supa==='function'){ ps = await supa('products','select=id,name,price,category,images,vendor_id&is_active=eq.true&limit=80'); }
+    if(Array.isArray(ps) && ps.length && typeof attachVendors==='function'){ ps = await attachVendors(ps); }
+    if(!Array.isArray(ps)) ps=[];
     var words=q.split(/\s+/).filter(function(w){return w.length>1;});
-    out=ps.map(function(p){
+    return ps.map(function(p){
       var hay=((p.name||'')+' '+(p.category||'')+' '+((p.vendors&&p.vendors.shop_name)||'')).toLowerCase();
       var score=0; words.forEach(function(w){ if(hay.indexOf(w)>-1) score+=2; });
       if(hay.indexOf(q)>-1) score+=5;
       return {p:p,score:score};
     }).filter(function(x){return x.score>0;}).sort(function(a,b){return b.score-a.score;}).map(function(x){return x.p;});
   }catch(e){}
-  return out;
+  return ps || [];
 }
 /* ══════════════════════════════════════════════
    SEN TEW — AI.JS v1.7 (SÉCURISÉ + MULTI-MODÈLES + ÉCO + ÉVÉNEMENTS)
-   - Bascule automatique entre modèles Gemini si saturé
+   - Bascule automatique entre modèles si le service est saturé
    - Historique de conversation conservé (localStorage)
    - Nio Far connaît : badges 🌿 ÉCO / ✅ OFFICIEL + calendrier Magal/Ramadan/Korité/Tabaski
    ══════════════════════════════════════════════ */
@@ -28,8 +29,8 @@ var ST_AI = {
 };
 
 /* La clé est lue depuis l'appareil, jamais depuis le code */
-function stAiKey(){ return localStorage.getItem('st_gemini_key') || ''; }
-function stAiSetKey(k){ localStorage.setItem('st_gemini_key', String(k||'').trim()); }
+function stAiKey(){ try { return localStorage.getItem('st_ai_key') || ''; } catch(e) { return ''; } }
+function stAiSetKey(k){ try { if (k) { localStorage.setItem('st_ai_key', String(k||'').trim()); } else { localStorage.removeItem('st_ai_key'); } } catch(e) {} }
 function stAiHasKey(){ var k = stAiKey(); return k.length > 20; }
 
 /* ── HISTORIQUE CONVERSATION (persistant) ── */
@@ -52,7 +53,7 @@ function stChatClear(){ localStorage.removeItem('st_niofar_history'); }
 
 function stSleep(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
 
-/* ── Réponses locales instantanées (zéro quota Google) ── */
+/* ── Réponses locales instantanées (infos officielles, sans moteur IA) ── */
 function stLocalFallback(q){
   q = String(q||'').toLowerCase();
   if(/livraison|livrer|délai|delai/.test(q))
@@ -70,7 +71,7 @@ function stLocalFallback(q){
   return null;
 }
 
-/* ── Appel Gemini avec bascule multi-modèles ── */
+/* ── Appel du moteur IA avec bascule multi-modèles ── */
 async function stAskModel(model, prompt){
   var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+stAiKey(),{
     method:'POST',
@@ -88,7 +89,11 @@ async function stAskModel(model, prompt){
 }
 
 async function stAsk(prompt){
-  if(!stAiHasKey()) return '⚙️ Assistant en cours d’activation. Réessaie dans un instant.';
+  if(!stAiHasKey()) {
+    var loc = stLocalFallback(prompt);
+    if (loc) return loc;
+    return 'ℹ️ Le moteur IA n\'est pas activé sur cet appareil. Je peux encore répondre aux questions courantes (livraison, paiement, retours, vendeurs) ou tu peux utiliser la recherche du catalogue.';
+  }
   var local = stLocalFallback(prompt);
   if(local) return local;
   for(var i=0;i<ST_AI.MODELS.length;i++){
@@ -135,11 +140,14 @@ async function stAiInit(){
 
 /* ═══ 1. RECHERCHE INTELLIGENTE ═══ */
 async function stAiSearch(userQuery){
+  if (!stAiHasKey()) {
+    var words = String(userQuery||'').toLowerCase().split(/\s+/).filter(function(w){ return w.length > 1; });
+    return {keywords: words.length ? words : [String(userQuery||'')], category:'', maxPrice:null};
+  }
   var __ctx='';
   try{
-    var __h={'apikey':'sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j','Authorization':'Bearer sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j'};
-    var __v=await fetch('https://tjqkruhwmjzgfvtouqza.supabase.co/rest/v1/vendors?select=shop_name,category,city&limit=60',{headers:__h}).then(function(r){return r.json();});
-    var __p=await fetch('https://tjqkruhwmjzgfvtouqza.supabase.co/rest/v1/products?select=name,category&is_active=eq.true&limit=60',{headers:__h}).then(function(r){return r.json();});
+    var __v=(typeof supa==='function') ? await supa('vendors','select=shop_name,category,city&limit=60') : [];
+    var __p=(typeof supa==='function') ? await supa('products','select=name,category&is_active=eq.true&limit=60') : [];
     if(Array.isArray(__v)&&__v.length)__ctx+='BOUTIQUES RÉELLES SEN TEW : '+__v.map(function(v){return v.shop_name+' ('+(v.category||'')+', '+(v.city||'')+')';}).join(' | ')+'. ';
     if(Array.isArray(__p)&&__p.length)__ctx+='PRODUITS RÉELS EN VENTE : '+__p.map(function(p){return p.name+' ('+(p.category||'')+')';}).join(' | ')+'.';
   }catch(e){}
@@ -158,6 +166,19 @@ async function stAiSearch(userQuery){
 /* ═══ 2. ASSISTANT « Nio Far » (avec mémoire) ═══ */
 async function stAiChat(question){
   stChatAdd('client', question);
+  if (!stAiHasKey()) {
+    var local = stLocalFallback(question);
+    if (!local) {
+      var found = await stAiLocalSearch(question);
+      if (found && found.length) {
+        local = '🛍️ J\'ai trouvé ' + found.length + ' produit(s) dans le catalogue : ' + found.slice(0,5).map(function(p){ return p.name + ' (' + Number(p.price||0).toLocaleString('fr-FR') + ' F' + ((p.vendors && p.vendors.shop_name) ? ' — ' + p.vendors.shop_name : '') + ')'; }).join(' · ');
+      }
+    }
+    var honest = 'ℹ️ Le moteur IA n\'est pas activé sur cet appareil.' + (local ? ' Voici une réponse issue des informations officielles SEN TEW :' : '');
+    var rep = local ? (local) : 'ℹ️ Le moteur IA n\'est pas activé sur cet appareil. Utilise la recherche du catalogue (recherche-ia.html) ou consulte l\'aide (aide.html).';
+    stChatAdd('niofar', rep);
+    return rep;
+  }
   var rep = await stAsk(
     'Tu es « Nio Far », l’assistant shopping de SEN TEW (marketplace sénégalaise). SEN TEW valorise l\'éco-responsabilité : les produits marqués 🌿 ÉCO sont locaux, artisanaux ou recyclés — quand un client demande un conseil éco, recommande ces produits, le retrait sur place et la réutilisation des emballages. Événements du calendrier : Magal (déc-jan), Ramadan (fév-mars 2027), Korité (mars 2027), Tabaski (mai 2027). '+
     'Réponds en français, chaleureux et concis (max 80 mots), avec des prix en FCFA tirés du catalogue. '+

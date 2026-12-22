@@ -7,7 +7,7 @@
   'use strict';
 
   const STORAGE_KEY = 'sentew-theme';
-  const DEFAULT_THEME = 'light'; // Mode clair par défaut
+  const DEFAULT_THEME = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; // Respecte le mode sombre du système
 
   function applyTheme(theme) {
     const body = document.body;
