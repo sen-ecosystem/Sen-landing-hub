@@ -6,6 +6,7 @@
 <title>Boutique - SEN TEW</title>
 <script src="https://unpkg.com/lucide@latest"></script>
 <script src="js/security-shield.js"></script>
+<script src="js/supabase.js"></script>
 <script src="js/currency.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -47,6 +48,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <meta name="theme-color" content="#0F6B4E">
 <link rel="icon" type="image/png" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -101,16 +105,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 </nav>
 
 <script>
-// ===== CONNEXION DIRECTE (sans librairie externe) =====
-var SUPA_URL = 'https://tjqkruhwmjzgfvtouqza.supabase.co';
-var SUPA_KEY = 'sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
-
-function supa(table, query){
-  return fetch(SUPA_URL + '/rest/v1/' + table + '?' + query, {
-    headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
-  }).then(function(r){ return r.json(); });
-}
-
+// ===== ACCÈS DONNÉES (helpers communs sensibles au modèle sécurisé) =====
 var SLUGS = {'1':'aicha-couture','2':'moussa-tech','3':'mariama-b','4':'fatou-fashion'};
 var params = new URLSearchParams(location.search);
 var slug = params.get('slug') || SLUGS[params.get('id')] || '';
@@ -143,7 +138,7 @@ async function init(){
     document.getElementById('shopDesc').textContent = SHOP.description || '';
     if (SHOP.logo_url) document.getElementById('shopAvatar').src = SHOP.logo_url;
     document.getElementById('stFollowers').textContent = fmt(SHOP.followers || 0);
-    document.getElementById('stRating').textContent = SHOP.rating || '5.0';
+    document.getElementById('stRating').textContent = (SHOP.rating!=null && SHOP.rating!=='') ? SHOP.rating : '—';
     document.getElementById('btnChat').href = 'chat.html?v=' + SHOP.slug;
 
     var prods = await supa('products', 'select=*&vendor_id=eq.' + SHOP.id + '&is_active=eq.true&order=created_at.desc');
@@ -175,7 +170,7 @@ async function init(){
         '<img src="' + (v.logo_url||'') + '" alt="">' +
         '<div class="osh-n">' + v.shop_name + badge + '</div>' +
         '<div class="osh-m">' + (v.category||'') + ' · ' + (v.city||'') + '</div>' +
-        '<div class="osh-r">⭐ ' + (v.rating||'5.0') + ' · ' + fmt(v.followers||0) + ' abonnés</div>' +
+        '<div class="osh-r">' + (v.rating!=null?(v.rating+' ⭐ · '):'') + fmt(v.followers||0) + ' abonnés</div>' +
       '</a>';
     }).join('');
     lucide.createIcons();}
@@ -190,10 +185,6 @@ function toggleFollow(){
   var on = localStorage.getItem(key) === '1';
   if (on) { localStorage.setItem(key,'0'); b.textContent='+ Suivre'; b.classList.remove('on'); }
   else { localStorage.setItem(key,'1'); b.textContent='✓ Suivi'; b.classList.add('on'); }
-  if (SHOP) {
-    var f = (SHOP.followers||0) + (on ? 0 : 1);
-    document.getElementById('stFollowers').textContent = fmt(f);
-  }
 }
 
 function shareShop(){

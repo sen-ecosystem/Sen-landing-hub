@@ -5,7 +5,7 @@
 <script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Réglages IA — SEN TEW</title>
+<title>Réglages du moteur IA — SEN TEW</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;background:linear-gradient(160deg,#04120c,#0a1f17 45%,#0f3d2e);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;color:#12312a}
@@ -29,15 +29,18 @@ input:focus{border-color:#0f6b4e}
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
 </head>
 <body>
 <div class="card">
   <div class="logo">🤖</div>
-  <h1>Activer l'IA SEN TEW</h1>
-  <p class="sub">Colle ta clé Gemini une seule fois.<br>Elle reste enregistrée sur cet appareil, jamais dans le code public.</p>
+  <h1>Activer le moteur IA SEN TEW</h1>
+  <p class="sub">Colle ta clé de moteur IA une seule fois.<br>Elle reste enregistrée sur cet appareil, jamais dans le code public.</p>
 
-  <label>Clé API Gemini</label>
-  <input type="text" id="keyInput" placeholder="Colle ta clé ici (commence par AQ. ou AIza)" autocomplete="off">
+  <label>Clé du moteur IA</label>
+  <input type="text" id="keyInput" placeholder="Colle ta clé ici" autocomplete="off">
 
   <button class="btn" onclick="saveKey()">💾 Enregistrer la clé</button>
   <button class="btn2" onclick="testKey()">🧪 Tester la connexion IA</button>
@@ -47,7 +50,8 @@ input:focus{border-color:#0f6b4e}
   <div class="statut" id="statut"></div>
 
   <div class="note">🔒 La clé n'est stockée que dans ce navigateur.<br>Si tu changes de téléphone, refais cette étape.</div>
-  <a class="back" href="admin.html">← Retour à l'admin</a>
+  <a class="back" id="backLink" href="profil.html">← Retour</a>
+<script>try{var _n=new URLSearchParams(location.search).get("next");if(_n&&/^[a-z0-9_.-]+\.html$/i.test(_n))document.getElementById("backLink").href=_n;}catch(e){}</script>
 </div>
 
 <script src="js/ai.js"></script>
@@ -69,7 +73,7 @@ function saveKey(){
   refresh();
 }
 function eraseKey(){
-  localStorage.removeItem('st_gemini_key');
+  if (typeof stAiSetKey === 'function') stAiSetKey(''); else localStorage.removeItem('st_ai_key');
   show('Clé effacée de cet appareil.','ok');
   refresh();
 }

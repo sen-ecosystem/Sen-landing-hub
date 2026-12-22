@@ -3,190 +3,124 @@
 <head>
 <link rel="icon" type="image/png" href="assets/icon-192.png">
 <script src="js/auth-guard.js"></script>
+<script src="js/supabase.js"></script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Live Studio — SEN TEW</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Studio Live — SEN TEW</title>
+<script src="https://unpkg.com/lucide@latest"></script>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,'Segoe UI',sans-serif}
-body{background:#000;color:#fff;overflow:hidden;height:100dvh}
-#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
-.overlay{position:fixed;z-index:10}
-#topBar{top:0;left:0;right:0;padding:12px;display:flex;align-items:center;gap:10px;background:linear-gradient(#000a,transparent)}
-#topBar a{color:#fff;text-decoration:none;font-size:22px}
-.badge-live{background:#e33;color:#fff;padding:5px 12px;border-radius:8px;font-weight:700;font-size:13px;display:none;align-items:center;gap:5px}
-.badge-live.on{display:flex}
-#viewers{background:#0008;padding:5px 12px;border-radius:8px;font-size:13px}
-#timer{margin-left:auto;background:#0008;padding:5px 12px;border-radius:8px;font-size:13px;font-variant-numeric:tabular-nums}
-#vendorInfo{position:fixed;top:60px;left:12px;display:flex;align-items:center;gap:8px;background:#0007;padding:6px 12px;border-radius:30px;z-index:10}
-#vendorInfo img{width:34px;height:34px;border-radius:50%;object-fit:cover}
-#vendorInfo b{font-size:13px}
-#vendorInfo span{font-size:11px;color:#ccc;display:block}
-#comments{position:fixed;left:10px;bottom:170px;width:72%;max-height:34vh;overflow-y:auto;z-index:10;display:flex;flex-direction:column;gap:6px;mask-image:linear-gradient(transparent,#000 20%)}
-.cmt{background:#0009;padding:7px 12px;border-radius:14px;font-size:13px;width:fit-content;max-width:100%;animation:in .3s}
-.cmt b{color:#ffd76a;margin-right:5px}
-.cmt.order{background:#0b6b3a;color:#fff;font-weight:600}
-.cmt.sys{background:#e33;color:#fff;font-weight:600}
-@keyframes in{from{opacity:0;transform:translateY(8px)}}
-#hearts{position:fixed;right:70px;bottom:200px;z-index:9;pointer-events:none}
-.heart{position:absolute;font-size:26px;animation:up 2.4s ease-out forwards}
-@keyframes up{0%{opacity:1;transform:translateY(0) scale(.7)}100%{opacity:0;transform:translateY(-220px) scale(1.3)}}
-#sideBar{position:fixed;right:10px;bottom:180px;display:flex;flex-direction:column;gap:16px;z-index:10;text-align:center}
-.side-btn{background:#0008;border:none;color:#fff;width:48px;height:48px;border-radius:50%;font-size:20px;cursor:pointer}
-.side-btn small{display:block;font-size:10px}
-#products{position:fixed;left:0;right:0;bottom:86px;display:flex;gap:10px;padding:0 12px;overflow-x:auto;z-index:10}
-.prod{background:#fff;color:#111;border-radius:12px;padding:8px;min-width:130px;display:flex;gap:8px;align-items:center}
-.prod img{width:44px;height:44px;border-radius:8px;object-fit:cover}
-.prod b{font-size:12px;display:block}
-.prod span{color:#0b6b3a;font-weight:700;font-size:12px}
-#controls{position:fixed;left:0;right:0;bottom:0;padding:14px;background:linear-gradient(transparent,#000c);z-index:11;display:flex;gap:10px}
-.btn{flex:1;padding:15px;border:none;border-radius:14px;font-size:15px;font-weight:700;cursor:pointer}
-#btnStart{background:#e33;color:#fff}
-#btnFlip{background:#ffffff22;color:#fff;flex:0 0 60px}
-#btnShare{background:#0b6b3a;color:#fff;flex:0 0 60px}
-#setup{position:fixed;inset:0;background:#0b1410;z-index:20;display:flex;flex-direction:column;padding:22px;gap:14px}
-#setup h2{font-size:20px}
-#setup label{font-size:12px;color:#9fb4a8;letter-spacing:.5px}
-#setup select,#setup input{background:#12241c;border:1px solid #1e3a2e;color:#fff;padding:14px;border-radius:12px;font-size:15px;width:100%}
-.hint{font-size:12px;color:#7a948a}
-#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#0b6b3a;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;z-index:50;display:none}
+  *{box-sizing:border-box}
+  header.topbar{display:flex;align-items:center;gap:12px}
+  header.topbar h1{flex:1}
+  header.topbar .icon-btn{width:38px;height:38px;flex-shrink:0}
+  .wrap{max-width:560px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+  .cam-box{position:relative;border-radius:22px;overflow:hidden;background:#0b0b0d;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;color:#8e8e93;font-size:13px;margin-bottom:14px}
+  .cam-box video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+  .cam-box.on video{display:block}
+  .cam-box.on .cam-ph{display:none}
+  .cam-ph{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .cam-ph i{width:34px;height:34px}
+  .live-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(220,38,38,.12);color:#c0392b;font-weight:700;font-size:11.5px;padding:5px 12px;border-radius:999px;border:1px solid rgba(220,38,38,.25)}
+  .row-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--ui-sep);font-size:13.5px}
+  .row-line:last-child{border-bottom:none}
+  .prod-mini{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ui-sep);font-size:13px}
+  .prod-mini:last-child{border-bottom:none}
+  .prod-mini img{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--ui-surface-2)}
+  .prod-mini b{display:block;font-size:13px;color:var(--ui-text);font-weight:600}
+  .prod-mini span{font-size:12px;color:var(--ui-green);font-weight:700}
+  .honest{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-radius:18px;background:var(--ui-surface-2);color:var(--ui-text-2);font-size:12.5px;line-height:1.55;margin-bottom:14px}
+  .honest i{width:18px;height:18px;flex-shrink:0;color:var(--ui-green)}
+  .honest b{color:var(--ui-text)}
+  .btn-row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .btn-row .btn{flex:1;min-width:140px;padding:14px;font-size:14px;text-align:center;text-decoration:none}
+  .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ui-text);color:var(--ui-bg);padding:11px 18px;border-radius:999px;font-size:13px;font-weight:600;z-index:900;display:none;max-width:90vw;text-align:center}
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
 </head>
 <body>
-<video id="cam" autoplay playsinline muted></video>
+<header class="topbar">
+  <a href="vendeur.html" class="icon-btn" aria-label="Retour" style="display:flex;align-items:center;justify-content:center;text-decoration:none"><i data-lucide="arrow-left"></i></a>
+  <h1><i data-lucide="radio" style="width:18px;height:18px"></i> Studio Live</h1>
+  <span class="live-badge" id="liveBadge" style="margin-left:auto">● LIVE</span>
+</header>
 
-<div id="setup">
-  <h2>🔴 Studio Live</h2>
-  <label>BOUTIQUE</label>
-  <select id="shopSel"><option value="">Chargement…</option></select>
-  <label>TITRE DU LIVE</label>
-  <input id="liveTitle" placeholder="Ex : Nouvelle collection Wax 2026" maxlength="80">
-  <p class="hint">En direct depuis ton navigateur — aucune application. Garde cet onglet ouvert pendant tout le live.</p>
-  <button class="btn" id="btnStart2" style="background:#0b6b3a;color:#fff">📷 Préparer ma caméra</button>
-</div>
+<main class="wrap">
+  <div class="honest">
+    <i data-lucide="info"></i>
+    <div><b>La diffusion vidéo en direct n'est pas encore activée.</b><br>Tu peux tester ta caméra et préparer ton titre, mais aucun flux ne sera diffusé et aucun spectateur ne te verra pour l'instant.</div>
+  </div>
 
-<div class="overlay" id="topBar">
-  <a href="vendeur.html">←</a>
-  <span class="badge-live" id="liveBadge">● LIVE</span>
-  <span id="viewers">👁 0</span>
-  <span id="timer">00:00</span>
-</div>
-<div id="vendorInfo"><img id="vAvatar" src="assets/logo.png"><div><b id="vName">—</b><span id="vSubs">0 abonné</span></div></div>
-<div id="comments"></div>
-<div id="hearts"></div>
-<div id="sideBar">
-  <button class="side-btn" onclick="addHeart()">❤️<small id="likeCount">0</small></button>
-  <button class="side-btn" onclick="shareLive()">🔗<small>Lien</small></button>
-</div>
-<div id="products"></div>
-<div id="controls">
-  <button class="btn" id="btnFlip" onclick="flipCam()">🔄</button>
-  <button class="btn" id="btnStart" onclick="toggleLive()">🔴 Passer EN DIRECT</button>
-  <button class="btn" id="btnShare" onclick="shareLive()">📤</button>
-</div>
-<div id="toast"></div>
+  <div class="card">
+    <div style="font-size:12.5px;font-weight:700;color:var(--ui-text-2);letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px">Boutique</div>
+    <div id="shopLine" style="font-size:15px;font-weight:700;color:var(--ui-text)">Chargement…</div>
+    <div class="row-line" style="margin-top:6px"><span>Titre du live</span></div>
+    <input type="text" id="liveTitle" placeholder="Ex : Nouvelle collection wax 2026" maxlength="80" style="width:100%">
+  </div>
+
+  <div class="cam-box" id="camBox">
+    <video id="cam" autoplay playsinline muted></video>
+    <div class="cam-ph"><i data-lucide="camera-off"></i><span>Aucune caméra ouverte</span></div>
+  </div>
+
+  <div class="btn-row" style="margin-bottom:14px">
+    <button class="btn btn-primary" id="btnCam" onclick="startCam()">📷 Préparer ma caméra</button>
+    <button class="btn btn-o" id="btnLive" onclick="goLive()">🔴 Passer EN DIRECT</button>
+  </div>
+
+  <div class="card">
+    <div style="font-size:12.5px;font-weight:700;color:var(--ui-text-2);letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px">Produits de la boutique</div>
+    <div id="products"><div style="font-size:13px;color:var(--ui-text-2);padding:8px 0">Chargement des produits…</div></div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<nav class="bottom-nav">
+  <a href="index.html"><i data-lucide="home"></i><span>Accueil</span></a>
+  <a href="produits-vendeur.html"><i data-lucide="package"></i><span>Produits</span></a>
+  <a href="commandes-vendeur.html"><i data-lucide="shopping-bag"></i><span>Commandes</span></a>
+  <a href="notifications.html"><i data-lucide="bell"></i><span>Notifs</span></a>
+  <a href="vendeur.html" class="active"><i data-lucide="store"></i><span>Boutique</span></a>
+</nav>
 
 <script>
-const SUPA_URL="https://tjqkruhwmjzgfvtouqza.supabase.co";
-const SUPA_KEY="sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j";
-const WATCH="https://sen-ecosystem.com/sentew-app/live.html";
-const sb=supabase.createClient(SUPA_URL,SUPA_KEY);
-let stream,pc,liveId,onAir=false,t0,clock,likes=0,facing="user",vendorName="",shopId="";
-
-const $=id=>document.getElementById(id);
-function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",2600);}
-// Filtre anti-numéros / liens externes (protège la commission)
-function sanitize(txt){
-  let bad=/(\+?\d[\d\s.\-]{6,}\d)|wa\.me|whatsapp|t\.me|telegram/i.test(txt);
-  if(bad) return {blocked:true};
-  return {blocked:false, text:txt};
+lucide.createIcons();
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(function(){t.style.display='none';},3200);}
+function startCam(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Cet appareil ne propose pas l\'accès caméra.');return;}
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}).then(function(st){
+    var v=document.getElementById('cam');v.srcObject=st;v.play().catch(function(){});
+    document.getElementById('camBox').classList.add('on');
+    document.getElementById('btnCam').textContent='✓ Caméra prête';
+    lucide.createIcons();
+  }).catch(function(){toast('Caméra refusée — autorise l\'accès dans ton navigateur.');});
 }
-function addComment(author,text,cls){
-  const d=document.createElement("div");d.className="cmt"+(cls?" "+cls:"");
-  d.innerHTML="<b>"+author+"</b>"+text;
-  const c=$("comments");c.appendChild(d);c.scrollTop=c.scrollHeight;
-  while(c.children.length>25)c.removeChild(c.firstChild);
+function goLive(){
+  if(!document.getElementById('liveTitle').value.trim()) toast('Ajoute un titre pour ton live.');
+  toast('La diffusion vidéo en direct n\'est pas encore activée : aucun flux n\'est envoyé.');
 }
-function addHeart(){likes++;$("likeCount").textContent=likes;
-  const h=document.createElement("span");h.className="heart";h.textContent="❤️";
-  h.style.left=(Math.random()*40)+"px";$("hearts").appendChild(h);setTimeout(()=>h.remove(),2400);
-  if(liveId) sb.from("live_likes").insert({live_id:liveId}).then(()=>{});
+function loadVendor(){
+  var t=(typeof currentSessionToken==='function')?currentSessionToken():'';
+  if(!t||typeof supaRpc!=='function'){document.getElementById('shopLine').textContent='Session vendeur requise';return;}
+  supaRpc('sentew_vendor_me',{p_token:t}).then(function(v){
+    document.getElementById('shopLine').textContent=(v&&v.shop_name)?v.shop_name:'Boutique introuvable';
+  }).catch(function(){document.getElementById('shopLine').textContent='Boutique indisponible';});
+  supaRpc('sentew_vendor_products',{p_token:t}).then(function(rows){
+    var el=document.getElementById('products');
+    if(!Array.isArray(rows)||!rows.length){el.innerHTML='<div style="font-size:13px;color:var(--ui-text-2);padding:8px 0">Aucun produit pour le moment.</div>';return;}
+    el.innerHTML=rows.slice(0,6).map(function(p){
+      var img=(p.images&&p.images[0])||'';
+      return '<div class="prod-mini">'+(img?'<img src="'+esc(img)+'" alt="">':'')+'<div><b>'+esc(p.name)+'</b><span>'+Number(p.price||0).toLocaleString('fr-FR')+' F</span></div></div>';
+    }).join('');
+  }).catch(function(){document.getElementById('products').innerHTML='<div style="font-size:13px;color:var(--ui-text-2);padding:8px 0">Produits indisponibles.</div>';});
 }
-async function loadShops(){
-  const sel=$("shopSel");sel.innerHTML="";
-  var u=null;try{u=JSON.parse(sessionStorage.getItem("sentew_user")||localStorage.getItem("sentew_user")||"null");}catch(e){}
-  var vid=u&&(u.vendor_id||u.id);
-  if(!u||u.role!=="vendeur"||!vid){sel.innerHTML="<option value=''>Boutique introuvable — reconnecte-toi</option>";return;}
-  try{
-    const {data}=await sb.from("vendors").select("id,shop_name,is_verified").eq("id",vid).limit(1);
-    (data||[]).forEach(s=>{const o=document.createElement("option");o.value=s.id+"|"+s.shop_name;o.textContent=s.shop_name+(s.is_verified?" ✓":"");sel.appendChild(o);});
-    if(!data||!data.length){sel.innerHTML="<option value=''>Boutique introuvable</option>";}
-  }catch(e){sel.innerHTML="<option value=''>Boutique indisponible</option>";}
-}
-async function loadProducts(){
-  if(!shopId)return;
-  const {data}=await sb.from("products").select("id,name,price,images").eq("vendor_id",shopId).eq("is_active",true).limit(10);
-  const bar=$("products");bar.innerHTML="";
-  (data||[]).forEach(p=>{
-    const d=document.createElement("div");d.className="prod";
-    const _img=(p.images&&p.images[0])||"";
-    d.innerHTML=(_img?`<img src="${_img}">`:"")+`<div><b>${p.name}</b><span>${Number(p.price).toLocaleString("fr-FR")} F</span></div>`;
-    bar.appendChild(d);
-  });
-}
-async function startCam(){
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:true});
-    $("cam").srcObject=stream;
-    $("setup").style.display="none";
-  }catch(e){toast("Caméra refusée — autorise l'accès");}
-}
-async function flipCam(){
-  facing=facing==="user"?"environment":"user";
-  if(stream)stream.getTracks().forEach(t=>t.stop());
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true});
-  $("cam").srcObject=stream;
-  if(onAir&&pc){const vt=stream.getVideoTracks()[0];const s=pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(s)s.replaceTrack(vt);}
-}
-async function toggleLive(){
-  if(!onAir){
-    toast("La diffusion vidéo en direct n'est pas encore activée.");
-    return;
-  }
-  if(liveId)await sb.from("live_streams").update({status:"ended"}).eq("id",liveId);
-  onAir=false;clearInterval(clock);$("liveBadge").classList.remove("on");
-  $("btnStart").textContent="🔴 Passer EN DIRECT";$("btnStart").style.background="#e33";
-  addComment("Système","Live terminé. Merci !","sys");
-}
-function subscribeLive(){
-  if(!liveId)return;
-  sb.channel("live-"+liveId)
-    .on("postgres_changes",{event:"INSERT",schema:"public",table:"live_comments",filter:"live_id=eq."+liveId},pl=>{
-      const c=pl.new; const chk=sanitize(c.text||"");
-      addComment(c.author||"Client", chk.blocked?"🔒 message masqué":c.text);
-    })
-    .on("postgres_changes",{event:"INSERT",schema:"public",table:"live_likes",filter:"live_id=eq."+liveId},()=>{likes++;$("likeCount").textContent=likes;})
-    .on("postgres_changes",{event:"INSERT",schema:"public",table:"orders",filter:"live_id=eq."+liveId},pl=>{
-      addComment("🛒 Commande",(pl.new.product_name||"Produit")+" — "+(pl.new.total||"")+" F","order");
-    })
-    .subscribe();
-  // Compteur spectateurs (estimation via table viewers)
-  setInterval(async()=>{
-    const {count}=await sb.from("live_viewers").select("*",{count:"exact",head:true}).eq("live_id",liveId);
-    $("viewers").textContent="👁 "+(count||0);
-  },8000);
-}
-function shareLive(){
-  const url=WATCH+(liveId?"?id="+liveId:"");
-  if(navigator.share){navigator.share({title:"Live SEN TEW",url});}
-  else{navigator.clipboard.writeText(url);toast("Lien copié — partage-le");}
-}
-$("btnStart2").onclick=startCam;
-loadShops();
+loadVendor();
 </script>
-  <script src="js/i18n.js"></script>
+<script src="js/i18n.js"></script>
 </body>
 </html>

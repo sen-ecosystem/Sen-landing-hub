@@ -1,6 +1,8 @@
 <!DOCTYPE html><html lang="fr"><head>
 <link rel="icon" type="image/png" href="assets/icon-192.png">
-<script src="js/auth-guard.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Studio Vendeur — SEN TEW</title>
+<script src="js/auth-guard.js"></script>
+<script src="js/supabase.js"></script>
+<script src="js/ai.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no viewport-fit=cover"><title>Studio Vendeur — SEN TEW</title>
 <script src="https://unpkg.com/lucide@latest"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0a1f17;color:#fff;font-family:system-ui;min-height:100vh}
@@ -33,9 +35,12 @@ small.hint{color:#7d968b;font-size:11px;line-height:1.5;display:block;margin-top
 </style><link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
+
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
 </head>
 <body>
-<header><a href="vendeur.html" style="color:#fff"><i data-lucide="arrow-left" class="icon"></i></a><h1>🎬 Studio Vendeur</h1><span class="tag">SEN TEW</span></header>
+<header class="topbar" style="display:flex;align-items:center;gap:12px"><a href="vendeur.html" style="color:#fff"><i data-lucide="arrow-left" class="icon"></i></a><h1>🎬 Studio Vendeur</h1><span class="tag">SEN TEW</span></header>
 <main>
 <div class="tabs"><button id="tPh" class="on" onclick="tab('ph')">📸 Photo</button><button id="tVd" onclick="tab('vd')">🎥 Vidéo</button><button id="tIa" onclick="tab('ia')">✨ IA</button></div>
 
@@ -49,13 +54,13 @@ small.hint{color:#7d968b;font-size:11px;line-height:1.5;display:block;margin-top
 <input type="file" id="camIn" accept="image/*" capture="environment" style="display:none">
 <input type="file" id="fileIn" accept="image/*" style="display:none"></div>
 <div class="card"><h2>2. RÉGLAGES</h2>
-<div class="row"><span>Format</span><select id="fmt" style="width:130px;padding:8px"><option value="1:1">1:1 Boutique</option><option value="4:5">4:5 Instagram</option><option value="9:16">9:16 Statut</option></select></div>
+<div class="row"><span>Format</span><select id="fmt" style="width:130px;padding:8px"><option value="1:1">1:1 Boutique</option><option value="4:5">4:5 Portrait</option><option value="9:16">9:16 Statut</option></select></div>
 <div class="row"><span>Luminosité <b id="brVal">100%</b></span><input type="range" id="bright" min="50" max="160" value="100" style="width:150px"></div>
 <div class="row"><span>Logo SEN TEW (coin, discret)</span><button class="sw on" id="swLogo" onclick="this.classList.toggle('on');draw()"></button></div>
 <div class="row"><span>Titre + prix en bas</span><button class="sw on" id="swPrice" onclick="this.classList.toggle('on');draw()"></button></div></div>
 <div class="card"><canvas id="cv" width="900" height="900"></canvas>
 <button class="btn btn-g" onclick="savePhoto()">⬇ Enregistrer la photo</button>
-<button class="btn btn-w" onclick="sharePhoto()">📤 Partager (WhatsApp, Statut…)</button></div>
+<button class="btn btn-w" onclick="sharePhoto()">📤 Partager</button></div>
 </div>
 
 <!-- VIDEO -->
@@ -68,7 +73,7 @@ small.hint{color:#7d968b;font-size:11px;line-height:1.5;display:block;margin-top
 <div id="timer">00:00</div><small class="hint">Durée max : 60 secondes</small></div>
 <button class="btn btn-r" id="recBtn" onclick="toggleRec()">⏺ Démarrer l'enregistrement</button>
 <div id="vMsg" class="msg"></div>
-<small class="hint">La vidéo garde le titre + prix SEN TEW. Partage-la sur WhatsApp, TikTok, Statut — le lien ramène les clients dans l'app.</small></div>
+<small class="hint">La vidéo garde le titre + prix SEN TEW. Partage-la avec tes clients — le lien ramène dans l'app.</small></div>
 <div class="card" id="vOut" style="display:none"><video id="res" controls playsinline></video>
 <button class="btn btn-g" onclick="dlVideo()">⬇ Enregistrer la vidéo</button>
 <button class="btn btn-w" onclick="shareVideo()">📤 Partager</button></div>
@@ -76,10 +81,10 @@ small.hint{color:#7d968b;font-size:11px;line-height:1.5;display:block;margin-top
 
 <!-- IA -->
 <div id="pIa" style="display:none">
-<div class="card"><h2>✨ STUDIO IA (Gemini)</h2>
+<div class="card"><h2>✨ STUDIO IA</h2>
 <input type="text" id="iaPrompt" placeholder="Ex : boubou wax doré sur mannequin, fond studio">
 <button class="btn btn-g" id="iaBtn" onclick="genIA()">✨ Générer une image produit</button>
-<small class="hint" id="iaHint">Propulsé par Google Gemini. Configure ta clé dans la page Config IA.</small>
+<small class="hint" id="iaHint">Génère une image produit à partir d'une description. Configure ta clé dans Réglages IA si besoin.</small>
 <div id="iaRes"></div>
 <div id="iaMsg" class="msg"></div></div>
 </div>
@@ -93,7 +98,7 @@ function $(i){return document.getElementById(i);}
 function toast(m,err){var t=$('msg');t.textContent=m;t.style.display='block';t.style.color=err?'#ff8a7a':'#f0b429';setTimeout(function(){t.style.display='none';},3500);}
 function tab(t){['ph','vd','ia'].forEach(function(x){$('p'+x[0].toUpperCase()+x[1]).style.display=x===t?'block':'none';$('t'+x[0].toUpperCase()+x[1]).classList.toggle('on',x===t);});if(t==='vd')initCam();}
 function getEmail(){try{var u=JSON.parse(localStorage.getItem('sentew_user')||'null');return u&&u.email?u.email:(localStorage.getItem('sentew_email')||'');}catch(e){return '';}}
-function loadProds(){fetch(SUPA+'/rest/v1/products?select=id,name,price&limit=50',{headers:H()}).then(function(r){return r.json();}).then(function(a){['prod','prodV'].forEach(function(id){(a||[]).forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.name+' — '+Math.round(p.price||0).toLocaleString('fr-FR')+' F';o.dataset.name=p.name;o.dataset.price=p.price;$(id).appendChild(o);});});}).catch(function(){});}
+function loadProds(){var t=(typeof currentSessionToken==='function')?currentSessionToken():'';if(!t||typeof supaRpc!=='function')return;supaRpc('sentew_vendor_products',{p_token:t}).then(function(a){if(!Array.isArray(a))return;['prod','prodV'].forEach(function(id){var sel=$(id);var first=sel.querySelector('option');sel.innerHTML='';sel.appendChild(first);a.forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.name+' — '+Math.round(p.price||0).toLocaleString('fr-FR')+' F';o.dataset.name=p.name;o.dataset.price=p.price;sel.appendChild(o);});});}).catch(function(){});}
 function selInfo(id){var o=$(id).selectedOptions[0];return o&&o.value?{name:o.dataset.name,price:o.dataset.price}:null;}
 
 /* PHOTO */
@@ -108,7 +113,7 @@ var s=Math.max(W/IMG.width,Hh/IMG.height),w=IMG.width*s,h=IMG.height*s;
 c.drawImage(IMG,(W-w)/2,(Hh-h)/2,w,h);c.filter='none';
 var p=selInfo('prod');
 if($('swPrice').classList.contains('on')&&p){c.fillStyle='rgba(0,0,0,.55)';c.fillRect(0,Hh-90,W,90);c.fillStyle='#fff';c.font='bold 34px system-ui';c.fillText(String(p.name).slice(0,26),24,Hh-48);c.fillStyle='#4ade80';c.font='bold 30px system-ui';c.fillText(Math.round(p.price).toLocaleString('fr-FR')+' F',24,Hh-16);}
-if($('swLogo').classList.contains('on')){var lg=new Image();lg.crossOrigin='anonymous';lg.onload=function(){var lw=Math.round(W*0.12),lh=lw*(lg.height/lg.width);c.globalAlpha=.92;c.drawImage(lg,W-lw-18,18,lw,lh);c.globalAlpha=1;};lg.src='https://raw.githubusercontent.com/sen-ecosystem/Sen-landing-hub/main/sentew-app/assets/logo.png';}}
+if($('swLogo').classList.contains('on')){var lg=new Image();lg.crossOrigin='anonymous';lg.onload=function(){var lw=Math.round(W*0.12),lh=lw*(lg.height/lg.width);c.globalAlpha=.92;c.drawImage(lg,W-lw-18,18,lw,lh);c.globalAlpha=1;};lg.src='assets/logo.png';}}
 function savePhoto(){if(!IMG){toast('Prends ou importe une photo d\'abord',1);return;}$('cv').toBlob(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sentew-produit.png';a.click();toast('Photo enregistrée ✅');},'image/png');}
 function sharePhoto(){if(!IMG){toast('Aucune photo',1);return;}$('cv').toBlob(function(b){var p=selInfo('prod');var txt=(p?p.name+' — '+Math.round(p.price).toLocaleString('fr-FR')+' F ':'')+'sur SEN TEW : https://www.sen-ecosystem.com/sentew-app/';var f=new File([b],'sentew.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],text:txt}).catch(function(){});}else{window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}},'image/png');}
 
@@ -118,7 +123,7 @@ function vm(m){var t=$('vMsg');t.textContent=m;t.style.display='block';}
 function pickMime(){var list=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];for(var i=0;i<list.length;i++){if(window.MediaRecorder&&MediaRecorder.isTypeSupported(list[i]))return list[i];}return '';}
 function toggleRec(){if(REC&&REC.state==='recording'){REC.stop();return;}
 if(!STREAM){initCam();vm('Autorise la caméra puis reclique Démarrer');return;}
-var mime=pickMime();if(!mime){vm('Ton iPhone ne supporte pas l\'enregistrement intégré — mets iOS à jour (Réglages → Général → Mise à jour).');return;}
+var mime=pickMime();if(!mime){vm('Cet appareil ne supporte pas l\'enregistrement intégré.');return;}
 try{CHUNKS=[];REC=new MediaRecorder(STREAM,{mimeType:mime,videoBitsPerSecond:6000000});}catch(e){vm('Enregistrement impossible sur cet appareil');return;}
 REC.ondataavailable=function(e){if(e.data.size)CHUNKS.push(e.data);};
 REC.onstop=function(){clearInterval(TIV);$('recBtn').textContent='⏺ Démarrer l\'enregistrement';$('recBtn').className='btn btn-r';
@@ -129,15 +134,15 @@ function dlVideo(){if(!VURL)return;var a=document.createElement('a');a.href=VURL
 function shareVideo(){var p=selInfo('prodV');var txt=(p?p.name+' — '+Math.round(p.price).toLocaleString('fr-FR')+' F ':'')+'Vidéo SEN TEW : https://www.sen-ecosystem.com/sentew-app/';window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}
 
 /* IA */
-function iaKey(){try{return localStorage.getItem('sentew_gemini_key')||'';}catch(e){return '';}}
-function genIA(){var p=$('iaPrompt').value.trim();if(!p){toast('Décris l\'image à générer',1);return;}var k=iaKey();if(!k){var m=$('iaMsg');m.style.display='block';m.textContent='Clé Gemini manquante : ouvre config-ia.html, colle ta clé (aistudio.google.com — gratuit), puis reviens.';return;}
+function iaKey(){try{return (typeof stAiKey==='function'?stAiKey():(localStorage.getItem('st_ai_key')||''));}catch(e){return '';}}
+function genIA(){var p=$('iaPrompt').value.trim();if(!p){toast('Décris l\'image à générer',1);return;}var k=iaKey();if(!k){var m=$('iaMsg');m.style.display='block';m.textContent='Moteur IA non configuré sur cet appareil : ouvre config-ia.html, ajoute une clé, puis reviens.';return;}
 var b=$('iaBtn');b.disabled=true;b.textContent='⏳ Génération…';
 fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-preview-image-generation:generateContent?key='+k,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'Professional product photo for e-commerce: '+p+', studio lighting, clean background'}]}],generationConfig:{responseModalities:['IMAGE','TEXT']}})})
 .then(function(r){return r.json();}).then(function(j){b.disabled=false;b.textContent='✨ Générer une image produit';
 var parts=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[];
 var found=false;parts.forEach(function(pt){if(pt.inlineData){found=true;var im=document.createElement('img');im.src='data:'+pt.inlineData.mimeType+';base64,'+pt.inlineData.data;im.onclick=function(){var a=document.createElement('a');a.href=im.src;a.download='sentew-ia.png';a.click();};$('iaRes').appendChild(im);}});
-if(!found){var m=$('iaMsg');m.style.display='block';m.textContent=(j.error&&j.error.message)?('Gemini : '+j.error.message):'Aucune image retournée — quota gratuit peut-être épuisé (crée une 2e clé sur aistudio.google.com).';}})
-.catch(function(e){b.disabled=false;b.textContent='✨ Générer une image produit';var m=$('iaMsg');m.style.display='block';m.textContent='Erreur réseau Gemini';});}
+if(!found){var m=$('iaMsg');m.style.display='block';m.textContent=(j.error&&j.error.message)?('Moteur IA : '+j.error.message):'Aucune image retournée — vérifie la clé ou réessaie plus tard.';}})
+.catch(function(e){b.disabled=false;b.textContent='✨ Générer une image produit';var m=$('iaMsg');m.style.display='block';m.textContent='Erreur réseau du moteur IA';});}
 document.addEventListener('DOMContentLoaded',function(){lucide.createIcons();loadProds();});
 </script>  <script src="js/i18n.js"></script>
 </body></html>
