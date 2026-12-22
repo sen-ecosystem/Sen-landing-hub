@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>SEN TEW Ads — Annoncez sur SEN TEW</title>
+<meta name="description" content="SEN TEW Ads : boosts de produits, bannières sur la page d'accueil et ventes flash pour les vendeurs SEN TEW.">
+<meta name="theme-color" content="#0f6b4e">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="js/supabase.js"></script>
+<script src="js/security-shield.js"></script>
+<script src="js/currency.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;color:#0a1f17;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+a{color:inherit}
+.topbar{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1px solid #e5e7eb;padding:calc(8px + env(safe-area-inset-top)) 12px 10px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.top-row{display:flex;align-items:center;gap:8px;max-width:920px;margin:0 auto}
+.top-title{flex:1;min-width:0;font-size:17px;font-weight:900;color:#0f6b4e;display:flex;align-items:center;gap:7px}
+.icon{width:38px;height:38px;border-radius:50%;background:#f5f5f0;display:flex;align-items:center;justify-content:center;color:#0f6b4e;text-decoration:none;border:none;cursor:pointer;flex-shrink:0}
+.icon svg{width:19px;height:19px}
+main{max-width:920px;margin:0 auto;padding:0 12px}
+.hero{margin:12px 0 0;border-radius:20px;padding:20px 18px;color:#fff;background:linear-gradient(135deg,#0a1f17,#0f6b4e);position:relative;overflow:hidden}
+.hero h1{font-size:21px;font-weight:900;line-height:1.2}
+.hero p{font-size:12.5px;line-height:1.6;opacity:.92;margin-top:7px;max-width:560px}
+.hero .tags{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.hero .tags span{font-size:10.5px;font-weight:800;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);padding:5px 10px;border-radius:20px}
+.sect{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.6px;color:#0f6b4e;margin:20px 2px 10px;display:flex;align-items:center;gap:6px}
+.sect i{width:15px;height:15px}
+.banners{display:flex;flex-direction:column;gap:10px}
+.banner{display:block;position:relative;border-radius:16px;overflow:hidden;height:132px;background-size:cover;background-position:center;background-color:#0a1f17;text-decoration:none;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.banner::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,31,23,.88) 0%,rgba(10,31,23,.55) 60%,rgba(10,31,23,.2) 100%)}
+.banner .bt{position:relative;z-index:1;padding:16px 18px;height:100%;display:flex;flex-direction:column;justify-content:center}
+.banner .bk{font-size:9.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);padding:3px 8px;border-radius:20px;width:fit-content;margin-bottom:7px}
+.banner b{font-size:18px;font-weight:900;line-height:1.2}
+.banner small{font-size:11px;opacity:.9;margin-top:4px}
+.formats{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:720px){.formats{grid-template-columns:repeat(3,1fr)}}
+.fmt{background:#fff;border-radius:16px;padding:15px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.fmt .fi{width:40px;height:40px;border-radius:12px;background:#e8f5ef;color:#0f6b4e;display:flex;align-items:center;justify-content:center;margin-bottom:9px}
+.fmt .fi i{width:19px;height:19px}
+.fmt b{font-size:13.5px;font-weight:900;display:block}
+.fmt p{font-size:11.5px;color:#4b5563;line-height:1.55;margin-top:4px}
+.plans{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:720px){.plans{grid-template-columns:repeat(2,1fr)}}
+.plan{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.05);border:2px solid transparent}
+.plan.pop{border-color:#0f6b4e}
+.plan .ph{display:flex;align-items:center;gap:10px}
+.plan .ph b{font-size:16px;font-weight:900}
+.plan .price{margin-left:auto;text-align:right}
+.plan .price b{font-size:17px;font-weight:900;color:#0f6b4e;display:block}
+.plan .price span{font-size:9.5px;color:#9aa5a0;font-weight:700}
+.plan ul{list-style:none;margin-top:10px}
+.plan li{display:flex;gap:8px;align-items:flex-start;font-size:11.5px;color:#374151;padding:4px 0;line-height:1.45}
+.plan li i{width:14px;height:14px;flex-shrink:0;margin-top:1px;color:#059669}
+.plan li.no{color:#9aa5a0}
+.plan li.no i{color:#c0c8c4}
+.cta{display:flex;flex-direction:column;gap:8px;margin:16px 0 0}
+.cta a{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-radius:14px;font-size:13.5px;font-weight:900;text-decoration:none}
+.cta .main{background:linear-gradient(135deg,#0f6b4e,#10b981);color:#fff;box-shadow:0 6px 16px rgba(15,107,78,.25)}
+.cta .alt{background:#fff;color:#0f6b4e;border:1.5px solid #0f6b4e}
+.note{font-size:11px;color:#6b7280;line-height:1.55;text-align:center;margin-top:8px}
+.empty{text-align:center;padding:24px;color:#9aa5a0;font-size:12px;background:#fff;border-radius:14px}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;justify-content:space-around;padding:7px 0 calc(7px + env(safe-area-inset-bottom));border-top:1px solid #e5e7eb;z-index:100;box-shadow:0 -2px 10px rgba(0,0,0,.05)}
+.bottom-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;color:#6B7280;font-size:10px;font-weight:700;min-height:44px;min-width:56px}
+.bottom-nav a.active{color:#0f6b4e}
+.bottom-nav a svg{width:22px;height:22px}
+body.dark-mode,body[data-theme='dark']{background:#0e1512;color:#e8f2ee}
+body.dark-mode .topbar,body.dark-mode .bottom-nav{background:#17221d;border-color:#26372f}
+body.dark-mode .top-title{color:#4ade80}
+body.dark-mode .icon{background:#22322b;color:#4ade80}
+body.dark-mode .fmt,body.dark-mode .plan,body.dark-mode .empty{background:#17221d}
+body.dark-mode .fmt p,body.dark-mode .plan li{color:#c8d8d2}
+body.dark-mode .plan .price b{color:#4ade80}
+body.dark-mode .cta .alt{background:#17221d;border-color:#2a4438;color:#4ade80}
+</style>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="top-row">
+    <a class="icon" href="index.html" aria-label="Retour à l'accueil"><i data-lucide="arrow-left"></i></a>
+    <div class="top-title"><i data-lucide="megaphone"></i>SEN TEW Ads</div>
+    <button class="icon" data-theme-toggle aria-label="Mode sombre" type="button"><i data-lucide="moon"></i></button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Annoncez vos produits sur SEN TEW</h1>
+    <p>Boostez un produit en tête de l'accueil et des recherches, lancez une vente flash sur un article et affichez votre bannière sur la page d'accueil. Les formules et tarifs ci-dessous sont ceux réellement proposés aux vendeurs.</p>
+    <div class="tags">
+      <span>🚀 Boost produit</span>
+      <span>⚡ Vente flash</span>
+      <span>🖼️ Bannière accueil</span>
+    </div>
+  </section>
+
+  <section id="bannersSec" hidden>
+    <div class="sect"><i data-lucide="image"></i>Bannières en cours</div>
+    <div class="banners" id="bannersBox"></div>
+  </section>
+
+  <div class="sect"><i data-lucide="sparkles"></i>Les formats SEN TEW Ads</div>
+  <div class="formats">
+    <div class="fmt">
+      <div class="fi"><i data-lucide="rocket"></i></div>
+      <b>Boost produit</b>
+      <p>Votre produit passe en tête de l'accueil et des recherches avec le badge Sponsorisé. La durée et le nombre de boosts par jour ou par semaine dépendent de votre formule.</p>
+    </div>
+    <div class="fmt">
+      <div class="fi"><i data-lucide="zap"></i></div>
+      <b>Vente flash</b>
+      <p>Un prix réduit pendant une durée précise, avec un stock flash dédié et un compte à rebours affiché sur l'accueil, la liste et la fiche produit. Le stock et les ventes sont mis à jour à chaque commande.</p>
+    </div>
+    <div class="fmt">
+      <div class="fi"><i data-lucide="image"></i></div>
+      <b>Bannière page d'accueil</b>
+      <p>Votre visuel dans le carrousel de l'accueil, avec lien vers votre boutique ou votre page. Les impressions et les clics sont comptés et visibles dans votre espace vendeur.</p>
+    </div>
+  </div>
+
+  <div class="sect"><i data-lucide="crown"></i>Formules</div>
+  <div class="plans" id="plansBox"><div class="empty">Chargement des formules…</div></div>
+
+  <div class="cta" id="ctaBox"></div>
+  <div class="note">L'activation d'une formule se fait après demande depuis l'espace vendeur et validation par l'administration (aucun paiement en ligne sur cette page).</div>
+</main>
+
+<nav class="bottom-nav">
+  <a href="index.html"><i data-lucide="home"></i><span>Accueil</span></a>
+  <a href="produits.html"><i data-lucide="layout-grid"></i><span>Produits</span></a>
+  <a href="panier.html"><i data-lucide="shopping-cart"></i><span>Panier</span></a>
+  <a href="favoris.html"><i data-lucide="heart"></i><span>Favoris</span></a>
+  <a href="profil.html"><i data-lucide="user"></i><span>Compte</span></a>
+</nav>
+
+<script src="js/dark-mode.js"></script>
+<script>
+var PLANS_ADS = [];
+function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function fmt(n){ return Number(n||0).toLocaleString('fr-FR'); }
+function planLabel(p){ return String(p||'').charAt(0).toUpperCase()+String(p||'').slice(1); }
+
+function renderBanners(banners){
+  var list = (banners||[]).filter(function(b){ return b && b.title && b.image_url; });
+  var sec = document.getElementById('bannersSec');
+  if (!list.length) { sec.hidden = true; return; }
+  sec.hidden = false;
+  document.getElementById('bannersBox').innerHTML = list.map(function(b){
+    var href = b.link_url || (b.vendor_slug ? ('boutique.html?slug=' + encodeURIComponent(b.vendor_slug)) : 'index.html');
+    return '<a class="banner" href="' + esc(href) + '" data-banner="' + esc(b.id) + '" style="background-image:url(\'' + String(b.image_url).replace(/'/g, '%27') + '\')">' +
+      '<span class="bt">' +
+        '<span class="bk">SEN TEW Ads</span>' +
+        '<b>' + esc(b.title) + '</b>' +
+        '<small>' + esc(b.vendor_name || '') + (b.vendor_verified ? ' ✓' : '') + '</small>' +
+      '</span></a>';
+  }).join('');
+  list.forEach(function(b){ if (typeof trackAd === 'function') trackAd('banner', b.id, 'view'); });
+  if (window.lucide) lucide.createIcons();
+}
+document.addEventListener('click', function(e){
+  var a = e.target.closest ? e.target.closest('[data-banner]') : null;
+  if (a && typeof trackAd === 'function') trackAd('banner', a.getAttribute('data-banner'), 'click');
+});
+
+function renderPlans(plans){
+  var box = document.getElementById('plansBox');
+  PLANS_ADS = Array.isArray(plans) ? plans : [];
+  if (!PLANS_ADS.length) {
+    box.innerHTML = '<div class="empty">Les formules ne sont pas publiées pour le moment.</div>';
+    return;
+  }
+  var hasBannerPlans = PLANS_ADS.some(function(p){ return p.banniere_accueil; });
+  box.innerHTML = PLANS_ADS.map(function(pl){
+    var feats = [];
+    if (Number(pl.quota_semaine) > 0) feats.push(['ok', Number(pl.quota_semaine) + (Number(pl.quota_semaine) > 1 ? ' boosts' : ' boost') + ' produit par semaine']);
+    if (Number(pl.quota_jour) > 0) feats.push(['ok', Number(pl.quota_jour) + (Number(pl.quota_jour) > 1 ? ' boosts' : ' boost') + ' produit par jour']);
+    if (!(Number(pl.quota_semaine) > 0) && !(Number(pl.quota_jour) > 0)) feats.push(['no', 'Aucun boost produit inclus']);
+    if (Number(pl.duree_heures) > 0) feats.push(['ok', Number(pl.duree_heures) + 'h de visibilité par boost']);
+    if (pl.banniere_accueil) feats.push(['ok', 'Bannière sur la page d\'accueil']);
+    else feats.push(['no', 'Bannière page d\'accueil non incluse']);
+    if (pl.live_mis_en_avant) feats.push(['ok', 'Mise en avant dans les lives']);
+    return '<div class="plan' + (pl.banniere_accueil ? ' pop' : '') + '">' +
+      '<div class="ph"><b>' + esc(planLabel(pl.plan)) + '</b>' +
+        '<div class="price"><b>' + fmt(pl.prix_mois) + ' F</b><span>par mois</span></div></div>' +
+      '<ul>' + feats.map(function(f){ return '<li class="' + f[0] + '"><i data-lucide="' + (f[0] === 'ok' ? 'check' : 'x') + '"></i>' + esc(f[1]) + '</li>'; }).join('') + '</ul>' +
+    '</div>';
+  }).join('');
+  if (window.lucide) lucide.createIcons();
+}
+
+function renderCta(){
+  var u = null;
+  try { u = JSON.parse(sessionStorage.getItem('sentew_user') || localStorage.getItem('sentew_user')); } catch (e) {}
+  var ok = !!(u && u.session_token);
+  document.getElementById('ctaBox').innerHTML = ok
+    ? '<a class="main" href="promotions-vendeur.html"><i data-lucide="megaphone"></i>Gérer mes promotions (espace vendeur)</a>'
+    : '<a class="main" href="login.html?next=promotions-vendeur.html"><i data-lucide="store"></i>Espace vendeur : demander une formule</a>' +
+      '<a class="alt" href="register.html"><i data-lucide="user-plus"></i>Créer un compte vendeur</a>';
+  if (window.lucide) lucide.createIcons();
+}
+
+renderCta();
+if (typeof getActiveBanners === 'function') {
+  getActiveBanners(6).then(renderBanners).catch(function(){});
+}
+if (typeof supa === 'function') {
+  supa('ads_plans', 'select=*&order=prix_mois.asc').then(function(rows){
+    renderPlans(Array.isArray(rows) ? rows : []);
+  }).catch(function(){ renderPlans([]); });
+} else {
+  renderPlans([]);
+}
+if (window.lucide) lucide.createIcons();
+setTimeout(function(){ if (window.lucide) lucide.createIcons(); }, 600);
+</script>
+<script src="js/i18n.js"></script>
+</body>
+</html>

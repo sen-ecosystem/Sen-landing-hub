@@ -182,6 +182,7 @@ label.lb{display:block;font-size:11px;font-weight:800;color:#0a1f17;margin:10px 
 .gsback{margin:10px 14px;display:inline-block}
 .gsempty{text-align:center;color:#999;font-size:13px;padding:30px 20px}
 </style>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -203,6 +204,7 @@ label.lb{display:block;font-size:11px;font-weight:800;color:#0a1f17;margin:10px 
   <button class="tab" onclick="showTab('vendeurs',this)">Vendeurs<span class="nb" id="nbV"></span></button>
   <button class="tab" onclick="showTab('livreurs',this)">Livreurs<span class="nb" id="nbL"></span></button>
   <button class="tab" onclick="showTab('commandes',this)">Commandes</button>
+  <button class="tab" onclick="showTab('ads',this)">Ads<span class="nb" id="nbAds"></span></button>
   <button class="tab" onclick="showTab('reversements',this)">Reversements</button>
   <button class="tab" onclick="showTab('compta',this)">Comptabilité</button>
   <button class="tab" onclick="showTab('salaires',this)">Salaires</button>
@@ -248,6 +250,7 @@ label.lb{display:block;font-size:11px;font-weight:800;color:#0a1f17;margin:10px 
 </div></div>
   <div id="livreurs" class="panel hidden"></div>
   <div id="commandes" class="panel hidden"></div>
+  <div id="ads" class="panel hidden"></div>
   <div id="reversements" class="panel hidden"></div>
   <div id="compta" class="panel hidden">
 <div style="margin:4px 0 12px">
@@ -1890,6 +1893,7 @@ function showTab(id,btn){
   if(id==='vendeurs')renderVendors();
   if(id==='livreurs')renderDrivers();
   if(id==='commandes')renderOrders();
+  if(id==='ads')renderAds();
   if(id==='reversements')renderPayouts();
   if(id==='compta')renderCompta();
   if(id==='salaires')renderSalaries();
@@ -2024,6 +2028,131 @@ async function savePaysEdit(code){
   closeModal();
   renderPays();
 }
+
+/* ══════════════ ADS : formules, abonnements, bannières, boosts, ventes flash ══════════════ */
+function adsPill(st){
+  var cls = st==='active'?'active':st==='pending'?'pending':st==='rejected'?'rejected':st==='paused'?'draft':'draft';
+  return '<span class="pill '+cls+'">'+esc(st||'pending')+'</span>';
+}
+async function updateAdsBadge(){
+  try{
+    var res = await rpc('sentew_admin_ads_list',{});
+    if (res && res.ok) {
+      var pend = arr(res.subscriptions).filter(function(x){return x.status==='pending';}).length;
+      setBadge('nbAds', pend);
+    }
+  }catch(e){}
+}
+async function renderAds(){
+  var el = $('ads');
+  if (!el) return;
+  el.innerHTML = '<div class="loading">Chargement des publicités…</div>';
+  var res = await rpc('sentew_admin_ads_list',{});
+  if (!res || res.__err || !res.ok) {
+    el.innerHTML = '<div class="empty">Publicités indisponibles'+(res&&res.__err?(' : '+esc(res.__err)):'')+'.<br>Vérifie que le script SQL Ads a bien été exécuté.</div>';
+    return;
+  }
+  var subs = arr(res.subscriptions), boosts = arr(res.boosts), banners = arr(res.banners), flash = arr(res.flash), plans = arr(res.plans);
+  var pend = subs.filter(function(s){return s.status==='pending';});
+  setBadge('nbAds', pend.length);
+  var bViews = banners.reduce(function(t,b){return t+Number(b.views||0);},0);
+  var bClicks = banners.reduce(function(t,b){return t+Number(b.clicks||0);},0);
+  var pViews = boosts.reduce(function(t,b){return t+Number(b.views||0);},0);
+  var pClicks = boosts.reduce(function(t,b){return t+Number(b.clicks||0);},0);
+  var h = '';
+  h += '<div class="kpis">'+
+    '<div class="kpi"><div class="kv">'+pend.length+'</div><div class="kl">Demandes de plan</div></div>'+
+    '<div class="kpi blue"><div class="kv">'+banners.filter(function(b){return b.status==='active';}).length+'</div><div class="kl">Bannières actives</div></div>'+
+    '<div class="kpi money"><div class="kv">'+fmtN(bViews)+'</div><div class="kl">Vues bannières · '+fmtN(bClicks)+' clics</div></div>'+
+    '<div class="kpi warn"><div class="kv">'+fmtN(pViews)+'</div><div class="kl">Vues boosts · '+fmtN(pClicks)+' clics</div></div>'+
+  '</div>';
+
+  h += '<div class="sect"><i data-lucide="crown"></i>Demandes d\'abonnement</div>';
+  if (!subs.length) h += '<div class="empty">Aucune demande pour le moment.</div>';
+  else h += subs.map(function(s){
+    var pill = s.status==='pending'?'pending':(s.status==='active'?'active':'rejected');
+    var meta = fmtN(s.prix||0)+' F/mois · demandé le '+fmtDate(s.created_at);
+    if (s.current_plan) meta += ' · plan actuel : '+esc(s.current_plan)+(s.current_plan_expires_at?(' jusqu\'au '+fmtDate(s.current_plan_expires_at)):'');
+    if (s.decided_by) meta += ' · traité par '+esc(s.decided_by)+' le '+fmtDate(s.decided_at);
+    if (s.note) meta += ' · note : '+esc(s.note);
+    return '<div class="card2"><div class="row"><div style="flex:1;min-width:0"><div class="nm">'+esc(s.shop_name||'Boutique')+' — '+esc(s.plan)+'</div><div class="meta">'+meta+'</div></div>'+
+      '<span class="pill '+pill+'">'+esc(s.status)+'</span></div>'+
+      (s.status==='pending' ? '<div class="actions"><button class="abtn ok" onclick="adsDecide(\''+s.id+'\',\'approve\')"><i data-lucide="check"></i>Activer 30 jours</button><button class="abtn danger" onclick="adsDecide(\''+s.id+'\',\'reject\')"><i data-lucide="x"></i>Refuser</button></div>' : '')+
+      '</div>';
+  }).join('');
+
+  h += '<div class="sect"><i data-lucide="image"></i>Bannières publicitaires</div>';
+  if (!banners.length) h += '<div class="empty">Aucune bannière envoyée.</div>';
+  else h += banners.map(function(b){
+    var st = b.status||'pending';
+    var acts = '<div class="actions">';
+    if (st !== 'active') acts += '<button class="abtn ok" onclick="adsBannerDecide(\''+b.id+'\',\'active\')"><i data-lucide="check"></i>Valider et publier</button>';
+    if (st === 'active') acts += '<button class="abtn warn" onclick="adsBannerDecide(\''+b.id+'\',\'paused\')"><i data-lucide="pause"></i>Suspendre</button>';
+    if (st !== 'rejected') acts += '<button class="abtn danger" onclick="adsBannerDecide(\''+b.id+'\',\'rejected\')"><i data-lucide="x"></i>Refuser</button>';
+    acts += '</div>';
+    return '<div class="card2"><div style="display:flex;gap:11px;align-items:flex-start">'+
+      '<img src="'+esc(b.image_url)+'" alt="" style="width:104px;height:58px;object-fit:cover;border-radius:10px;background:#f0f3f2;flex-shrink:0">'+
+      '<div style="flex:1;min-width:0"><div class="row"><div class="nm">'+esc(b.title)+'</div>'+adsPill(st)+'</div>'+
+      '<div class="meta">'+esc(b.shop_name||'Boutique')+(b.vendor_email?(' · '+esc(b.vendor_email)):'')+'<br>Du '+fmtDate(b.starts_at)+' au '+fmtDate(b.ends_at)+' · emplacement '+esc(b.placement||'banniere_accueil')+'</div>'+
+      (b.link_url ? '<div class="meta">Lien : '+esc(b.link_url)+'</div>' : '')+
+      (b.admin_note ? '<div class="meta" style="color:#c0392b">Note : '+esc(b.admin_note)+'</div>' : '')+
+      '<div class="meta"><b>👁 '+fmtN(b.views||0)+' vues</b> · <b>🖱 '+fmtN(b.clicks||0)+' clics</b></div>'+
+      acts+'</div></div></div>';
+  }).join('');
+
+  h += '<div class="sect"><i data-lucide="rocket"></i>Boosts produits</div>';
+  if (!boosts.length) h += '<div class="empty">Aucun boost pour le moment.</div>';
+  else h += boosts.map(function(b){
+    return '<div class="card2"><div class="row"><div style="flex:1;min-width:0"><div class="nm">'+esc(b.product_name||'Produit')+'</div>'+
+      '<div class="meta">'+esc(b.shop_name||'Boutique')+' · '+fmtDate(b.started_at)+' → '+fmtDate(b.expires_at)+'</div>'+
+      '<div class="meta"><b>👁 '+fmtN(b.views||0)+' vues</b> · <b>🖱 '+fmtN(b.clicks||0)+' clics</b></div></div>'+
+      '<span class="pill '+(b.active?'active':'draft')+'">'+(b.active?'en cours':'terminé')+'</span></div></div>';
+  }).join('');
+
+  h += '<div class="sect"><i data-lucide="zap"></i>Ventes flash</div>';
+  if (!flash.length) h += '<div class="empty">Aucune vente flash en cours ou récente.</div>';
+  else h += flash.map(function(f){
+    return '<div class="card2"><div class="row"><div style="flex:1;min-width:0"><div class="nm">'+esc(f.name)+'</div>'+
+      '<div class="meta">'+esc(f.shop_name||'Boutique')+' · '+fmtN(f.flash_price||0)+' F au lieu de '+fmtN(f.price||0)+' F</div>'+
+      '<div class="meta">Du '+fmtDate(f.flash_start)+' au '+fmtDate(f.flash_end)+' · stock flash '+(f.flash_stock==null?'—':f.flash_stock)+' / stock '+fmtN(f.stock||0)+'</div></div>'+
+      '<span class="pill '+(f.active?'active':'draft')+'">'+(f.active?'en cours':(new Date(f.flash_end).getTime()<Date.now()?'terminée':'programmée'))+'</span></div>'+
+      (f.active ? '<div class="actions"><button class="abtn warn" onclick="adsFlashStop(\''+f.id+'\')"><i data-lucide="square"></i>Arrêter la vente flash</button></div>' : '')+
+      '</div>';
+  }).join('');
+
+  h += '<div class="sect"><i data-lucide="credit-card"></i>Formules publicitaires</div>';
+  if (!plans.length) h += '<div class="empty">Aucune formule configurée.</div>';
+  else h += plans.map(function(p){
+    return '<div class="card2"><div class="row"><div style="flex:1;min-width:0"><div class="nm">'+esc(String(p.plan||'').charAt(0).toUpperCase()+String(p.plan||'').slice(1))+'</div>'+
+      '<div class="meta">'+fmtN(p.prix_mois||0)+' F/mois · '+(Number(p.quota_semaine)>0?(p.quota_semaine+' boost(s)/semaine'):(Number(p.quota_jour)>0?(p.quota_jour+' boost(s)/jour'):'aucun boost'))+' · '+fmtN(p.duree_heures||0)+'h par boost · bannière accueil : '+(p.banniere_accueil?'oui':'non')+' · live : '+(p.live_mis_en_avant?'oui':'non')+'</div></div></div></div>';
+  }).join('');
+
+  el.innerHTML = h;
+  if (window.lucide) lucide.createIcons();
+}
+async function adsDecide(id, decision){
+  if (!confirm(decision==='approve' ? 'Activer cette formule pour 30 jours ?' : 'Refuser cette demande ?')) return;
+  var r = await rpc('sentew_admin_ads_decide',{p_subscription_id:id,p_decision:decision,p_note:null});
+  if (r && r.ok) toast(decision==='approve' ? '✅ Formule activée pour 30 jours' : 'Demande refusée');
+  else toast('❌ '+((r&&(r.error||r.__err))||'Erreur'));
+  renderAds();
+}
+async function adsBannerDecide(id, status){
+  var msg = status==='active' ? 'Valider et publier cette bannière ?' : (status==='paused' ? 'Suspendre cette bannière ?' : 'Refuser cette bannière ?');
+  if (!confirm(msg)) return;
+  var r = await rpc('sentew_admin_banner_decide',{p_banner_id:id,p_status:status,p_note:null});
+  if (r && r.ok) toast('✅ Bannière mise à jour');
+  else toast('❌ '+((r&&(r.error||r.__err))||'Erreur'));
+  renderAds();
+}
+async function adsFlashStop(id){
+  if (!confirm('Arrêter cette vente flash ?')) return;
+  var r = await rpc('sentew_flash_stop',{p_product_id:id});
+  if (r && r.ok) toast('✅ Vente flash arrêtée');
+  else toast('❌ '+((r&&(r.msg||r.error||r.__err))||'Erreur'));
+  renderAds();
+}
+updateAdsBadge();
 
 lucide.createIcons();
 loadAll().catch(function(e){__diag('loadAll: '+((e&&e.message)||e),false);}).then(function(){renderFiscal();var t='pano';try{t=sessionStorage.getItem('st_admin_tab')||'pano';}catch(e){}if(t&&t!=='pano'&&$(t)){var btn=null;document.querySelectorAll('.tab').forEach(function(b){var oc=b.getAttribute('onclick')||'';if(oc.indexOf("'"+t+"'")>-1)btn=b;});showTab(t,btn);}else{renderPano();}});

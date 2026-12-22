@@ -124,6 +124,11 @@ a{color:inherit}
 .bb-line{display:flex;gap:9px;font-size:12px;color:#4b5563;line-height:1.45;margin-bottom:8px}
 .bb-line svg{width:16px;height:16px;color:#0f6b4e;flex-shrink:0;margin-top:1px}
 .bb-line b{color:#0a1f17}
+.bb-flash{margin-top:9px;background:#fff3e6;border:1px solid #fbd7b5;border-radius:12px;padding:9px 11px;font-size:12px;font-weight:800;color:#8a3a00}
+.bb-flash .row1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bb-flash .cd{font-variant-numeric:tabular-nums;font-size:14px;font-weight:900}
+.bb-flash small{display:block;font-weight:700;color:#b45309;margin-top:3px;font-size:11px}
+.g-badge.flash{background:#d9480f}
 
 /* ===== Vendeur ===== */
 .seller-card{display:flex;align-items:center;gap:10px;background:#f7faf8;border:1px solid #e6eee9;border-radius:12px;padding:10px;text-decoration:none;color:inherit}
@@ -316,6 +321,7 @@ body.dark-mode .buy-bar .bb-cart{background:#17221d}
         <span class="price-old" id="pOld" style="display:none"></span>
         <span class="pct" id="pPct" style="display:none"></span>
       </div>
+      <div class="bb-flash" id="pFlash" style="display:none"></div>
       <div class="stock ok" id="pStock"></div>
 
       <div id="colorsWrap" style="display:none">
@@ -522,23 +528,45 @@ function render(p){
   var imgs = (p.gallery && p.gallery.length) ? p.gallery : (p.images || []);
   renderGallery(imgs, p.video_url || null);
 
-  /* badges réels */
+  /* badges réels + vente flash */
+  var isFlash = (typeof flashActive === 'function') && flashActive(p);
+  var shownPrice = isFlash ? Number(p.flash_price) : Number(p.price);
+  var refPrice = isFlash ? Number(p.price) : (p.old_price ? Number(p.old_price) : 0);
   var badges = '';
-  if (p.old_price && Number(p.old_price) > Number(p.price)) {
-    badges += '<span class="g-badge">-' + Math.round((1 - p.price / p.old_price) * 100) + '%</span>';
+  if (isFlash) badges += '<span class="g-badge flash">Vente flash</span>';
+  if (refPrice && refPrice > shownPrice) {
+    badges += '<span class="g-badge">-' + Math.round((1 - shownPrice / refPrice) * 100) + '%</span>';
   }
-  if (p.is_sponsored) badges += '<span class="g-badge spon">Sponsorisé</span>';
+  var sponActive = !!(p.is_sponsored && (!p.sponsored_until || new Date(p.sponsored_until).getTime() > Date.now()));
+  if (sponActive) badges += '<span class="g-badge spon">Sponsorisé</span>';
   if (p.is_eco) badges += '<span class="g-badge eco">Éco</span>';
   document.getElementById('gBadges').innerHTML = badges;
 
-  document.getElementById('pPrice').textContent = fmtPrix(p.price) + ' FCFA';
-  if (p.old_price && Number(p.old_price) > Number(p.price)) {
-    var pct = Math.round((1 - p.price / p.old_price) * 100);
-    document.getElementById('pOld').textContent = fmtPrix(p.old_price) + ' FCFA';
-    document.getElementById('pOld').style.display = 'inline';
-    document.getElementById('pPct').textContent = '-' + pct + '%';
-    document.getElementById('pPct').style.display = 'inline-block';
+  document.getElementById('pPrice').textContent = fmtPrix(shownPrice) + ' FCFA';
+  var pOldEl = document.getElementById('pOld');
+  var pPctEl = document.getElementById('pPct');
+  if (refPrice && refPrice > shownPrice) {
+    var pct = Math.round((1 - shownPrice / refPrice) * 100);
+    pOldEl.textContent = fmtPrix(refPrice) + ' FCFA';
+    pOldEl.style.display = 'inline';
+    pPctEl.textContent = '-' + pct + '%';
+    pPctEl.style.display = 'inline-block';
+  } else {
+    pOldEl.style.display = 'none';
+    pPctEl.style.display = 'none';
   }
+  var flashBox = document.getElementById('pFlash');
+  if (isFlash) {
+    var fpct = (Number(p.price) > 0) ? Math.round((1 - Number(p.flash_price) / Number(p.price)) * 100) : 0;
+    flashBox.style.display = 'block';
+    flashBox.innerHTML = '<div class="row1"><span>⚡ Vente flash' + (fpct > 0 ? ' · -' + fpct + '%' : '') + '</span>' +
+      '<span>⏱ <b class="cd" id="pFlashCd" data-flash-end="' + esc(p.flash_end) + '">' + (typeof fmtCountdown === 'function' ? fmtCountdown(flashRemainingMs(p)) : '') + '</b></span></div>' +
+      (p.flash_stock !== null && p.flash_stock !== undefined ? '<small>Stock flash restant : ' + esc(p.flash_stock) + (Number(p.flash_stock) > 1 ? ' pièces' : ' pièce') + '</small>' : '');
+  } else {
+    flashBox.style.display = 'none';
+    flashBox.innerHTML = '';
+  }
+  if (sponActive && typeof trackAd === 'function') trackAd('boost', p.id, 'view');
 
   var br = document.getElementById('pBrand');
   if (p.brand) {
@@ -755,9 +783,16 @@ function selSize(btn, s){
   btn.classList.add('sel'); SEL_SIZE = s;
   document.getElementById('curSize').textContent = s;
 }
+function qtyMax(){
+  if (!P) return 99;
+  var max = (P.stock !== null && P.stock !== undefined) ? Number(P.stock) : 99;
+  if (typeof flashActive === 'function' && flashActive(P) && P.flash_stock !== null && P.flash_stock !== undefined) {
+    max = Math.min(max, Number(P.flash_stock));
+  }
+  return (!max || max < 1) ? 1 : max;
+}
 function qtyChange(d){
-  var max = (P && P.stock !== null && P.stock !== undefined) ? Number(P.stock) : 99;
-  if (!max || max < 1) max = 1;
+  var max = qtyMax();
   QTY = Math.max(1, Math.min(max, QTY + d));
   document.getElementById('qtyVal').textContent = QTY;
 }
@@ -769,10 +804,13 @@ function renderSimilaires(p){
     if (!rows.length) { row.innerHTML = '<div class="sim-empty">Aucun produit similaire pour le moment.</div>'; return; }
     row.innerHTML = rows.slice(0, 8).map(function(s){
       var img = (s.images && s.images[0]) || (s.gallery && s.gallery[0]) || '';
+      var sFlash = (typeof flashActive === 'function') && flashActive(s);
+      var sPrice = sFlash ? Number(s.flash_price) : Number(s.price);
+      var sRef = sFlash ? Number(s.price) : (s.old_price ? Number(s.old_price) : 0);
       return '<a class="sim-card" href="' + esc(lienProduit(s)) + '">' +
         (img ? '<img src="' + esc(img) + '" alt="' + esc(s.name) + '" loading="lazy">' : '<span class="sph"><i data-lucide="package"></i></span>') +
         '<div class="sb"><div class="sn2">' + esc(s.name) + '</div>' +
-        '<div class="sp">' + fmtPrix(s.price) + ' FCFA' + (s.old_price && Number(s.old_price) > Number(s.price) ? '<span class="sp-old">' + fmtPrix(s.old_price) + '</span>' : '') + '</div></div></a>';
+        '<div class="sp">' + fmtPrix(sPrice) + ' FCFA' + (sRef > sPrice ? '<span class="sp-old">' + fmtPrix(sRef) + '</span>' : '') + '</div></div></a>';
     }).join('');
     if (window.lucide) lucide.createIcons();
   }
@@ -853,6 +891,11 @@ if (!key) {
 
 function renderIcons(){ if (window.lucide) lucide.createIcons(); }
 renderIcons();
+setInterval(function(){
+  if (!P || typeof flashActive !== 'function') return;
+  if (flashActive(P) && flashRemainingMs(P) <= 0) { location.reload(); return; }
+  tickFlashTimers();
+}, 1000);
 window.addEventListener('load', renderIcons);
 setTimeout(renderIcons, 600);
 if (typeof cartBadge === 'function') cartBadge();

@@ -30,6 +30,8 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .ci-name{font-size:13px;font-weight:800;color:#0a1f17;line-height:1.3;cursor:pointer}
 .ci-price{font-size:15px;font-weight:900;color:#0f6b4e;margin-top:3px}
 .ci-ship{font-size:10px;color:#0f6b4e;font-weight:700;margin-top:2px}
+.ci-flash{display:inline-block;font-size:10px;font-weight:800;color:#b34700;background:#fff3e6;border:1px solid #fbd7b5;border-radius:6px;padding:2px 6px;margin-top:3px}
+.ci-flash s{color:#8a5a2b;font-weight:700}
 .ci-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:8px}
 .ci-unit{font-size:10px;color:#6b7280;font-weight:600;margin-left:6px}
 .ci-sub{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;text-align:right;min-width:70px;flex-shrink:0}
@@ -260,11 +262,7 @@ if (typeof pointsEarn !== 'function')  { function pointsEarn(n,reason){ var c=po
 if (typeof pointsForOrder !== 'function'){ function pointsForOrder(t){ return Math.floor(t/1000)*10; } }
 if (typeof getSmartSuggestions !== 'function'){ function getSmartSuggestions(ids){ return getProducts().then(function(r){ return (r||[]).filter(function(x){ return ids.indexOf(x.id)===-1; }).slice(0,8); }); } }
 
-var PROMOS = {
-  'RAMADAN30': { pct: 30, label: '-30% Vente Flash' },
-  'SENTEW10':  { pct: 10, label: '-10% Bienvenue' },
-  'WELCOME5':  { pct: 5,  label: '-5% Première commande' }
-};
+/* Aucun code promo inventé côté navigateur : les bons réels sont listés sur bons-promo.html */
 var PROMO = null, ZONE = 'Dakar', PAY = 'cash', INST = 1, PTS_USED = null;
 
 var TIPS = {
@@ -304,6 +302,7 @@ function render(){
         (it.vendor ? '<div class="ci-vendor" onclick="location.href=\'boutique.html?slug=' + it.slug + '\'">' + it.vendor + '</div>' : '') +
         '<div class="ci-name" onclick="location.href=\'produit.html?pid=' + it.id + '\'">' + it.name + '</div>' +
         '<div class="ci-price">' + fmtPrix(it.price) + ' FCFA<span class="ci-unit">l\'unité</span></div>' +
+        (it.flash ? '<div class="ci-flash">⚡ Vente flash' + (it.list_price && Number(it.list_price) > Number(it.price) ? ' · <s>' + fmtPrix(it.list_price) + ' F</s>' : '') + '</div>' : '') +
         (it.free_shipping ? '<div class="ci-ship">🚚 Livraison gratuite vendeur</div>' : '') +
         '<div class="ci-bottom">' +
           '<div class="qty-box"><button onclick="chQty(' + i + ',-1)" aria-label="Diminuer">−</button><span>' + it.qty + '</span><button onclick="chQty(' + i + ',1)" aria-label="Augmenter">+</button></div>' +
@@ -323,17 +322,10 @@ function render(){
 
   html += '<div class="tip" onclick="showTip(\'shipping\')"><i data-lucide="info"></i><span><b>2 façons d\'avoir la livraison gratuite</b> — commande ≥ ' + fmtPrix(SHIP.free_threshold) + ' F à Dakar ou article « livraison gratuite vendeur ». Touche pour les détails.</span></div>';
 
-  // Promo
+  // Bons et codes promo réels (page bons-promo)
   html += '<div class="trust-strip"><div class="tb"><div class="ti">🛡️</div><div class="tt">PROTECTION 48H</div><div class="ts">Réclamation après livraison</div></div><div class="tb"><div class="ti">📦</div><div class="tt">QR COLIS SUIVI</div><div class="ts">Preuve de livraison par scan</div></div><div class="tb"><div class="ti">💵</div><div class="tt">PAIEMENT À LA LIVRAISON</div><div class="ts">Espèces à la réception du colis</div></div></div>';
-    html += '<div class="bloc"><h2><i data-lucide="ticket" style="width:14px"></i> CODE PROMO</h2>';
-  if (PROMO) {
-    html += '<div class="promo-ok"><i data-lucide="badge-check" style="width:15px"></i> <span><b>' + PROMO.code + '</b> · ' + PROMO.label + ' appliqué</span><button onclick="rmPromo()">Retirer</button></div>';
-  } else {
-    html += '<div class="promo-row"><input type="text" id="promoInput" placeholder="Ex : RAMADAN30" maxlength="20"><button onclick="applyPromo()">Appliquer</button></div>' +
-      '<div class="promo-err" id="promoErr"></div>' +
-      '<a class="promo-link" href="bons-promo.html">Voir mes bons disponibles ›</a>';
-  }
-  html += '</div>';
+  html += '<div class="bloc"><h2><i data-lucide="ticket" style="width:14px"></i> BONS ET CODES PROMO</h2>' +
+    '<a class="promo-link" style="margin-top:0" href="bons-promo.html">Voir les bons et codes disponibles ›</a></div>';
 
   // ===== POINTS FIDÉLITÉ =====
   var myPts = pointsGet();
@@ -434,12 +426,6 @@ function clearCart(){ if (confirm('Vider tout le panier ?')) { cartSave([]); ren
 function setZone(z){ ZONE = z; render(); }
 function setPay(p){ PAY = p; if (p !== 'card') INST = 1; render(); }
 function setInst(n){ INST = n; render(); }
-function applyPromo(){
-  var code = document.getElementById('promoInput').value.trim().toUpperCase();
-  if (!code) return;
-  if (PROMOS[code]) { PROMO = Object.assign({ code: code }, PROMOS[code]); toast('🎉 Code ' + code + ' appliqué !'); render(); }
-  else document.getElementById('promoErr').textContent = '❌ Code invalide ou expiré';
-}
 function rmPromo(){ PROMO = null; render(); }
 function usePoints(pts, value, label){
   if (PTS_USED) { toast('Un seul avantage points par commande'); return; }

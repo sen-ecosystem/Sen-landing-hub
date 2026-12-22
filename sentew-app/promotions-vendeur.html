@@ -4,68 +4,97 @@
 <script src="js/auth-guard.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Promotions & Abonnements - SEN TEW Vendeur</title>
+<title>Promotions, ventes flash & bannières - SEN TEW Vendeur</title>
 <script src="https://unpkg.com/lucide@latest"></script>
 <script src="js/security-shield.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{overflow-x:hidden;max-width:100vw}
-body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-bottom:90px;color:#0a1f17}
+body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-bottom:96px;color:#0a1f17}
 .topbar{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:50}
 .topbar h1{font-size:16px;font-weight:900;color:#0f6b4e;flex:1;display:flex;align-items:center;gap:8px}
 .topbar h1 i{width:18px;height:18px}
 .icon-btn{width:38px;height:38px;border-radius:50%;background:#f5f5f0;border:none;display:flex;align-items:center;justify-content:center;color:#0f6b4e;text-decoration:none}
 .icon-btn i{width:17px;height:17px}
-/* Mon plan actuel */
+.wrap{max-width:920px;margin:0 auto}
 .my-plan{margin:12px 14px 0;background:linear-gradient(135deg,#0a1f17,#0f6b4e);border-radius:18px;padding:18px;color:#fff;position:relative;overflow:hidden}
 .my-plan::after{content:'';position:absolute;top:-50px;right:-50px;width:140px;height:140px;background:#10b981;border-radius:50%;filter:blur(60px);opacity:.4}
 .my-plan .mp-tag{font-size:10px;font-weight:900;letter-spacing:1px;opacity:.8}
 .my-plan h2{font-size:22px;font-weight:900;margin-top:3px;position:relative}
-.my-plan .mp-sub{font-size:11.5px;opacity:.85;margin-top:4px;position:relative;line-height:1.5}
+.my-plan .mp-sub{font-size:11.5px;opacity:.9;margin-top:4px;position:relative;line-height:1.5}
 .my-plan .mp-stats{display:flex;gap:10px;margin-top:13px;position:relative}
 .my-plan .mp-stat{flex:1;background:rgba(255,255,255,.1);border-radius:12px;padding:10px;text-align:center}
-.my-plan .mp-stat b{font-size:15px;display:block;color:#4ade80}
-.my-plan .mp-stat span{font-size:9px;opacity:.8;font-weight:700;display:block;margin-top:2px}
-/* Plans */
+.my-plan .mp-stat b{font-size:14px;display:block;color:#4ade80}
+.my-plan .mp-stat span{font-size:9px;opacity:.8;font-weight:700;display:block;margin-top:2px;text-transform:uppercase;letter-spacing:.4px}
 .plans-title{margin:20px 14px 0;font-size:15px;font-weight:900;display:flex;align-items:center;gap:8px}
 .plans-title i{width:17px;height:17px;color:#0f6b4e}
-.plan{margin:12px 14px 0;background:#fff;border-radius:18px;padding:18px;box-shadow:0 3px 12px rgba(0,0,0,.06);border:2px solid transparent;position:relative}
-.plan.popular{border-color:#f59e0b}
-.plan.best{border-color:#8b5cf6}
-.plan .pop-tag{position:absolute;top:-11px;left:18px;background:#f59e0b;color:#fff;font-size:9.5px;font-weight:900;padding:4px 12px;border-radius:10px;letter-spacing:.3px}
-.plan.best .pop-tag{background:#8b5cf6}
+.plans-title .count{margin-left:auto;font-size:11px;font-weight:700;color:#6b7280}
+.plan{margin:12px 14px 0;background:#fff;border-radius:18px;padding:18px;box-shadow:0 3px 12px rgba(0,0,0,.06);border:2px solid transparent}
+.plan.current{border-color:#0f6b4e}
 .plan-head{display:flex;align-items:center;gap:12px}
-.plan-ico{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:23px;flex-shrink:0}
+.plan-ico{width:46px;height:46px;border-radius:14px;background:#e8f5ef;color:#0f6b4e;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.plan-ico i{width:22px;height:22px}
 .plan-head b{font-size:17px;font-weight:900;display:block}
 .plan-head .pd{font-size:11px;color:#6b7280;margin-top:2px;display:block}
 .plan-price{margin-left:auto;text-align:right}
-.plan-price b{font-size:19px;font-weight:900;color:#0f6b4e;display:block}
+.plan-price b{font-size:18px;font-weight:900;color:#0f6b4e;display:block}
 .plan-price span{font-size:9.5px;color:#9aa5a0;font-weight:700}
 .plan-feats{margin:13px 0 0;padding:0;list-style:none}
-.plan-feats li{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#374151;padding:5px 0;line-height:1.5}
-.plan-feats li i{width:15px;height:15px;color:#059669;flex-shrink:0;margin-top:1px}
-.plan-feats li.no{color:#b91c1c}
-.plan-feats li.no i{color:#dc2626}
-.plan-btn{width:100%;padding:14px;border-radius:13px;border:none;font-size:13.5px;font-weight:900;cursor:pointer;margin-top:13px;display:flex;align-items:center;justify-content:center;gap:7px}
+.plan-feats li{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#374151;padding:4px 0;line-height:1.5}
+.plan-feats li i{width:15px;height:15px;flex-shrink:0;margin-top:1px}
+.plan-feats li.ok i{color:#059669}
+.plan-feats li.no{color:#9aa5a0}
+.plan-feats li.no i{color:#c0c8c4}
+.plan-btn{width:100%;padding:13px;border-radius:13px;border:none;font-size:13px;font-weight:900;cursor:pointer;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:7px;font-family:inherit}
 .plan-btn i{width:16px;height:16px}
-.pb-green{background:linear-gradient(135deg,#0f6b4e,#10b981);color:#fff;box-shadow:0 6px 16px rgba(15,107,78,.3)}
+.pb-green{background:linear-gradient(135deg,#0f6b4e,#10b981);color:#fff;box-shadow:0 6px 16px rgba(15,107,78,.25)}
 .pb-line{background:#fff;border:1.5px solid #e5e7eb;color:#6b7280}
 .pb-current{background:#f0fdf4;border:1.5px solid #0f6b4e;color:#0f6b4e}
-/* Boost section */
-.boost-sec{margin:22px 14px 0}
-.boost-card{background:#fff;border-radius:16px;padding:15px;margin-bottom:9px;box-shadow:0 2px 8px rgba(0,0,0,.05);display:flex;align-items:center;gap:11px}
-.boost-card .bi{width:42px;height:42px;border-radius:12px;background:#f5f3ff;color:#6d28d9;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.boost-card .bi i{width:19px;height:19px}
-.boost-card b{font-size:12.5px;display:block}
-.boost-card span{font-size:10.5px;color:#6b7280;display:block;margin-top:2px}
-.boost-card .bb{margin-left:auto}
-.mbtn{font-size:10.5px;font-weight:800;padding:8px 13px;border-radius:10px;border:none;cursor:pointer;background:#0f6b4e;color:#fff;white-space:nowrap}
+.plan-btn:disabled{opacity:.7;cursor:not-allowed;box-shadow:none}
+.notice{margin:12px 14px 0;background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:12px 14px;font-size:12px;color:#92400e;line-height:1.55;display:flex;gap:9px;align-items:flex-start}
+.notice i{width:16px;height:16px;flex-shrink:0;margin-top:1px}
+.notice.ok{background:#f0fdf4;border-color:#bbf7d0;color:#166534}
+.notice.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.card{background:#fff;border-radius:16px;padding:15px;margin:10px 14px 0;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.prod-card{display:flex;align-items:center;gap:11px}
+.prod-card img,.prod-ph{width:46px;height:46px;border-radius:12px;object-fit:cover;background:#f5f5f0;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#b8c4be}
+.prod-card .pi{flex:1;min-width:0}
+.prod-card b{font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prod-card span{font-size:10.5px;color:#6b7280;display:block;margin-top:2px;line-height:1.4}
+.mbtn{font-size:10.5px;font-weight:800;padding:8px 13px;border-radius:10px;border:none;cursor:pointer;background:#0f6b4e;color:#fff;white-space:nowrap;font-family:inherit}
 .mbtn:disabled{background:#e5e7eb;color:#9aa5a0;cursor:not-allowed}
 .mbtn-boosted{background:#fef3c7;color:#92400e}
-/* Astuce */
-.tip{display:flex;gap:8px;align-items:flex-start;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:11px 12px;margin:14px;font-size:11.5px;color:#92400e;cursor:pointer;line-height:1.55}
-.empty{text-align:center;padding:26px;color:#9aa5a0;font-size:12px;background:#fff;border-radius:14px;margin:0 14px}
+.mbtn-grey{background:#f5f5f0;color:#4b5563}
+.mbtn-danger{background:#fdecec;color:#b91c1c}
+.pill{font-size:9.5px;font-weight:900;padding:3px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.4px}
+.pill.active{background:#eafaf1;color:#0f6b4e}
+.pill.pending{background:#fff4e0;color:#b07a1f}
+.pill.rejected{background:#fdecec;color:#c0392b}
+.pill.paused{background:#f0f3f2;color:#5b7a70}
+.empty{text-align:center;padding:22px;color:#9aa5a0;font-size:12px}
+.stat-line{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:#4b5563;margin-top:7px}
+.stat-line b{color:#0a1f17}
+.stat-line .st{background:#f5f5f0;border-radius:8px;padding:4px 8px}
+.flash-box{margin-top:12px;border-top:1px solid #f0f0ea;padding-top:12px}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.fgrid label{font-size:10px;font-weight:800;color:#6b7280;text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:4px}
+.fgrid input{width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding:10px 11px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:12.5px;font-family:inherit;outline:none;background:#fff}
+@media(max-width:560px){.fgrid .dt{grid-column:1/-1}}
+.fgrid input:focus{border-color:#0f6b4e}
+.fgrid .full{grid-column:1/-1}
+.flash-live{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:11px;font-weight:800;color:#b34700;background:#fff3e6;border:1px solid #fbd7b5;border-radius:10px;padding:8px 10px;margin-top:9px}
+.flash-live .cd{font-variant-numeric:tabular-nums}
+.flash-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.banner-item{display:flex;gap:11px;align-items:flex-start}
+.banner-item img{width:110px;height:62px;object-fit:cover;border-radius:10px;background:#f0f0ea;flex-shrink:0}
+.banner-item .bi{flex:1;min-width:0}
+.banner-item b{font-size:12.5px;display:block;line-height:1.3}
+.banner-item small{font-size:10.5px;color:#6b7280;display:block;margin-top:3px;line-height:1.45;word-break:break-word}
+.banner-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.form-sep{height:1px;background:#eef0ec;margin:12px 0}
+.hint{font-size:10.5px;color:#9aa5a0;line-height:1.5;margin-top:8px}
 </style>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -74,185 +103,393 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <body>
 
 <div class="topbar">
-  <a class="icon-btn" href="vendeur.html"><i data-lucide="arrow-left"></i></a>
-  <h1><i data-lucide="megaphone"></i>Promotions & Visibilité</h1>
+  <a class="icon-btn" href="vendeur.html" aria-label="Retour"><i data-lucide="arrow-left"></i></a>
+  <h1><i data-lucide="megaphone"></i>Promotions & publicités</h1>
+  <a class="icon-btn" href="ads.html" aria-label="SEN TEW Ads"><i data-lucide="info"></i></a>
 </div>
 
-<!-- MON PLAN ACTUEL -->
-<div class="my-plan" id="myPlan"><div style="text-align:center;opacity:.7;font-size:12px">Chargement de ton plan…</div></div>
+<div class="wrap">
+  <div class="my-plan" id="myPlan"><div style="text-align:center;opacity:.7;font-size:12px">Chargement de ton plan…</div></div>
 
-<!-- LES 4 PLANS -->
-<div class="plans-title"><i data-lucide="crown"></i>Choisis ton plan</div>
+  <div class="plans-title"><i data-lucide="crown"></i>Formules SEN TEW Ads</div>
+  <div id="plansBox"></div>
 
-<!-- GRATUIT -->
-<div class="plan">
-  <div class="plan-head">
-    <div class="plan-ico" style="background:#f3f4f6"><i data-lucide="leaf" style="width:22px;height:22px;color:#6b7280"></i></div>
-    <div><b>Gratuit</b><span class="pd">Pour démarrer et tester</span></div>
-    <div class="plan-price"><b>0 F</b><span>pour toujours</span></div>
-  </div>
-  <ul class="plan-feats">
-    <li><i data-lucide="check"></i>5 produits maximum</li>
-    <li><i data-lucide="check"></i>1 boost pub par semaine</li>
-    <li><i data-lucide="check"></i>Commission 8% par vente</li>
-    <li class="no"><i data-lucide="x"></i>Photo IA Studio</li>
-    <li class="no"><i data-lucide="x"></i>Badge boutique vérifiée</li>
-  </ul>
-  <button class="plan-btn pb-line" id="btn-gratuit" disabled>Plan actuel</button>
+  <div class="plans-title"><i data-lucide="rocket"></i>Booster un produit</div>
+  <div id="boostBox"><div class="empty">Chargement de tes produits…</div></div>
+
+  <div class="plans-title"><i data-lucide="zap"></i>Ventes flash</div>
+  <div id="flashBox"><div class="empty">Chargement de tes produits…</div></div>
+
+  <div class="plans-title"><i data-lucide="image"></i>Bannière page d'accueil</div>
+  <div id="bannerBox"><div class="empty">Chargement…</div></div>
 </div>
-
-<!-- SILVER -->
-<div class="plan">
-  <div class="plan-head">
-    <div class="plan-ico" style="background:#e5e7eb"><i data-lucide="medal" style="width:22px;height:22px;color:#4b5563"></i></div>
-    <div><b>Silver</b><span class="pd">Pour vendre sérieusement</span></div>
-    <div class="plan-price"><b>5 000 F</b><span>par mois</span></div>
-  </div>
-  <ul class="plan-feats">
-    <li><i data-lucide="check"></i>30 produits</li>
-    <li><i data-lucide="check"></i>1 boost pub par jour</li>
-    <li><i data-lucide="check"></i><b>Photo IA Studio : 10 photos/mois</b></li>
-    <li><i data-lucide="check"></i>Reversement en 48h</li>
-    <li class="no"><i data-lucide="x"></i>Bannière page d'accueil</li>
-  </ul>
-  <button class="plan-btn pb-green" id="btn-silver" onclick="subscribe('silver',5000)"><i data-lucide="zap"></i>Passer à Silver</button>
-</div>
-
-<!-- GOLD -->
-<div class="plan popular">
-  <div class="pop-tag">LE PLUS CHOISI</div>
-  <div class="plan-head">
-    <div class="plan-ico" style="background:#fef3c7"><i data-lucide="crown" style="width:22px;height:22px;color:#b45309"></i></div>
-    <div><b>Gold</b><span class="pd">Pour les boutiques qui grandissent</span></div>
-    <div class="plan-price"><b>15 000 F</b><span>par mois</span></div>
-  </div>
-  <ul class="plan-feats">
-    <li><i data-lucide="check"></i>100 produits</li>
-    <li><i data-lucide="check"></i>3 boosts pub par jour</li>
-    <li><i data-lucide="check"></i><b>Photo IA Studio : 50 photos/mois</b></li>
-    <li><i data-lucide="check"></i><b>Bannière sur la page d'accueil</b></li>
-    <li><i data-lucide="check"></i>Mis en avant dans les lives</li>
-  </ul>
-  <button class="plan-btn pb-green" id="btn-gold" onclick="subscribe('gold',15000)"><i data-lucide="crown"></i>Passer à Gold</button>
-</div>
-
-<!-- PLATINUM -->
-<div class="plan best">
-  <div class="pop-tag">MAXIMUM</div>
-  <div class="plan-head">
-    <div class="plan-ico" style="background:#ede9fe"><i data-lucide="gem" style="width:22px;height:22px;color:#6d28d9"></i></div>
-    <div><b>Platinum</b><span class="pd">Pour dominer ta catégorie</span></div>
-    <div class="plan-price"><b>35 000 F</b><span>par mois</span></div>
-  </div>
-  <ul class="plan-feats">
-    <li><i data-lucide="check"></i>Produits illimités</li>
-    <li><i data-lucide="check"></i>10 boosts pub par jour</li>
-    <li><i data-lucide="check"></i><b>Photo IA Studio illimitée</b></li>
-    <li><i data-lucide="check"></i>Bannière + priorité absolue (accueil, lives, recherches)</li>
-    <li><i data-lucide="check"></i>Conseiller dédié + stats avancées</li>
-  </ul>
-  <button class="plan-btn pb-green" id="btn-platinum" onclick="subscribe('platinum',35000)"><i data-lucide="gem"></i>Passer à Platinum</button>
-</div>
-
-<!-- BOOSTER UN PRODUIT -->
-<div class="boost-sec">
-  <div class="plans-title"><i data-lucide="rocket"></i>Booster un produit maintenant</div>
-  <div id="boostList"><div class="empty">Chargement de tes produits…</div></div>
-</div>
-
-<div class="tip" onclick="alert('Comment fonctionne le boost\n\n• Ton produit passe en TÊTE de l\'accueil et des recherches pendant 24-72h (selon ton plan)\n• Badge ⚡ Sponsorisé visible\n• Quota selon ton plan : il se recharge chaque jour\n\nConseil de pro : booste un produit AVEC une bonne photo et un prix promo — un boost sur une mauvaise fiche = argent perdu.\n\nⓘ Paiement des plans : par paiement mobile ou carte, activation immédiate.')">ⓘ<span>Astuce : un boost marche seulement si la fiche est bonne (photo + promo). Clique pour la méthode des vendeurs qui cartonnent.</span></div>
 
 <script>
-lucide.createIcons();
-var SUPA_URL='https://tjqkruhwmjzgfvtouqza.supabase.co';
-var SUPA_KEY='sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
-function esc(s){var d=document.createElement('div');d.textContent=String(s==null?'':s);return d.innerHTML}
-function fmt(n){return (n||0).toLocaleString('fr-FR')+' F'}
+var STATUS = null, PLANS = [], PRODUCTS = [], EDIT_BANNER = null;
 
-var USER=null;
-try{USER=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||localStorage.getItem('st_user')||'null')}catch(e){}
-var VENDOR_ID=(USER&&(USER.vendor_id||USER.id))||null;
-if(!VENDOR_ID){location.replace('login.html?next='+encodeURIComponent(location.pathname.split('/').pop()+location.search));}
-
-var MY_PLAN='gratuit';
-var PLAN_QUOTA={gratuit:'1 boost/semaine',silver:'1 boost/jour',gold:'3 boosts/jour',platinum:'10 boosts/jour'};
-var PLAN_DUREE={gratuit:24,silver:24,gold:48,platinum:72};
-var PLAN_NAMES={gratuit:'Gratuit',silver:'Silver',gold:'Gold',platinum:'Platinum'};
-
-/* ===== Charger mon plan ===== */
-supaRpc('sentew_vendor_me',{})
-.then(function(v){
-  if(v&&v.shop_name){MY_PLAN=v.plan||'gratuit';
-    renderMyPlan(v);markButtons();}
-  loadProducts();
-}).catch(function(){renderMyPlan(null);loadProducts()});
-
-function renderMyPlan(v){
-  var exp=v&&v.plan_expires_at?new Date(v.plan_expires_at).toLocaleDateString('fr-FR'):null;
-  document.getElementById('myPlan').innerHTML=
-    '<div class="mp-tag">TON PLAN ACTUEL</div>'+
-    '<h2>'+(PLAN_NAMES[MY_PLAN]||'Gratuit')+'</h2>'+
-    '<div class="mp-sub">'+(v?esc(v.shop_name):'Ta boutique')+(exp?' · actif jusqu\'au '+exp:'')+'</div>'+
-    '<div class="mp-stats">'+
-    '<div class="mp-stat"><b>'+(PLAN_QUOTA[MY_PLAN]||'—')+'</b><span>BOOSTS PUB</span></div>'+
-    '<div class="mp-stat"><b>'+(MY_PLAN==='gratuit'?'0':'✓')+'</b><span>PHOTO IA</span></div>'+
-    '<div class="mp-stat"><b>'+(PLAN_DUREE[MY_PLAN]||24)+'h</b><span>VISIBILITÉ / BOOST</span></div>'+
-    '</div>';
+function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function fmt(n){ return Number(n||0).toLocaleString('fr-FR')+' F'; }
+function planLabel(p){ return String(p||'gratuit').charAt(0).toUpperCase()+String(p||'gratuit').slice(1); }
+function fmtDate(iso, withTime){
+  if(!iso) return '';
+  var d = new Date(iso); if (isNaN(d.getTime())) return '';
+  var opt = withTime ? {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'} : {day:'2-digit',month:'2-digit',year:'numeric'};
+  return d.toLocaleDateString('fr-FR', opt);
 }
-function markButtons(){
-  ['gratuit','silver','gold','platinum'].forEach(function(p){
-    var b=document.getElementById('btn-'+p);
-    if(!b)return;
-    if(p===MY_PLAN){
-      b.className='plan-btn pb-current';
-      b.disabled=true;
-      b.innerHTML='<i data-lucide="check-circle"></i>Ton plan actuel';
+function toLocalInput(iso){
+  if(!iso) return '';
+  var d = new Date(iso); if (isNaN(d.getTime())) return '';
+  var pad = function(n){ return (n<10?'0':'')+n; };
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+}
+function fromLocalInput(v){
+  if(!v) return null;
+  var d = new Date(v);
+  if (isNaN(d.getTime())) return null;
+  return d.toISOString();
+}
+function statusPlan(){
+  return (STATUS && STATUS.plan) ? STATUS.plan : 'gratuit';
+}
+function planInfo(){
+  return (STATUS && STATUS.plan_info) ? STATUS.plan_info : {};
+}
+function planAllowsBanner(){
+  if (STATUS && typeof STATUS.plan_info === 'object' && STATUS.plan_info) return !!STATUS.plan_info.banniere_accueil;
+  return false;
+}
+function planAllowsBannerName(){
+  if (!PLANS.length) return 'une formule avec bannière';
+  var names = PLANS.filter(function(p){ return p.banniere_accueil; }).map(function(p){ return planLabel(p.plan); });
+  return names.length ? names.join(' ou ') : 'une formule avec bannière';
+}
+
+/* ===== Chargement ===== */
+function loadAll(){
+  Promise.all([
+    supaRpc('sentew_vendor_ads_status', { p_token: currentSessionToken() }),
+    supa('ads_plans', 'select=*&order=prix_mois.asc'),
+    supaRpc('sentew_vendor_products', { p_token: currentSessionToken() })
+  ]).then(function(res){
+    STATUS = (res[0] && res[0].ok) ? res[0] : null;
+    PLANS = Array.isArray(res[1]) ? res[1] : [];
+    PRODUCTS = Array.isArray(res[2]) ? res[2] : [];
+    if (!STATUS) {
+      document.getElementById('myPlan').innerHTML = '<div class="mp-tag">TON PLAN ACTUEL</div><h2>Session expirée</h2><div class="mp-sub">Reconnecte-toi pour gérer tes promotions.</div>';
+      document.getElementById('plansBox').innerHTML = '<div class="notice err"><i data-lucide="alert-triangle"></i><span>Session vendeur requise. <a href="login.html?next=promotions-vendeur.html" style="color:inherit;font-weight:900">Se connecter</a></span></div>';
+      document.getElementById('boostBox').innerHTML = '<div class="empty">—</div>';
+      document.getElementById('flashBox').innerHTML = '<div class="empty">—</div>';
+      document.getElementById('bannerBox').innerHTML = '<div class="empty">—</div>';
+      if (window.lucide) lucide.createIcons();
+      return;
     }
+    renderPlan();
+    renderPlans();
+    renderBoosts();
+    renderFlash();
+    renderBanners();
+  }).catch(function(){
+    document.getElementById('myPlan').innerHTML = '<div class="mp-tag">TON PLAN ACTUEL</div><h2>Indisponible</h2><div class="mp-sub">Connexion impossible pour le moment. Réessaie dans un instant.</div>';
   });
-  lucide.createIcons();
 }
 
-/* ===== S'abonner ===== */
-function subscribe(plan,price){
-  var duree=PLAN_DUREE[plan];
-  if(!confirm('Passer au plan '+PLAN_NAMES[plan]+' — '+fmt(price)+'/mois ?\n\nTu obtiens :\n• '+PLAN_QUOTA[plan]+'\n• Photo IA '+(plan==='silver'?'10 photos/mois':plan==='gold'?'50 photos/mois':'illimitée')+'\n• Boosts de '+duree+'h\n\nLe paiement mobile/carte s\'activera au lancement PayDunya. En attendant, l\'admin active ton plan manuellement après réception.'))return;
-  /* Enregistre la demande d'abonnement */
-  supaRpc('sentew_ads_subscribe',{p_plan:plan,p_price:price}).catch(function(){});
-  alert('Demande envoyée !\n\nPlan '+PLAN_NAMES[plan]+' ('+fmt(price)+'/mois)\n\nL\'administration te contacte pour le paiement, puis ton plan est activé. Tu seras notifié dans Messages.');
+/* ===== Mon plan ===== */
+function renderPlan(){
+  var p = planLabel(statusPlan());
+  var info = planInfo();
+  var q = STATUS.quota || {used:0, max:0, period:'jour'};
+  var exp = STATUS.plan_expires_at ? fmtDate(STATUS.plan_expires_at, false) : null;
+  var sub = STATUS.subscription;
+  var subHtml = '';
+  if (sub && sub.status === 'pending') {
+    subHtml = '<div class="mp-sub" style="margin-top:8px">⏳ Demande <b>' + esc(planLabel(sub.plan)) + '</b>' + (sub.prix ? ' (' + fmt(sub.prix) + '/mois)' : '') + ' en attente d\'activation par l\'administration.</div>';
+  } else if (sub && sub.status === 'rejected') {
+    subHtml = '<div class="mp-sub" style="margin-top:8px">Demande <b>' + esc(planLabel(sub.plan)) + '</b> refusée' + (sub.note ? ' — ' + esc(sub.note) : '') + '.</div>';
+  }
+  document.getElementById('myPlan').innerHTML =
+    '<div class="mp-tag">TON PLAN ACTUEL</div>' +
+    '<h2>' + esc(p) + '</h2>' +
+    '<div class="mp-sub">' + (exp ? ('Actif jusqu\'au ' + exp + (STATUS.plan_expired ? ' (expiré)' : '')) : 'Formule de base') + '</div>' +
+    '<div class="mp-stats">' +
+      '<div class="mp-stat"><b>' + (q.max > 0 ? (q.used + '/' + q.max) : '—') + '</b><span>Boosts ' + (q.period === 'semaine' ? 'cette semaine' : 'aujourd\'hui') + '</span></div>' +
+      '<div class="mp-stat"><b>' + (info.duree_heures ? info.duree_heures + 'h' : '—') + '</b><span>Visibilité / boost</span></div>' +
+      '<div class="mp-stat"><b>' + (info.banniere_accueil ? '✓' : '—') + '</b><span>Bannière accueil</span></div>' +
+    '</div>' + subHtml;
+  if (window.lucide) lucide.createIcons();
 }
 
-/* ===== Mes produits à booster ===== */
-var MY_PRODUCTS=[];
-function loadProducts(){
-  supaRpc('sentew_vendor_products',{})
-  .then(function(rows){MY_PRODUCTS=(Array.isArray(rows)?rows:[]).filter(function(p){return p.is_active;});renderBoosts()})
-  .catch(function(){document.getElementById('boostList').innerHTML='<div class="empty">Erreur de chargement.</div>'});
-}
-function renderBoosts(){
-  if(!MY_PRODUCTS.length){
-    document.getElementById('boostList').innerHTML='<div class="empty">Aucun produit publié.<br><br>Ajoute d\'abord un produit, puis booste-le ici.</div>';
+/* ===== Formules ===== */
+function renderPlans(){
+  var box = document.getElementById('plansBox');
+  if (!PLANS.length) {
+    box.innerHTML = '<div class="notice"><i data-lucide="info"></i><span>Les formules ne sont pas disponibles pour le moment.</span></div>';
+    if (window.lucide) lucide.createIcons();
     return;
   }
-  document.getElementById('boostList').innerHTML=MY_PRODUCTS.map(function(p){
-    var boosted=p.is_sponsored&&p.sponsored_until&&new Date(p.sponsored_until)>new Date();
-    return '<div class="boost-card">'+
-      '<div class="bi"><i data-lucide="package"></i></div>'+
-      '<div><b>'+esc(p.name)+'</b><span>'+fmt(p.price)+(boosted?' · ⚡ boosté jusqu\'à '+new Date(p.sponsored_until).toLocaleDateString('fr-FR'):'')+'</span></div>'+
-      '<div class="bb">'+(boosted
-        ?'<button class="mbtn mbtn-boosted" disabled>⚡ En tête</button>'
-        :'<button class="mbtn" onclick="boost(\''+p.id+'\',\''+esc(p.name).replace(/'/g,"\\'")+'\')">🚀 Booster</button>')+
-      '</div></div>';
+  var cur = statusPlan();
+  var sub = STATUS.subscription;
+  var pendingPlan = (sub && sub.status === 'pending') ? sub.plan : null;
+  box.innerHTML = '<div class="notice"><i data-lucide="credit-card"></i><span>Aucun paiement en ligne sur cette page : tu envoies une demande, l\'administration confirme le règlement puis active la formule pour 30 jours.</span></div>' +
+    PLANS.map(function(pl){
+      var isCur = (pl.plan === cur && !(sub && sub.status === 'pending' && sub.plan === pl.plan));
+      var isPending = (pendingPlan === pl.plan);
+      var feats = [];
+      if (Number(pl.quota_semaine) > 0) feats.push(['ok', Number(pl.quota_semaine) + (Number(pl.quota_semaine) > 1 ? ' boosts' : ' boost') + ' produit par semaine']);
+      if (Number(pl.quota_jour) > 0) feats.push(['ok', Number(pl.quota_jour) + (Number(pl.quota_jour) > 1 ? ' boosts' : ' boost') + ' produit par jour']);
+      if (!(Number(pl.quota_semaine) > 0) && !(Number(pl.quota_jour) > 0)) feats.push(['no', 'Aucun boost produit inclus']);
+      if (Number(pl.duree_heures) > 0) feats.push(['ok', Number(pl.duree_heures) + 'h de visibilité par boost']);
+      if (pl.banniere_accueil) feats.push(['ok', 'Bannière sur la page d\'accueil']);
+      else feats.push(['no', 'Bannière page d\'accueil non incluse']);
+      if (pl.live_mis_en_avant) feats.push(['ok', 'Mise en avant dans les lives']);
+      var btn;
+      if (isPending) btn = '<button class="plan-btn pb-line" disabled><i data-lucide="clock"></i>Demande en attente</button>';
+      else if (isCur) btn = '<button class="plan-btn pb-current" disabled><i data-lucide="check-circle"></i>Formule actuelle</button>';
+      else btn = '<button class="plan-btn pb-green" onclick="subscribe(\'' + esc(pl.plan) + '\',' + Number(pl.prix_mois || 0) + ')"><i data-lucide="zap"></i>Demander l\'activation</button>';
+      return '<div class="plan' + (isCur ? ' current' : '') + '">' +
+        '<div class="plan-head">' +
+          '<div class="plan-ico"><i data-lucide="crown"></i></div>' +
+          '<div><b>' + esc(planLabel(pl.plan)) + '</b><span class="pd">' + (isCur ? 'Ta formule actuelle' : 'Formule SEN TEW Ads') + '</span></div>' +
+          '<div class="plan-price"><b>' + fmt(pl.prix_mois) + '</b><span>par mois</span></div>' +
+        '</div>' +
+        '<ul class="plan-feats">' + feats.map(function(f){ return '<li class="' + f[0] + '"><i data-lucide="' + (f[0] === 'ok' ? 'check' : 'x') + '"></i>' + esc(f[1]) + '</li>'; }).join('') + '</ul>' +
+        btn +
+      '</div>';
+    }).join('');
+  if (window.lucide) lucide.createIcons();
+}
+
+function subscribe(plan, price){
+  var ok = confirm('Demander l\'activation de la formule ' + planLabel(plan) + ' (' + fmt(price) + '/mois) ?\n\nAucun paiement n\'est prélevé ici : l\'administration te contacte pour le règlement puis active la formule pour 30 jours.');
+  if (!ok) return;
+  supaRpc('sentew_ads_subscribe', { p_token: currentSessionToken(), p_plan: plan, p_price: price }).then(function(res){
+    if (res === true) { toast('✅ Demande envoyée — en attente d\'activation par l\'administration'); setTimeout(loadAll, 600); }
+    else toast('❌ Demande non enregistrée. Réessaie.');
+  }).catch(function(){ toast('❌ Erreur réseau, réessaie.'); });
+}
+
+/* ===== Boosts ===== */
+function renderBoosts(){
+  var box = document.getElementById('boostBox');
+  var q = STATUS.quota || {used:0, max:0, period:'jour'};
+  var boosts = Array.isArray(STATUS.boosts) ? STATUS.boosts : [];
+  var active = PRODUCTS.filter(function(p){ return p.is_active && !p.deleted_at; });
+  var quotaHtml = '<div class="notice' + (q.max > 0 && q.used < q.max ? ' ok' : (q.max > 0 ? '' : '')) + '">' +
+    '<i data-lucide="rocket"></i><span>Quota de boosts : <b>' + q.used + '/' + (q.max || 0) + '</b> ' + (q.period === 'semaine' ? 'cette semaine' : 'aujourd\'hui') +
+    (q.max > 0 && q.used >= q.max ? ' — quota atteint, les boosts se rechargent' + (q.period === 'semaine' ? ' chaque semaine.' : ' chaque jour.') : '.') +
+    (q.max === 0 ? ' Ta formule n\'inclut pas de boost produit.' : '') + '</span></div>';
+  if (!active.length) {
+    box.innerHTML = quotaHtml + '<div class="empty">Aucun produit publié.<br>Ajoute d\'abord un produit, puis booste-le ici.</div>';
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
+  function latestBoost(pid){
+    for (var i = 0; i < boosts.length; i++) { if (boosts[i].product_id === pid) return boosts[i]; }
+    return null;
+  }
+  box.innerHTML = quotaHtml + active.map(function(p){
+    var b = latestBoost(p.id);
+    var isActive = b && b.active;
+    var dis = (q.max > 0 && q.used >= q.max) || q.max === 0;
+    var stats = '';
+    if (b) {
+      stats = '<div class="stat-line">' +
+        (isActive ? '<span class="st">⚡ En tête jusqu\'au ' + esc(fmtDate(b.expires_at, true)) + '</span>' : '<span class="st">Dernier boost terminé</span>') +
+        '<span class="st">👁 <b>' + Number(b.views || 0) + '</b> vues</span>' +
+        '<span class="st">🖱 <b>' + Number(b.clicks || 0) + '</b> clics</span>' +
+      '</div>';
+    }
+    return '<div class="card">' +
+      '<div class="prod-card">' +
+        (p.images && p.images[0] ? '<img src="' + esc(p.images[0]) + '" alt="">' : '<span class="prod-ph"><i data-lucide="package"></i></span>') +
+        '<div class="pi"><b>' + esc(p.name) + '</b><span>' + fmt(p.price) + ' · stock ' + (p.stock == null ? '—' : p.stock) + '</span>' + stats + '</div>' +
+        (isActive
+          ? '<button class="mbtn mbtn-boosted" disabled>⚡ En tête</button>'
+          : '<button class="mbtn" onclick="boost(\'' + esc(p.id) + '\')"' + (dis ? ' disabled title="Quota de boosts indisponible"' : '') + '>🚀 Booster</button>') +
+      '</div>' +
+    '</div>';
   }).join('');
-  lucide.createIcons();
+  if (window.lucide) lucide.createIcons();
 }
-function boost(pid,name){
-  if(!confirm('Booster « '+name+' » ?\n\nTon produit passe en tête de l\'accueil et des recherches pendant '+PLAN_DUREE[MY_PLAN]+'h avec le badge ⚡ Sponsorisé.\n\nQuota utilisé selon ton plan '+PLAN_NAMES[MY_PLAN]+' ('+PLAN_QUOTA[MY_PLAN]+').'))return;
-  supaRpc('sentew_boost_product',{p_token:currentSessionToken(),p_product_id:pid}).then(function(res){
-    if(res&&!res.ok) alert(res.msg||'Boost impossible.');
-    loadProducts();
-  }).catch(function(){loadProducts();});
+
+function boost(pid){
+  var info = planInfo();
+  var q = STATUS.quota || {used:0, max:0, period:'jour'};
+  var ok = confirm('Booster ce produit ?\n\nIl passe en tête de l\'accueil et des recherches pendant ' + (Number(info.duree_heures) || 24) + 'h avec le badge Sponsorisé.\n\nBoost ' + (q.used + 1) + '/' + q.max + ' ' + (q.period === 'semaine' ? 'cette semaine' : 'aujourd\'hui') + '.');
+  if (!ok) return;
+  supaRpc('sentew_boost_product', { p_token: currentSessionToken(), p_product_id: pid }).then(function(res){
+    if (res && res.ok) toast('✅ ' + (res.msg || 'Boost activé'));
+    else toast('❌ ' + ((res && res.msg) || 'Boost impossible.'));
+    setTimeout(loadAll, 500);
+  }).catch(function(){ toast('❌ Erreur réseau.'); });
 }
+
+/* ===== Ventes flash ===== */
+function renderFlash(){
+  var box = document.getElementById('flashBox');
+  var list = PRODUCTS.filter(function(p){ return !p.deleted_at; });
+  if (!list.length) { box.innerHTML = '<div class="empty">Aucun produit dans ta boutique.</div>'; return; }
+  box.innerHTML = list.map(function(p){
+    var price = Number(p.price || 0);
+    var hasFlash = p.flash_price !== null && p.flash_price !== undefined;
+    var isActive = (typeof flashActive === 'function') && flashActive(p);
+    var defPrice = hasFlash ? Math.round(Number(p.flash_price)) : Math.max(1, Math.round(price * 0.8));
+    var maxStock = (p.stock === null || p.stock === undefined) ? 999 : Math.max(1, Number(p.stock));
+    var defStock = hasFlash && p.flash_stock != null ? p.flash_stock : Math.min(maxStock, 10);
+    var defStart = toLocalInput(hasFlash && p.flash_start ? p.flash_start : new Date().toISOString());
+    var defEnd = toLocalInput(hasFlash && p.flash_end && new Date(p.flash_end).getTime() > Date.now() ? p.flash_end : new Date(Date.now() + 24 * 3600 * 1000).toISOString());
+    var live = '';
+    if (hasFlash) {
+      if (isActive) {
+        live = '<div class="flash-live"><span>⚡ En cours : ' + fmt(p.flash_price) + ' au lieu de ' + fmt(price) + '</span>' +
+          '<span>⏱ Fin dans <b class="cd" data-flash-end="' + esc(p.flash_end) + '">' + (typeof fmtCountdown === 'function' ? fmtCountdown(flashRemainingMs(p)) : '') + '</b></span>' +
+          '<span>Stock flash : <b>' + (p.flash_stock == null ? '—' : p.flash_stock) + '</b> restant' + (Number(p.flash_stock) > 1 ? 's' : '') + '</span></div>';
+      } else if (p.flash_end && new Date(p.flash_end).getTime() <= Date.now()) {
+        live = '<div class="flash-live" style="color:#6b7280;background:#f5f5f0;border-color:#e5e7eb"><span>Vente flash terminée le ' + esc(fmtDate(p.flash_end, true)) + '</span></div>';
+      } else {
+        live = '<div class="flash-live"><span>🕒 Programmée du ' + esc(fmtDate(p.flash_start, true)) + ' au ' + esc(fmtDate(p.flash_end, true)) + '</span><span>Prix : ' + fmt(p.flash_price) + '</span><span>Stock flash : ' + (p.flash_stock == null ? '—' : p.flash_stock) + '</span></div>';
+      }
+    }
+    var dis = p.is_active ? '' : ' disabled';
+    return '<div class="card">' +
+      '<div class="prod-card">' +
+        (p.images && p.images[0] ? '<img src="' + esc(p.images[0]) + '" alt="">' : '<span class="prod-ph"><i data-lucide="package"></i></span>') +
+        '<div class="pi"><b>' + esc(p.name) + '</b><span>' + fmt(price) + ' · stock ' + (p.stock == null ? '—' : p.stock) + (p.is_active ? '' : ' · <b style="color:#b91c1c">non publié</b>') + '</span></div>' +
+      '</div>' +
+      live +
+      '<div class="flash-box">' +
+        (p.is_active ? '' : '<div class="hint" style="margin:0 0 8px;color:#b91c1c">Publie ce produit pour lancer une vente flash.</div>') +
+        '<div class="fgrid">' +
+          '<div><label>Prix flash (F)</label><input id="fl-price-' + esc(p.id) + '" type="number" min="1" max="' + Math.max(1, price - 1) + '" step="1" value="' + defPrice + '"' + dis + '></div>' +
+          '<div><label>Stock flash</label><input id="fl-stock-' + esc(p.id) + '" type="number" min="1" max="' + maxStock + '" step="1" value="' + defStock + '"' + dis + '></div>' +
+          '<div class="dt"><label>Début</label><input id="fl-start-' + esc(p.id) + '" type="datetime-local" value="' + defStart + '"' + dis + '></div>' +
+          '<div class="dt"><label>Fin</label><input id="fl-end-' + esc(p.id) + '" type="datetime-local" value="' + defEnd + '"' + dis + '></div>' +
+        '</div>' +
+        '<div class="flash-actions">' +
+          '<button class="mbtn" onclick="flashSet(\'' + esc(p.id) + '\')"' + dis + '>⚡ ' + (isActive ? 'Mettre à jour' : 'Lancer la vente flash') + '</button>' +
+          (hasFlash ? '<button class="mbtn mbtn-grey" onclick="flashStop(\'' + esc(p.id) + '\')"' + dis + '>Arrêter</button>' : '') +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+  if (window.lucide) lucide.createIcons();
+}
+
+function flashSet(pid){
+  var price = parseFloat(document.getElementById('fl-price-' + pid).value);
+  var stock = parseInt(document.getElementById('fl-stock-' + pid).value, 10);
+  var start = fromLocalInput(document.getElementById('fl-start-' + pid).value);
+  var end = fromLocalInput(document.getElementById('fl-end-' + pid).value);
+  if (!(price > 0)) { toast('❌ Prix flash invalide'); return; }
+  if (!(stock >= 1)) { toast('❌ Stock flash invalide'); return; }
+  if (!end) { toast('❌ Date de fin obligatoire'); return; }
+  supaRpc('sentew_flash_set', { p_token: currentSessionToken(), p_product_id: pid, p_flash_price: price, p_starts_at: start, p_ends_at: end, p_flash_stock: stock }).then(function(res){
+    if (res && res.ok) toast('✅ ' + (res.msg || 'Vente flash enregistrée'));
+    else toast('❌ ' + ((res && res.msg) || 'Vente flash refusée.'));
+    setTimeout(loadAll, 500);
+  }).catch(function(){ toast('❌ Erreur réseau.'); });
+}
+function flashStop(pid){
+  if (!confirm('Arrêter la vente flash de ce produit ?')) return;
+  supaRpc('sentew_flash_stop', { p_token: currentSessionToken(), p_product_id: pid }).then(function(res){
+    if (res && res.ok) toast('✅ Vente flash arrêtée');
+    else toast('❌ ' + ((res && res.msg) || 'Impossible d\'arrêter.'));
+    setTimeout(loadAll, 400);
+  }).catch(function(){ toast('❌ Erreur réseau.'); });
+}
+
+/* ===== Bannières ===== */
+function renderBanners(){
+  var box = document.getElementById('bannerBox');
+  if (!planAllowsBanner()) {
+    box.innerHTML = '<div class="notice"><i data-lucide="image"></i><span>La bannière sur la page d\'accueil est incluse dans la formule <b>' + esc(planAllowsBannerName()) + '</b>. Ta formule actuelle : <b>' + esc(planLabel(statusPlan())) + '</b>.</span></div>';
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
+  var banners = Array.isArray(STATUS.banners) ? STATUS.banners : [];
+  var editing = null;
+  if (EDIT_BANNER) {
+    for (var i = 0; i < banners.length; i++) { if (banners[i].id === EDIT_BANNER) editing = banners[i]; }
+  }
+  var defStart = toLocalInput(editing && editing.starts_at ? editing.starts_at : new Date().toISOString());
+  var defEnd = toLocalInput(editing && editing.ends_at ? editing.ends_at : new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString());
+  var formTitle = editing ? 'Modifier la bannière' : 'Créer une bannière';
+  var form = '<div class="card">' +
+    '<div style="font-size:13px;font-weight:900;display:flex;align-items:center;gap:7px"><i data-lucide="image" style="width:16px;height:16px;color:#0f6b4e"></i>' + formTitle + '</div>' +
+    '<div class="fgrid">' +
+      '<div class="full"><label>Titre affiché</label><input id="bn-title" type="text" maxlength="80" placeholder="Ex : Nouvelle collection" value="' + esc(editing ? editing.title : '') + '"></div>' +
+      '<div class="full"><label>Adresse de l\'image (https://...)</label><input id="bn-image" type="url" maxlength="600" placeholder="https://..." value="' + esc(editing ? editing.image_url : '') + '"></div>' +
+      '<div class="full"><label>Lien au clic (optionnel)</label><input id="bn-link" type="text" maxlength="600" placeholder="boutique.html?slug=... ou https://..." value="' + esc(editing && editing.link_url ? editing.link_url : '') + '"></div>' +
+      '<div class="dt"><label>Début</label><input id="bn-start" type="datetime-local" value="' + defStart + '"></div>' +
+      '<div class="dt"><label>Fin</label><input id="bn-end" type="datetime-local" value="' + defEnd + '"></div>' +
+    '</div>' +
+    '<div class="flash-actions">' +
+      '<button class="mbtn" onclick="bannerSave()">' + (editing ? '💾 Enregistrer' : '📤 Envoyer pour validation') + '</button>' +
+      (editing ? '<button class="mbtn mbtn-grey" onclick="EDIT_BANNER=null;renderBanners()">Annuler</button>' : '') +
+    '</div>' +
+    '<div class="hint">La bannière est validée par l\'administration avant d\'apparaître sur l\'accueil (une seule bannière active ou en attente par boutique). Toute modification repasse en validation.</div>' +
+  '</div>';
+  var listHtml = '';
+  if (!banners.length) {
+    listHtml = '<div class="empty">Aucune bannière pour le moment.</div>';
+  } else {
+    listHtml = banners.map(function(b){
+      var st = b.status || 'pending';
+      var label = st === 'active' ? 'Active' : st === 'pending' ? 'En attente' : st === 'rejected' ? 'Refusée' : st === 'paused' ? 'Suspendue' : st;
+      return '<div class="card">' +
+        '<div class="banner-item">' +
+          '<img src="' + esc(b.image_url) + '" alt="">' +
+          '<div class="bi">' +
+            '<b>' + esc(b.title) + '</b>' +
+            '<span class="pill ' + esc(st) + '">' + esc(label) + '</span>' +
+            '<small>Du ' + esc(fmtDate(b.starts_at, true)) + ' au ' + esc(fmtDate(b.ends_at, true)) + '</small>' +
+            (b.link_url ? '<small>Lien : ' + esc(b.link_url) + '</small>' : '') +
+            (b.admin_note ? '<small style="color:#b91c1c">Note admin : ' + esc(b.admin_note) + '</small>' : '') +
+            '<div class="stat-line"><span class="st">👁 <b>' + Number(b.views || 0) + '</b> impressions</span><span class="st">🖱 <b>' + Number(b.clicks || 0) + '</b> clics</span></div>' +
+            '<div class="banner-actions">' +
+              '<button class="mbtn mbtn-grey" onclick="editBanner(\'' + esc(b.id) + '\')">Modifier</button>' +
+              '<button class="mbtn mbtn-danger" onclick="bannerDelete(\'' + esc(b.id) + '\')">Supprimer</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+  box.innerHTML = form + listHtml;
+  if (window.lucide) lucide.createIcons();
+}
+function editBanner(id){ EDIT_BANNER = id; renderBanners(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function bannerSave(){
+  var title = (document.getElementById('bn-title').value || '').trim();
+  var image = (document.getElementById('bn-image').value || '').trim();
+  var link = (document.getElementById('bn-link').value || '').trim();
+  var start = fromLocalInput(document.getElementById('bn-start').value);
+  var end = fromLocalInput(document.getElementById('bn-end').value);
+  if (title.length < 3) { toast('❌ Titre trop court (3 caractères minimum)'); return; }
+  if (!/^https?:\/\//i.test(image)) { toast('❌ Adresse d\'image invalide (https://...)'); return; }
+  if (!end) { toast('❌ Date de fin obligatoire'); return; }
+  supaRpc('sentew_banner_save', {
+    p_token: currentSessionToken(), p_id: EDIT_BANNER || null,
+    p_payload: { title: title, image_url: image, link_url: link || null, starts_at: start, ends_at: end, placement: 'banniere_accueil' }
+  }).then(function(res){
+    if (res && res.ok) { toast('✅ ' + (res.msg || 'Bannière enregistrée')); EDIT_BANNER = null; setTimeout(loadAll, 500); }
+    else toast('❌ ' + ((res && res.msg) || 'Bannière refusée.'));
+  }).catch(function(){ toast('❌ Erreur réseau.'); });
+}
+function bannerDelete(id){
+  if (!confirm('Supprimer cette bannière ?')) return;
+  supaRpc('sentew_banner_delete', { p_token: currentSessionToken(), p_id: id }).then(function(res){
+    if (res && res.ok) { toast('✅ Bannière supprimée'); EDIT_BANNER = null; setTimeout(loadAll, 400); }
+    else toast('❌ ' + ((res && res.msg) || 'Suppression impossible.'));
+  }).catch(function(){ toast('❌ Erreur réseau.'); });
+}
+
+/* ===== Init ===== */
+lucide.createIcons();
+loadAll();
+setInterval(function(){
+  if (typeof tickFlashTimers === 'function') tickFlashTimers();
+}, 1000);
 </script>
-  <script src="js/i18n.js"></script>
+<script src="js/i18n.js"></script>
 </body>
 </html>
