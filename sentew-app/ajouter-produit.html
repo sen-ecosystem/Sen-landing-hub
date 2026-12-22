@@ -86,6 +86,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .plan-row .pr{margin-left:auto;font-size:11px;font-weight:900;color:#0f6b4e;white-space:nowrap}
 .plan-row .lock-tag{margin-left:auto;font-size:9px;font-weight:800;background:#f3f4f6;color:#6b7280;padding:4px 9px;border-radius:9px;white-space:nowrap}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 </head>
 <body>
 
@@ -259,7 +262,8 @@ function hideErr(){document.getElementById('errBox').classList.remove('show')}
 function fmt(n){return (n||0).toLocaleString('fr-FR')+' F'}
 
 var USER=null;
-try{USER=JSON.parse(localStorage.getItem('st_user'))}catch(e){}
+try{USER=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user')||localStorage.getItem('st_user')||'null')}catch(e){}
+if(!USER||!(USER.vendor_id||USER.id)){location.replace('login.html?next=ajouter-produit.html');}
 
 var SUBS={
   mode:['vetements','chaussures','sacs & accessoires','pagnes & tissus','bijoux'],
@@ -284,7 +288,7 @@ var AI_QUOTAS={gratuit:0,silver:10,gold:50,platinum:-1};
 var AI_USED=parseInt(localStorage.getItem('st_ai_used_month')||'0');
 
 (function loadPlan(){
-  var vid=(USER&&USER.vendor_id)||'11111111-1111-1111-1111-111111111111';
+  var vid=(USER&&(USER.vendor_id||USER.id));
   fetch(SUPA_URL+'/rest/v1/vendors?id=eq.'+vid+'&select=plan',{
     headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY}})
   .then(function(r){return r.json()})
@@ -435,7 +439,8 @@ document.getElementById('publishBtn').onclick=function(){
 
   var btn=this;btn.disabled=true;btn.innerHTML='Publication en cours…';
 
-  var vendorId=(USER&&USER.vendor_id)||'11111111-1111-1111-1111-111111111111';
+  var vendorId=(USER&&(USER.vendor_id||USER.id));
+  if(!vendorId){showErr('Reconnecte-toi en tant que vendeur.');return}
 
   fetch(SUPA_URL+'/rest/v1/products',{
     method:'POST',
