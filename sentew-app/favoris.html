@@ -132,7 +132,7 @@ function renderShops(){
     box.innerHTML = '<div class="empty"><i data-lucide="store" style="width:44px;color:#d1d5db"></i><h3>Aucune boutique suivie</h3><p>Suis des boutiques pendant les lives pour recevoir leurs nouveautés.</p><a href="boutiques-live.html">Voir les lives</a></div>';
     lucide.createIcons(); return;
   }
-  supa('vendors', 'select=*&slug=in.(' + slugs.join(',') + ')').then(function(vendors){
+  supa('vendors', 'select=id,slug,shop_name,logo_url,category,city,country,rating,followers,is_verified,plan,created_at&slug=in.(' + slugs.join(',') + ')').then(function(vendors){
     if (!vendors || !vendors.length) { box.innerHTML = '<div class="empty">Boutiques introuvables</div>'; return; }
     box.innerHTML = vendors.map(function(v){
       return '<div class="shop-item" onclick="location.href=\'' + lienBoutique(v) + '\'">' +
