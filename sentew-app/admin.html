@@ -18,7 +18,7 @@ window.ST_TAMPON_B64='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAkIAAAJYCAYA
 <script src="js/security-shield.js"></script>
 <script src="js/payroll-engine.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="js/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -685,7 +685,7 @@ loadInk('assets/signature-encre.PNG','s');
 function adminToken(){var s='';try{s=sessionStorage.getItem('sentew_admin')||localStorage.getItem('sentew_admin')||'';}catch(e){}if(s){try{var o=JSON.parse(s);if(o&&o.token&&/^[0-9a-f-]{36}$/i.test(o.token))return o.token;if(typeof o==='string'&&/^[0-9a-f-]{36}$/i.test(o))return o;}catch(e){}if(/^[0-9a-f-]{36}$/i.test(s))return s;}return'00000000-0000-0000-0000-000000000000';}
 function arr(x){return Array.isArray(x)?x:[];}
 async function rpc(fn,args){args=args||{};args.p_token=adminToken();try{var r=await fetch(SUPA+'/rest/v1/rpc/'+fn,{method:'POST',headers:Object.assign({},H,{'Content-Type':'application/json'}),body:JSON.stringify(args)});var j=null;try{j=await r.json();}catch(e){}if(!r.ok||(j&&!Array.isArray(j)&&typeof j==='object'&&(j.message||j.hint||j.code)))return{__err:fn+': '+((j&&(j.message||j.hint||j.code))||('HTTP '+r.status))};return j;}catch(e){return{__err:fn+' reseau: '+e.message};}}
-var RPC_READ={'orders':'admin_list_orders','vendors':'admin_list_vendors','drivers':'admin_list_drivers','expenses':'sentew_admin_list_expenses','invoices':'sentew_admin_list_invoices','salaries':'sentew_admin_list_salaries','payouts':'sentew_admin_list_payouts','budgets':'sentew_admin_list_budgets','echeances':'sentew_admin_list_echeances','notifications':'sentew_admin_list_notifications','deletion_requests':'sentew_admin_list_deletion_requests','kyc_documents':'admin_list_kyc_documents'};
+var RPC_READ={'orders':'admin_list_orders','vendors':'admin_list_vendors','drivers':'admin_list_drivers','expenses':'sentew_admin_list_expenses','invoices':'sentew_admin_list_invoices','salaries':'sentew_admin_list_salaries','payouts':'sentew_admin_list_payouts','budgets':'sentew_admin_list_budgets','echeances':'sentew_admin_list_echeances','notifications':'sentew_admin_list_notifications','deletion_requests':'sentew_admin_list_deletion_requests','kyc_documents':'sentew_admin_kyc_list'};
 async function api(t,q,o){
 o=o||{};var m=(o.method||'GET').toUpperCase();
 function fail(x){toast('\u274c '+x);return{ok:false};}
@@ -1007,10 +1007,10 @@ async function openDetail(table,id){
   h+='<div class="actions" style="margin-top:14px">'+actionBtns(table,x)+'</div>';
   $('sheet').innerHTML=h;$('modal').classList.add('on');lucide.createIcons();
   var docs=await api('kyc_documents','?select=*&order=created_at.desc&limit=100');
-  docs=docs.filter(function(dc){return x.email&&(dc.user_email===x.email||dc.email===x.email||dc.vendor_email===x.email||dc.driver_email===x.email);});
+  docs=docs.filter(function(dc){return (x.id&&dc.subject_id&&String(dc.subject_id)===String(x.id))||(x.email&&(dc.user_email===x.email||dc.email===x.email||dc.vendor_email===x.email||dc.driver_email===x.email));});
   var z=$('kycZone');if(!z)return;
   if(!docs.length){z.innerHTML='<div class="empty">Aucun document enregistré pour ce compte.</div>';return;}
-  z.innerHTML=docs.map(function(dc){var url=dc.file_url||dc.url||dc.document_url||'#';return '<a class="doc" href="'+esc(url)+'" target="_blank"><i data-lucide="file-text"></i>'+esc(dc.doc_type||dc.type||'Document')+'<span style="margin-left:auto;font-size:11px;color:#8aa69c">'+fmtDate(dc.created_at)+'</span></a>';}).join('');
+  z.innerHTML=docs.map(function(dc){var url=dc.file_url||dc.url||dc.document_url||'';var tag=url?'a href="'+esc(url)+'" target="_blank"':'span';var close=url?'a':'span';return '<'+tag+' class="doc"><i data-lucide="file-text"></i>'+esc(dc.doc_type||dc.type||'Document')+(dc.file_name?' — '+esc(dc.file_name):'')+'<span style="margin-left:auto;font-size:11px;color:#8aa69c">'+fmtDate(dc.created_at)+'</span></'+close+'>';}).join('');
   lucide.createIcons();
 }
 async function saveCountry(table,id){
@@ -1525,13 +1525,13 @@ function sendDocEmail(to,subject,msg){
 function qrDataUrl(text){
   return new Promise(function(res){
     try{
-      var d=document.createElement('div');d.style.display='none';document.body.appendChild(d);
-      new QRCode(d,{text:text,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
-      setTimeout(function(){
-        var cv=d.querySelector('canvas');var img=d.querySelector('img');
-        var out=null;if(cv)out=cv.toDataURL('image/png');else if(img)out=img.src;
-        document.body.removeChild(d);res(out);
-      },350);
+      if(typeof window.qrcode!=='function'){res(null);return;}
+      var qr=window.qrcode(0,'M');qr.addData(String(text||''));qr.make();
+      var n=qr.getModuleCount(),cell=6,margin=4,size=(n+margin*2)*cell;
+      var cv=document.createElement('canvas');cv.width=size;cv.height=size;
+      var ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);ctx.fillStyle='#000';
+      for(var r=0;r<n;r++){for(var c=0;c<n;c++){if(qr.isDark(r,c))ctx.fillRect((c+margin)*cell,(r+margin)*cell,cell,cell);}}
+      res(cv.toDataURL('image/png'));
     }catch(e){res(null);}
   });
 }
@@ -1852,7 +1852,7 @@ async function renderBudget(){
   var el=$('budget');
   el.innerHTML='<div class="loading">Chargement…</div>';
   try{DATA.echeances=await rpc('sentew_admin_list_echeances',{p_limit:200})||[];}catch(e){DATA.echeances=DATA.echeances||[];}
-  try{DATA.budgets=await rpc('sentew_admin_list_budgets',{p_limit:100})||[];}catch(e){DATA.budgets=DATA.budgets||[];}
+  try{DATA.budgets=arr(await rpc('sentew_admin_list_budgets',{}));}catch(e){DATA.budgets=[];}
   var month=new Date().toISOString().slice(0,7);
   var spent={};
   (DATA.expenses||[]).forEach(function(x){var m=String(x.expense_date||x.created_at||'').slice(0,7);if(m===month)spent[x.category||'general']=(spent[x.category||'general']||0)+(x.amount||0);});

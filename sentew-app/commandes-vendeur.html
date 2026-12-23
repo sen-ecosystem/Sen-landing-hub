@@ -8,7 +8,7 @@
 <title>Commandes - Espace Vendeur</title>
 <script src="https://unpkg.com/lucide@latest"></script>
 <script src="js/supabase.js"></script>
-<script src="js/vendor/qrcode.min.js"></script>
+<script src="js/qrcode.min.js"></script>
 <script src="js/code-label.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -274,6 +274,7 @@ setTimeout(renderIcons, 600);
 <script>
 function printLabel(id,address,items,pickup){
   var w=window.open('','_blank');
+  var qrInline=(window.SENTEW_LABEL?SENTEW_LABEL.qrSvg('SENTEW:'+id+':'+(pickup||''),{cell:4,margin:2}):'');
   var h='<html><head><title>Etiquette '+id+'</title><style>'+
   'body{font-family:Arial,sans-serif;margin:0;padding:18px;width:100mm}'+
   '.lbl{border:2px solid #0f6b4e;border-radius:10px;padding:14px}'+
@@ -288,12 +289,11 @@ function printLabel(id,address,items,pickup){
   '<div class="num">'+id+'</div>'+
   '<div class="row">Adresse : '+(address||'')+'</div>'+
   '<div class="row">Contenu : '+(items||'')+'</div>'+
-  '<div class="qr" id="qrc"></div>'+
+  '<div class="qr" style="width:110px;height:110px;margin:10px auto">'+qrInline+'</div>'+
   '<div class="code">CODE RETRAIT : '+(pickup||'')+'</div>'+
   '<div class="foot">RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - sen-ecosystem.com</div>'+
   '</div>'+
-  '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>'+
-  '<script>new QRCode(document.getElementById("qrc"),{text:"SENTEW:"+id+":"+(pickup||""),width:110,height:110});setTimeout(function(){window.print();},700);<\/script>'+
+  '<script>setTimeout(function(){window.print();},700);<\/script>'+
   '</body></html>';
   w.document.write(h);w.document.close();
 }
