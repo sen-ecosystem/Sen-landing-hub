@@ -66,6 +66,33 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .bottom-nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:#9aa5a0;font-size:9.5px;font-weight:700;padding:4px 0;min-height:44px;justify-content:center}
 .bottom-nav a.on{color:#0f6b4e}
 .bottom-nav a i{width:20px;height:20px}
+/* ===== Événements SEN TEW (vendeur) ===== */
+.ev-card{background:var(--ui-surface,#fff);border:1px solid var(--ui-border,rgba(0,0,0,.07));border-radius:16px;padding:13px;margin-bottom:10px;box-shadow:var(--ui-shadow-s,0 2px 8px rgba(0,0,0,.05))}
+.ev-top{display:flex;gap:11px;align-items:flex-start}
+.ev-top img{width:78px;height:60px;border-radius:12px;object-fit:cover;background:var(--ui-surface-2,#f0f0ea);flex-shrink:0}
+.ev-top .ev-i{flex:1;min-width:0}
+.ev-top b{font-size:13.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:1.25}
+.ev-top small{display:block;font-size:10.5px;color:var(--ui-text-2,#6b7280);margin-top:3px;line-height:1.45}
+.ev-desc{font-size:11.5px;color:var(--ui-text-2,#6b7280);line-height:1.5;margin-top:6px}
+.ev-badge{display:inline-block;font-size:9.5px;font-weight:900;padding:3px 8px;border-radius:99px;background:var(--ui-green-soft,#eafaf1);color:var(--ui-green,#0f6b4e);text-transform:uppercase;letter-spacing:.3px}
+.ev-badge.wait{background:#fff4e0;color:#b07a1f}
+.ev-badge.done{background:var(--ui-surface-2,#f0f3f2);color:#5b7a70}
+.ev-badge.reg{background:#e8f0fe;color:#1a56c4}
+.ev-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.ev-btn{border:none;border-radius:10px;padding:8px 11px;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:5px}
+.ev-btn.join{background:var(--ui-green,#0f6b4e);color:#fff}
+.ev-btn.leave{background:#fdecec;color:#b91c1c}
+.ev-btn.ics{background:var(--ui-surface-2,#f0f3f2);color:var(--ui-text,#12312a);border:1px solid var(--ui-border,rgba(0,0,0,.08))}
+.ev-btn.camp{background:#e8f0fe;color:#1a56c4}
+.ev-btn.del{background:#fdecec;color:#b91c1c}
+.ev-form{background:var(--ui-surface-2,#f7f9f8);border:1px solid var(--ui-border,#e3ede8);border-radius:12px;padding:11px;margin-top:10px;display:none}
+.ev-form.on{display:block}
+.ev-form label{display:block;font-size:10px;font-weight:800;color:var(--ui-text-2,#6b7280);text-transform:uppercase;letter-spacing:.3px;margin:8px 0 3px}
+.ev-form input,.ev-form select{width:100%;min-width:0;padding:9px 10px !important;border:1.5px solid #e5e7eb !important;border-radius:9px !important;font-size:12.5px !important;font-family:inherit}
+.ev-form .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ev-camp{font-size:11px;color:var(--ui-text-2,#4b5563);border-top:1px solid var(--ui-sep,#eef0ec);margin-top:8px;padding-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ev-camp b{color:var(--ui-text,#0a1f17)}
+
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
@@ -101,6 +128,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
   <div class="cg-sub" id="cgSub">Reversement automatique chaque lundi sur ton numéro paiement mobile.</div>
   <a class="cg-btn" href="portefeuille.html">Voir mon portefeuille →</a>
 </div>
+
+<div class="sec-title" style="margin-top:22px"><i data-lucide="calendar"></i>Événements SEN TEW</div>
+<div id="eventsBox" style="margin:10px 14px 0"><div class="empty">Chargement des événements…</div></div>
 
 <div class="sec-title"><i data-lucide="package"></i>Commandes à traiter<span class="cnt" id="ordCount">0</span></div>
 <div id="ordersBox"><div class="empty">Chargement…</div></div>
@@ -178,6 +208,7 @@ Promise.all([
   var vendor=(res[0]&&!res[0].error&&res[0].id)?res[0]:{shop_name:'Ma boutique',rating:5,followers:0,is_verified:false,commission_rate:8};
   var products=Array.isArray(res[1])?res[1]:[];
   var orders=Array.isArray(res[2])?res[2]:[];
+  window.__vendorProducts=products;
 
   $('shopName').textContent=vendor.shop_name;
   $('shopStats').textContent='★ '+(vendor.rating||5)+' · '+(vendor.followers||0)+' abonnés · '+products.length+' produits';
@@ -278,5 +309,141 @@ function showLevelUp(){
 })();
 </script>
   <script src="js/i18n.js"></script>
+
+<script>
+/* ===== Événements SEN TEW : inscription, campagne/vente flash liée, export .ics ===== */
+var EV_LIST=[], EV_CAMPS=[], EV_TOKEN='', EV_OPEN='';
+function evEsc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function evFmt(iso){
+  try{var d=new Date(iso);return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});}catch(e){return '';}
+}
+function evLocalInput(iso){
+  try{var d=new Date(iso);if(isNaN(d.getTime()))return '';return d.toISOString().slice(0,16);}catch(e){return '';}
+}
+function evToIso(v){
+  if(!v) return null;
+  var s=String(v); if(s.length===16) s+=':00';
+  var d=new Date(s + (s.indexOf('Z')>-1?'' : 'Z')); /* Dakar = UTC+0 */
+  return isNaN(d.getTime())?null:d.toISOString();
+}
+function loadVendorEvents(){
+  var box=document.getElementById('eventsBox');
+  if(!box) return;
+  EV_TOKEN=(typeof currentSessionToken==='function')?currentSessionToken():'';
+  if(!EV_TOKEN){ box.innerHTML='<div class="empty">Connecte-toi avec ton compte vendeur pour voir les événements.</div>'; return; }
+  supaRpc('sentew_vendor_events',{p_token:EV_TOKEN}).then(function(res){
+    if(!res||res.ok===false){
+      box.innerHTML='<div class="empty">Événements indisponibles pour le moment.<br>Le calendrier sera visible dès que le script SQL du lot 9 est exécuté.</div>';
+      return;
+    }
+    EV_LIST=Array.isArray(res.events)?res.events:[];
+    EV_CAMPS=Array.isArray(res.campaigns)?res.campaigns:[];
+    renderVendorEvents();
+  }).catch(function(){
+    box.innerHTML='<div class="empty">Événements indisponibles (réseau).</div>';
+  });
+}
+function renderVendorEvents(){
+  var box=document.getElementById('eventsBox');
+  if(!EV_LIST.length){ box.innerHTML='<div class="empty">Aucun événement à venir pour le moment.</div>'; return; }
+  var prods=window.__vendorProducts||[];
+  box.innerHTML=EV_LIST.map(function(ev){
+    var stCls=ev.status==='en_cours'?'':(ev.status==='termine'?'done':'wait');
+    var stTxt=ev.status==='en_cours'?'En cours':(ev.status==='termine'?'Terminé':'Dans '+(ev.days_until_start||0)+' j');
+    var mine=EV_CAMPS.filter(function(c){return c.event_id===ev.id;});
+    var h='<div class="ev-card">'+
+      '<div class="ev-top">'+
+        (ev.image_url?'<img src="'+evEsc(ev.image_url)+'" alt="" loading="lazy">':'')+
+        '<div class="ev-i"><b>'+evEsc(ev.name)+' <span class="ev-badge '+stCls+'">'+evEsc(stTxt)+'</span>'+(ev.registered?' <span class="ev-badge reg">Inscrit ✓</span>':'')+'</b>'+
+        '<small>Du '+evEsc(evFmt(ev.starts_at))+' au '+evEsc(evFmt(ev.ends_at))+' · notification aux vendeurs '+(ev.notify_days_before||15)+' j avant</small></div>'+
+      '</div>'+
+      (ev.description?'<div class="ev-desc">'+evEsc(ev.description)+'</div>':'')+
+      '<div class="ev-actions">'+
+        (ev.status!=='termine'&&!ev.registered?'<button type="button" class="ev-btn join" onclick="evJoin(\''+ev.id+'\')">Participer à l\'événement</button>':'')+
+        (ev.registered?'<button type="button" class="ev-btn camp" onclick="evToggleForm(\''+ev.id+'\')">Créer ma campagne / vente flash</button>':'')+
+        (ev.registered?'<button type="button" class="ev-btn leave" onclick="evLeave(\''+ev.id+'\')">Se retirer</button>':'')+
+        '<button type="button" class="ev-btn ics" onclick="evIcs(\''+ev.id+'\')">Ajouter au calendrier (.ics)</button>'+
+      '</div>';
+    if(ev.registered){
+      h+='<div class="ev-form'+(EV_OPEN===ev.id?' on':'')+'" data-event="'+ev.id+'">'+
+        '<label>Titre de ma campagne</label><input type="text" data-f="title" maxlength="90" placeholder="Ex : Offres spéciales '+evEsc(ev.name)+'" value="'+evEsc('Offres '+ev.name)+'">'+
+        '<label>Sous-titre (optionnel)</label><input type="text" data-f="subtitle" maxlength="120" placeholder="Ex : Livraison offerte">'+
+        '<div class="row2"><div><label>Produit (optionnel)</label><select data-f="product"><option value="">Aucun produit</option>'+prods.map(function(p){return '<option value="'+p.id+'">'+evEsc(p.name)+'</option>';}).join('')+'</select></div>'+
+        '<div><label>Image URL (optionnel)</label><input type="url" data-f="image" placeholder="https://…"></div></div>'+
+        '<div class="row2"><div><label>Prix flash (FCFA)</label><input type="number" data-f="flash" min="1" placeholder="Ex : 12000"></div>'+
+        '<div><label>Ancien prix (FCFA)</label><input type="number" data-f="old" min="1" placeholder="Ex : 17500"></div></div>'+
+        '<div class="row2"><div><label>Début (Dakar, UTC+0)</label><input type="datetime-local" data-f="start" value="'+evEsc(evLocalInput(ev.starts_at)+'')+'"></div>'+
+        '<div><label>Fin (Dakar, UTC+0)</label><input type="datetime-local" data-f="end" value="'+evEsc(evLocalInput(ev.ends_at))+'"></div></div>'+
+        '<div class="ev-actions"><button type="button" class="ev-btn join" onclick="evSaveCampaign(\''+ev.id+'\')">Enregistrer ma campagne</button></div>'+
+      '</div>';
+    }
+    if(mine.length){
+      h+='<div class="ev-camp"><b>Mes campagnes liées :</b> '+mine.map(function(c){
+        return evEsc(c.title)+' ('+(c.status==='en_cours'?'en cours':c.status==='programmee'?'programmée':c.status==='terminee'?'terminée':'inactive')+')'+
+          ' <button type="button" class="ev-btn del" onclick="evDeleteCampaign(\''+c.id+'\')">Supprimer</button>';
+      }).join(' · ')+'</div>';
+    }
+    h+='</div>';
+    return h;
+  }).join('');
+  if(window.lucide) lucide.createIcons();
+}
+function evFind(id){ return EV_LIST.find(function(e){return e.id===id;}); }
+function evJoin(id){
+  supaRpc('sentew_vendor_event_join',{p_token:EV_TOKEN,p_event_id:id}).then(function(r){
+    if(r&&r.ok){ if(typeof toast==='function')toast('✅ Inscription enregistrée pour l\'événement'); loadVendorEvents(); }
+    else if(typeof toast==='function'){toast('❌ '+((r&&(r.message||r.error))||'Inscription impossible'));}
+  });
+}
+function evLeave(id){
+  if(!confirm('Se retirer de cet événement ?')) return;
+  supaRpc('sentew_vendor_event_leave',{p_token:EV_TOKEN,p_event_id:id}).then(function(r){
+    if(r&&r.ok){ if(typeof toast==='function')toast('Inscription retirée'); loadVendorEvents(); }
+    else if(typeof toast==='function'){toast('❌ '+((r&&(r.message||r.error))||'Erreur'));}
+  });
+}
+function evToggleForm(id){
+  EV_OPEN=(EV_OPEN===id)?'':id;
+  document.querySelectorAll('.ev-form').forEach(function(f){
+    f.classList.toggle('on', f.getAttribute('data-event')===EV_OPEN);
+  });
+}
+function evIcs(id){
+  var ev=evFind(id);
+  if(ev && typeof sentewAddToCalendar==='function') sentewAddToCalendar(ev);
+}
+function evSaveCampaign(id){
+  var form=document.querySelector('.ev-form[data-event="'+id+'"]');
+  if(!form) return;
+  function val(f){ var el=form.querySelector('[data-f="'+f+'"]'); return el?String(el.value||'').trim():''; }
+  var title=val('title');
+  if(!title){ if(typeof toast==='function')toast('❌ Le titre est obligatoire'); return; }
+  var start=evToIso(val('start')), end=evToIso(val('end'));
+  if(!start||!end){ if(typeof toast==='function')toast('❌ Dates obligatoires'); return; }
+  var args={
+    p_event_id:id, p_title:title,
+    p_subtitle:val('subtitle')||null,
+    p_image_url:val('image')||null,
+    p_cta_text:'Voir l\'offre', p_cta_link:null,
+    p_starts_at:start, p_ends_at:end,
+    p_product_id:val('product')||null,
+    p_flash_price:val('flash')?parseFloat(val('flash')):null,
+    p_flash_old_price:val('old')?parseFloat(val('old')):null,
+    p_is_active:true
+  };
+  vendorCampaignSave(EV_TOKEN,args).then(function(r){
+    if(r&&r.ok){ if(typeof toast==='function')toast('✅ Campagne enregistrée'); EV_OPEN=''; loadVendorEvents(); }
+    else if(typeof toast==='function'){toast('❌ '+((r&&(r.message||r.error))||'Enregistrement impossible'));}
+  });
+}
+function evDeleteCampaign(cid){
+  if(!confirm('Supprimer cette campagne ?')) return;
+  vendorCampaignDelete(EV_TOKEN,cid).then(function(r){
+    if(r&&r.ok){ if(typeof toast==='function')toast('Campagne supprimée'); loadVendorEvents(); }
+    else if(typeof toast==='function'){toast('❌ '+((r&&(r.message||r.error))||'Erreur'));}
+  });
+}
+loadVendorEvents();
+</script>
 </body>
 </html>

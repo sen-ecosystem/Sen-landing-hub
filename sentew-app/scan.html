@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<script src="js/auth-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Scanner un code - SEN TEW</title>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="js/supabase.js"></script>
+<script src="js/code-label.js"></script>
+<script src="js/scan-camera.js"></script>
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:#f5f5f0;color:#0a1f17;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;padding-bottom:30px}
+  .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;background:rgba(255,255,255,.9);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid #e5e7eb}
+  .topbar h1{font-size:16px;font-weight:800;color:#0f6b4e;flex:1;margin:0;display:flex;align-items:center;gap:8px}
+  .topbar h1 i{width:18px;height:18px}
+  .icon-btn{width:40px;height:40px;border-radius:50%;background:#f5f5f0;border:none;display:flex;align-items:center;justify-content:center;color:#0f6b4e;cursor:pointer;text-decoration:none;flex-shrink:0}
+  .icon-btn i{width:19px;height:19px}
+  .wrap{max-width:720px;margin:0 auto;padding:14px 14px 24px}
+  .card{background:#fff;border-radius:20px;padding:16px;box-shadow:0 2px 10px rgba(10,31,23,.06);margin-bottom:12px}
+  .role-hint{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;color:#4b5563;line-height:1.5}
+  .role-hint i{width:17px;height:17px;color:#0f6b4e;flex-shrink:0;margin-top:1px}
+  .camera-zone{margin-top:12px}
+  #video{width:100%;max-height:300px;border-radius:14px;background:#0a1f17;display:none;object-fit:cover}
+  .cam-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .btn{min-height:46px;padding:12px 16px;border:none;border-radius:13px;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;font-family:inherit;text-decoration:none}
+  .btn i{width:16px;height:16px}
+  .btn-green{background:#0f6b4e;color:#fff}
+  .btn-line{background:#fff;border:1.5px solid #d7ded9;color:#0f6b4e}
+  .btn-amber{background:#fff4e0;color:#92400e;border:1.5px solid #fde68a}
+  .btn-block{width:100%}
+  .cam-status{font-size:12px;color:#6b7280;margin-top:8px;line-height:1.45}
+  .manual{margin-top:14px}
+  .manual label{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:#5b7a70;margin-bottom:6px}
+  .code-row{display:flex;gap:8px}
+  .code-input{flex:1;min-width:0;padding:14px 12px;border:2px solid #e5e7eb;border-radius:13px;font-size:18px;font-weight:800;font-family:'Courier New',monospace;letter-spacing:1px;outline:none;text-transform:uppercase;background:#fff;color:#0a1f17}
+  .code-input:focus{border-color:#0f6b4e}
+  .code-row .btn{flex-shrink:0;padding:12px 18px}
+  .result{border-radius:15px;padding:13px 14px;margin-bottom:12px;font-size:13px;line-height:1.5;display:none;border:1px solid transparent}
+  .result.show{display:block}
+  .result.ok{background:#e8f7ee;border-color:#a7e3bf;color:#065f46}
+  .result.err{background:#fdecec;border-color:#f3c1bd;color:#9b1c1c}
+  .result b{font-weight:900}
+  .result .r-code{font-family:'Courier New',monospace;font-size:16px;font-weight:900;letter-spacing:1px;display:block;margin-top:4px}
+  .result .r-state{display:inline-block;margin-top:6px;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:rgba(0,0,0,.06)}
+  .report-row{display:flex;gap:8px;margin-top:12px}
+  .report-row .btn{flex:1}
+  .history h3{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;color:#0f6b4e;margin:0 0 8px;display:flex;align-items:center;gap:6px}
+  .history h3 i{width:14px;height:14px}
+  .h-item{display:flex;align-items:center;gap:9px;padding:9px 0;border-top:1px solid #f0f2f0;font-size:12px}
+  .h-item:first-child{border-top:none}
+  .h-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .h-dot.ok{background:#10b981}.h-dot.err{background:#e63946}
+  .h-code{font-family:'Courier New',monospace;font-weight:800;flex-shrink:0}
+  .h-msg{color:#6b7280;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .h-time{color:#9aa5a0;font-size:10px;flex-shrink:0}
+  .empty{text-align:center;padding:40px 16px;color:#8aa69c;font-size:12.5px}
+  /* Modale signalement */
+  .modal{position:fixed;inset:0;background:rgba(10,31,23,.55);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
+  .modal.show{display:flex}
+  .mbox{background:#fff;border-radius:20px;padding:18px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto}
+  .mbox h3{font-size:16px;font-weight:800;margin:0 0 4px;display:flex;align-items:center;gap:7px}
+  .mbox p{font-size:12px;color:#6b7280;margin:0 0 12px;line-height:1.5}
+  .mbox label{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:#5b7a70;margin:10px 0 5px}
+  .mbox select,.mbox input,.mbox textarea{width:100%;padding:11px 12px;border:1.5px solid #e5e7eb;border-radius:11px;font:inherit;font-size:13px;background:#fff;color:#0a1f17}
+  .mbox textarea{min-height:78px;resize:vertical}
+  .mbox select:focus,.mbox input:focus,.mbox textarea:focus{outline:none;border-color:#0f6b4e}
+  .m-err{color:#b91c1c;font-size:12px;font-weight:700;min-height:16px;margin-top:8px}
+  .mbox .m-btns{display:flex;gap:8px;margin-top:12px}
+  .mbox .m-btns .btn{flex:1}
+  @media(min-width:760px){
+    .wrap{display:grid;grid-template-columns:1.25fr .85fr;gap:14px;align-items:start}
+    .colmain,.colside{min-width:0}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="icon-btn" id="backBtn" href="index.html" aria-label="Retour"><i data-lucide="arrow-left"></i></a>
+  <h1><i data-lucide="scan-line"></i> Scanner un code</h1>
+  <a class="icon-btn" href="etiquette.html" aria-label="Étiquette"><i data-lucide="tag"></i></a>
+</header>
+
+<div class="wrap">
+  <div class="colmain">
+    <div class="card">
+      <div class="role-hint"><i data-lucide="info"></i><span id="roleHint">Chargement…</span></div>
+      <div class="camera-zone">
+        <video id="video" playsinline muted></video>
+        <div class="cam-row">
+          <button class="btn btn-green btn-block" id="camBtn" type="button" onclick="toggleCamera()"><i data-lucide="camera"></i> Activer la caméra</button>
+        </div>
+        <div class="cam-status" id="camStatus"></div>
+      </div>
+      <div class="manual">
+        <label for="codeInput">Saisie manuelle du code (secours)</label>
+        <div class="code-row">
+          <input class="code-input" id="codeInput" type="text" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex : STW-AAA111 ou 4821">
+          <button class="btn btn-green" id="sendBtn" type="button" onclick="submitCode(null)"><i data-lucide="check"></i> Valider</button>
+        </div>
+      </div>
+      <div class="report-row">
+        <button class="btn btn-amber" id="reportBtn" type="button" onclick="openReport()"><i data-lucide="alert-triangle"></i> Signaler un problème</button>
+      </div>
+    </div>
+    <div class="result" id="result" role="status" aria-live="polite"></div>
+  </div>
+  <div class="colside">
+    <div class="card history">
+      <h3><i data-lucide="history"></i> Historique récent</h3>
+      <div id="historyList"><div class="empty">Aucun scan pour l'instant.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modale signalement -->
+<div class="modal" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="repTitle">
+  <div class="mbox">
+    <h3 id="repTitle"><i data-lucide="alert-triangle" style="width:18px;color:#b45309"></i> Signaler un problème</h3>
+    <p>Le signalement est enregistré et visible par l'administration SEN TEW. La saisie manuelle du code reste le secours pour poursuivre la transaction, avec la même vérification côté serveur.</p>
+    <label for="repOrder">Commande concernée</label>
+    <select id="repOrder"></select>
+    <label for="repMotif">Motif</label>
+    <select id="repMotif">
+      <option value="qr_illisible">QR illisible</option>
+      <option value="code_errone">Code erroné</option>
+      <option value="etiquette_abimee">Étiquette abîmée</option>
+      <option value="autre">Autre</option>
+    </select>
+    <label for="repCode">Code scanné ou saisi (facultatif)</label>
+    <input id="repCode" type="text" maxlength="60" autocomplete="off" placeholder="Ex: STW-XXXXXX">
+    <label for="repComment">Commentaire</label>
+    <textarea id="repComment" maxlength="1000" placeholder="Décris le problème (obligatoire pour « Autre »)"></textarea>
+    <div class="m-err" id="repErr"></div>
+    <div class="m-btns">
+      <button class="btn btn-line" type="button" onclick="closeReport()">Annuler</button>
+      <button class="btn btn-green" type="button" id="repSend" onclick="sendReport()">Envoyer le signalement</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var PARAMS = new URLSearchParams(location.search);
+  var ORDER_HINT = PARAMS.get('order') || PARAMS.get('id') || '';
+  var FROM_ADMIN = PARAMS.get('from') === 'admin';
+  var ME = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+  var ROLE = ME && ME.role ? ME.role : (FROM_ADMIN ? 'admin' : '');
+  var ORDERS = [];
+  var LAST_ORDER = null;
+  var BUSY = false;
+  var CAM = null;
+  var HISTORY = [];
+
+  var STATUS_FR = {
+    confirmed: 'Confirmée', preparing: 'Prête / expédiée', picked_up: 'Récupérée',
+    in_transit: 'En route', delivered: 'Livrée', cancelled: 'Annulée'
+  };
+
+  function esc(s){var d=document.createElement('div');d.textContent=String(s==null?'':s);return d.innerHTML;}
+
+  function adminToken(){
+    try{
+      var s = sessionStorage.getItem('sentew_admin') || localStorage.getItem('sentew_admin') || '';
+      if(!s) return '';
+      try{ var o = JSON.parse(s); if(o && o.token && /^[0-9a-f-]{36}$/i.test(o.token)) return o.token; if(typeof o==='string' && /^[0-9a-f-]{36}$/i.test(o)) return o; }catch(e){}
+      if(/^[0-9a-f-]{36}$/i.test(s)) return s;
+    }catch(e){}
+    return '';
+  }
+  function pageToken(){
+    var t = (ME && ME.session_token) ? ME.session_token : '';
+    if (FROM_ADMIN) return adminToken() || t;
+    return t || adminToken();
+  }
+  function backTarget(){
+    if (ROLE === 'livreur') return 'livreur.html';
+    if (ROLE === 'vendeur') return 'commandes-vendeur.html';
+    if (ROLE === 'admin') return 'admin.html';
+    return 'index.html';
+  }
+
+  function init(){
+    document.getElementById('backBtn').href = backTarget();
+    if (ROLE === 'vendeur') {
+      document.getElementById('roleHint').textContent = 'Vendeur : scanne l\'étiquette du colis (code-barres ou QR) pour le marquer prêt / expédié. Sans scan, la commande ne peut pas passer en préparation.';
+    } else if (ROLE === 'livreur') {
+      document.getElementById('roleHint').textContent = 'Livreur : scanne le code du colis chez le vendeur (récupéré), puis à nouveau pour partir en route. À la remise, saisis le code de livraison du client.';
+    } else if (ROLE === 'admin') {
+      document.getElementById('roleHint').textContent = 'Administrateur : identification d\'un colis (lecture seule, le statut n\'est pas modifié).';
+      document.getElementById('reportBtn').style.display = 'none';
+    } else {
+      document.getElementById('roleHint').textContent = 'Le scan est réservé aux vendeurs et aux livreurs.';
+    }
+    if (ROLE === 'vendeur' || ROLE === 'livreur') loadOrders();
+    if (window.lucide) lucide.createIcons();
+
+    var input = document.getElementById('codeInput');
+    input.addEventListener('keydown', function(e){
+      if (e.key === 'Enter') { e.preventDefault(); submitCode(null); }
+    });
+  }
+
+  function loadOrders(){
+    var fn = ROLE === 'vendeur' ? 'sentew_vendor_orders' : 'sentew_driver_orders';
+    supaRpc(fn, { p_token: pageToken() }).then(function(rows){
+      ORDERS = Array.isArray(rows) ? rows : [];
+      fillReportOrders();
+    });
+  }
+
+  function fillReportOrders(){
+    var sel = document.getElementById('repOrder');
+    var rows = ORDERS.filter(function(o){ return o.status !== 'cancelled'; });
+    if (!rows.length) {
+      sel.innerHTML = '<option value="">Aucune commande disponible</option>';
+      return;
+    }
+    var chosen = ORDER_HINT || (LAST_ORDER && LAST_ORDER.order_id) || '';
+    sel.innerHTML = rows.map(function(o){
+      var label = (o.tracking_code || o.ref || String(o.id).slice(0,8)) + ' · ' + (o.address || o.city || '') + ' · ' + (STATUS_FR[o.status] || o.status);
+      return '<option value="' + esc(o.id) + '"' + (String(o.id) === String(chosen) ? ' selected' : '') + '>' + esc(label) + '</option>';
+    }).join('');
+    if (chosen && !rows.some(function(o){ return String(o.id) === String(chosen); })) {
+      if (/^[0-9a-f-]{36}$/i.test(chosen)) {
+        sel.insertAdjacentHTML('afterbegin', '<option value="' + esc(chosen) + '" selected>Commande ' + esc(String(chosen).slice(0,8)) + '</option>');
+      }
+    }
+  }
+
+  function toggleCamera(){
+    if (CAM) { stopCamera(); return; }
+    var video = document.getElementById('video');
+    var status = document.getElementById('camStatus');
+    var btn = document.getElementById('camBtn');
+    btn.disabled = true;
+    status.textContent = 'Ouverture de la caméra…';
+    SENTEW_SCAN.start(video, function(code){
+      document.getElementById('codeInput').value = SENTEW_LABEL.normalizeScanCode(code);
+      submitCode('camera');
+    }, function(msg){
+      status.textContent = msg;
+    }).then(function(handle){
+      btn.disabled = false;
+      CAM = handle;
+      if (CAM) {
+        btn.innerHTML = '<i data-lucide="camera-off"></i> Arrêter la caméra';
+        if (window.lucide) lucide.createIcons();
+      } else {
+        btn.innerHTML = '<i data-lucide="camera"></i> Activer la caméra';
+        if (window.lucide) lucide.createIcons();
+      }
+    });
+  }
+  function stopCamera(){
+    if (CAM) { try { CAM.stop(); } catch(e){} CAM = null; }
+    var btn = document.getElementById('camBtn');
+    if (btn) { btn.innerHTML = '<i data-lucide="camera"></i> Activer la caméra'; if (window.lucide) lucide.createIcons(); }
+    var st = document.getElementById('camStatus'); if (st) st.textContent = 'Caméra arrêtée.';
+  }
+
+  function showResult(ok, title, message, extra){
+    var box = document.getElementById('result');
+    box.className = 'result show ' + (ok ? 'ok' : 'err');
+    var html = '<b>' + esc(title) + '</b><br>' + esc(message || '');
+    if (extra && extra.tracking_code) {
+      html += '<span class="r-code">' + esc(extra.tracking_code) + '</span>';
+      if (extra.status) html += '<span class="r-state">' + esc(STATUS_FR[extra.status] || extra.status) + '</span>';
+    }
+    box.innerHTML = html;
+  }
+
+  function addHistory(code, ok, message, order){
+    HISTORY.unshift({ code: code, ok: ok, message: message, time: new Date() });
+    if (HISTORY.length > 8) HISTORY.length = 8;
+    renderHistory();
+  }
+  function renderHistory(){
+    var el = document.getElementById('historyList');
+    if (!HISTORY.length) { el.innerHTML = '<div class="empty">Aucun scan pour l\'instant.</div>'; return; }
+    el.innerHTML = HISTORY.map(function(h){
+      var t = h.time.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+      return '<div class="h-item"><span class="h-dot ' + (h.ok?'ok':'err') + '"></span>' +
+        '<span class="h-code">' + esc(h.code || '—') + '</span>' +
+        '<span class="h-msg">' + esc(h.message || '') + '</span>' +
+        '<span class="h-time">' + t + '</span></div>';
+    }).join('');
+  }
+
+  function submitCode(source){
+    if (BUSY) return Promise.resolve();
+    var input = document.getElementById('codeInput');
+    var raw = input.value.trim();
+    var code = SENTEW_LABEL.normalizeScanCode(raw);
+    if (!code) {
+      showResult(false, 'Code manquant', 'Saisis ou scanne un code pour continuer.');
+      input.focus();
+      return Promise.resolve();
+    }
+    var tok = pageToken();
+    if (!tok) {
+      showResult(false, 'Connexion requise', 'Connecte-toi à nouveau pour scanner.');
+      return Promise.resolve();
+    }
+    BUSY = true;
+    document.getElementById('sendBtn').disabled = true;
+    showResult(true, 'Vérification…', 'Consultation du colis en cours.');
+    return supaRpc('sentew_scan_event', { p_token: tok, p_code: raw }).then(function(res){
+      BUSY = false;
+      document.getElementById('sendBtn').disabled = false;
+      if (!res || res.ok !== true) {
+        var msg = (res && res.message) || 'Code refusé.';
+        var title = 'Scan refusé';
+        if (res && res.error === 'code_inconnu') title = 'Code inconnu';
+        else if (res && res.error === 'pas_votre_commande') title = 'Pas votre commande';
+        else if (res && res.error === 'code_livraison_trop_tot') title = 'Code trop tôt';
+        else if (res && res.error === 'session') title = 'Session expirée';
+        showResult(false, title, msg, res);
+        addHistory(code, false, msg, res);
+        document.getElementById('repCode').value = code;
+        return;
+      }
+      var label = res.message || 'Code validé.';
+      showResult(true, 'Code valide', label, res);
+      addHistory(code, true, label, res);
+      LAST_ORDER = res;
+      if (res.order_id && /^[0-9a-f-]{36}$/i.test(res.order_id)) ORDER_HINT = res.order_id;
+      input.value = '';
+      loadOrders();
+      if (window.navigator && navigator.vibrate) { try { navigator.vibrate(60); } catch(e){} }
+    }).catch(function(){
+      BUSY = false;
+      document.getElementById('sendBtn').disabled = false;
+      showResult(false, 'Erreur réseau', 'Vérifie ta connexion internet et réessaie.');
+      addHistory(code, false, 'Erreur réseau', null);
+    });
+  }
+
+  /* ===== Signalement d'un problème de code / etiquette ===== */
+  function openReport(){
+    if (!ORDERS.length) loadOrders();
+    fillReportOrders();
+    var codeVal = SENTEW_LABEL.normalizeScanCode(document.getElementById('codeInput').value || '');
+    if (codeVal && !document.getElementById('repCode').value) document.getElementById('repCode').value = codeVal;
+    if (LAST_ORDER && LAST_ORDER.order_id && ORDERS.some(function(o){ return String(o.id) === String(LAST_ORDER.order_id); })) {
+      document.getElementById('repOrder').value = LAST_ORDER.order_id;
+    }
+    document.getElementById('repErr').textContent = '';
+    document.getElementById('reportModal').classList.add('show');
+  }
+  function closeReport(){ document.getElementById('reportModal').classList.remove('show'); }
+  function sendReport(){
+    var orderId = document.getElementById('repOrder').value;
+    var motif = document.getElementById('repMotif').value;
+    var comment = document.getElementById('repComment').value.trim();
+    var code = document.getElementById('repCode').value.trim();
+    var err = document.getElementById('repErr');
+    if (!orderId) { err.textContent = 'Choisis la commande concernée.'; return; }
+    if (motif === 'autre' && !comment) { err.textContent = 'Précise le problème dans le commentaire.'; return; }
+    var btn = document.getElementById('repSend');
+    btn.disabled = true; err.textContent = '';
+    supaRpc('sentew_report_code_issue', {
+      p_token: pageToken(), p_order_id: orderId, p_motif: motif,
+      p_comment: comment || null, p_code: code || null
+    }).then(function(res){
+      btn.disabled = false;
+      if (!res || res.ok !== true) { err.textContent = (res && res.message) || 'Signalement refusé.'; return; }
+      closeReport();
+      document.getElementById('repComment').value = '';
+      showResult(true, 'Problème signalé', (res.message || 'Signalement enregistré.') + ' Saisis le code à la main ci-dessous si le scan ne fonctionne pas.', { tracking_code: res.tracking_code, status: LAST_ORDER && LAST_ORDER.status });
+      addHistory(code || 'signalement', true, 'Signalement : ' + (res.motif_label || motif), res);
+      var input = document.getElementById('codeInput');
+      if (!input.value && code) input.value = code;
+      input.focus();
+      if (window.lucide) lucide.createIcons();
+    }).catch(function(){
+      btn.disabled = false;
+      err.textContent = 'Erreur réseau : réessaie.';
+    });
+  }
+
+  window.toggleCamera = toggleCamera;
+  window.submitCode = submitCode;
+  window.openReport = openReport;
+  window.closeReport = closeReport;
+  window.sendReport = sendReport;
+
+  init();
+})();
+</script>
+<script src="js/dark-mode.js"></script>
+</body>
+</html>

@@ -7,9 +7,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Livreur - SEN TEW</title>
 <script src="https://unpkg.com/lucide@latest"></script>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="js/security-shield.js"></script>
 <script src="js/supabase.js"></script>
+<script src="js/vendor/qrcode.min.js"></script>
+<script src="js/code-label.js"></script>
+<script src="js/scan-camera.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{overflow-x:hidden;max-width:100vw;overscroll-behavior-x:none}
@@ -75,6 +77,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <header class="topbar">
   <div class="avatar">ON</div>
   <div style="flex:1"><h1 id="drvName">Livreur</h1><p id="drvInfo">Partenaire livraison · SEN TEW</p></div>
+  <a href="scan.html" aria-label="Scanner un colis" title="Scanner un colis" style="width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;flex-shrink:0"><i data-lucide="scan-line" style="width:20px;height:20px"></i></a>
   <i data-lucide="bike" style="width:26px;color:#4ade80"></i>
 </header>
 
@@ -114,13 +117,15 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
   <div class="m-box">
     <h3 id="mTitle">Scanner le colis</h3>
     <p id="mDesc"></p>
-    <div id="qrReader"></div>
+    <video id="qrReader" playsinline muted style="width:100%;max-height:220px;border-radius:12px;background:#0a1f17;display:none;margin-bottom:10px;object-fit:cover"></video>
+    <div id="camStatus" style="font-size:11px;color:#6B7280;margin-bottom:6px;line-height:1.4"></div>
     <input type="text" id="mInput" maxlength="10" placeholder="ou tape le code">
     <div class="m-err" id="mErr"></div>
     <div class="m-btns">
       <button class="btn btn-grey" onclick="closeModal()">Annuler</button>
       <button class="btn btn-green" onclick="validateCode()">Valider</button>
     </div>
+    <a id="scanReportLink" href="scan.html" style="display:block;margin-top:10px;font-size:11px;font-weight:800;color:#b45309;text-decoration:none">⚠️ Signaler un problème de QR ou de code</a>
   </div>
 </div>
 
@@ -228,7 +233,7 @@ function render(){
     } else if (o.status === 'confirmed' || o.status === 'preparing') {
       actions = '<button class="btn btn-blue" onclick="openScan(\'' + o.id + '\',\'pickup\')"><i data-lucide="scan-line"></i> Scanner le colis chez le vendeur</button>';
     } else if (o.status === 'picked_up') {
-      actions = '<button class="btn btn-purple" onclick="goTransit(\'' + o.id + '\')"><i data-lucide="navigation"></i> En route</button>';
+      actions = '<button class="btn btn-purple" onclick="openScan(\'' + o.id + '\',\'transit\')"><i data-lucide="scan-line"></i> En route (scanner le colis)</button>';
     } else if (o.status === 'in_transit') {
       actions = '<button class="btn btn-green" onclick="openScan(\'' + o.id + '\',\'delivery\')"><i data-lucide="package-check"></i> Livrer (code client)</button>';
     }
@@ -238,6 +243,7 @@ function render(){
       '<div class="o-row"><i data-lucide="map-pin"></i> ' + (o.address || '') + ', ' + (o.city || 'Dakar') + '</div>' +
       '<div class="o-row"><i data-lucide="banknote"></i> ' + fmtPrix(o.total) + ' FCFA' + (o.payment_method === 'cash' ? ' · <b style="color:#b45309">À ENCAISSER</b>' : ' · ' + (o.payment_status==='paid' ? 'payé ✓' : 'paiement ' + (o.payment_method||'à confirmer'))) + '</div>' +
       '<div class="o-info" onclick="showTip()"><i data-lucide="info"></i> Code retrait vendeur : <b>' + (o.pickup_code || '—') + '</b> · Touche pour le guide</div>' +
+      (o.driver_id === DRIVER_ID ? '<div class="o-row"><i data-lucide="tag"></i> <a href="etiquette.html?order=' + encodeURIComponent(o.id) + '" style="color:#0f6b4e;font-weight:800;text-decoration:none">Voir / imprimer l\'étiquette d\'expédition</a></div>' : '') +
       '<div class="o-actions">' + actions +
         '<a class="btn btn-gps" style="text-decoration:none" href="https://www.openstreetmap.org/search?query=' + encodeURIComponent((o.address||'') + ' ' + (o.city||'Dakar')) + '" target="_blank"><i data-lucide="map"></i></a>' +
       '</div></div>';
@@ -296,52 +302,47 @@ function openScan(orderId, mode){
   SCAN_MODE = mode;
   document.getElementById('mErr').textContent = '';
   document.getElementById('mInput').value = '';
+  document.getElementById('camStatus').textContent = '';
   if (mode === 'pickup') {
     document.getElementById('mTitle').textContent = '📦 Retrait colis';
-    document.getElementById('mDesc').textContent = 'Scanne le QR du vendeur ou tape le code retrait à 4 chiffres';
-    document.getElementById('mInput').placeholder = 'Code retrait';
+    document.getElementById('mDesc').textContent = 'Scanne le code-barres / QR du colis ou saisis le code retrait à 4 chiffres';
+    document.getElementById('mInput').placeholder = 'Code colis ou retrait';
+  } else if (mode === 'transit') {
+    document.getElementById('mTitle').textContent = '🛵 En route';
+    document.getElementById('mDesc').textContent = 'Scanne à nouveau le code du colis (ou saisis le code retrait) pour confirmer le départ';
+    document.getElementById('mInput').placeholder = 'Code colis ou retrait';
   } else {
     document.getElementById('mTitle').textContent = '🏠 Confirmation livraison';
     document.getElementById('mDesc').textContent = 'Demande au client son code de livraison à 4 chiffres';
     document.getElementById('mInput').placeholder = 'Code client';
   }
+  document.getElementById('scanReportLink').href = 'scan.html?order=' + encodeURIComponent(orderId);
   document.getElementById('modal').classList.add('show');
   startCamera();
 }
 
 function startCamera(){
-  if (!window.Html5Qrcode) return;
-  try {
-    qrScanner = new Html5Qrcode('qrReader');
-    qrScanner.start(
-      { facingMode: 'environment' },
-      { fps: 8, qrbox: 200 },
-      function(text){ onScanned(text); },
-      function(){}
-    ).catch(function(){});
-  } catch(e){}
+  if (!window.SENTEW_SCAN) {
+    document.getElementById('camStatus').textContent = 'Caméra non disponible : saisis le code.';
+    return;
+  }
+  SENTEW_SCAN.start(document.getElementById('qrReader'), function(text){ onScanned(text); }, function(msg){
+    document.getElementById('camStatus').textContent = msg;
+  }).then(function(handle){
+    qrScanner = handle;
+  });
+  document.getElementById('camStatus').textContent = 'Ouverture de la caméra…';
 }
 
 function onScanned(text){
-  if (SCAN_MODE === 'pickup' &&
-      (text === SCAN_ORDER.tracking_code || text === SCAN_ORDER.pickup_code)) {
-    doPickup(text);
-  } else if (SCAN_MODE === 'delivery' && text === SCAN_ORDER.delivery_code) {
-    doDeliver(text);
-  } else {
-    document.getElementById('mErr').textContent = '❌ Mauvais colis ! Vérifie le code ' + (SCAN_ORDER.tracking_code || '');
-  }
+  document.getElementById('mInput').value = SENTEW_LABEL.normalizeScanCode(text);
+  doScan(text);
 }
 
 function validateCode(){
-  var val = document.getElementById('mInput').value.trim().toUpperCase();
-  if (SCAN_MODE === 'pickup') {
-    if (val === SCAN_ORDER.pickup_code || val === SCAN_ORDER.tracking_code) doPickup(val);
-    else document.getElementById('mErr').textContent = '❌ Code incorrect, redemande au vendeur';
-  } else {
-    if (val === SCAN_ORDER.delivery_code) doDeliver(val);
-    else document.getElementById('mErr').textContent = '❌ Code incorrect, redemande au client';
-  }
+  var val = document.getElementById('mInput').value.trim();
+  if (!val) { document.getElementById('mErr').textContent = 'Saisis ou scanne un code'; return; }
+  doScan(val);
 }
 
 function closeModal(){
@@ -349,29 +350,21 @@ function closeModal(){
   document.getElementById('modal').classList.remove('show');
 }
 
-function doPickup(code){
-  driverUpdate(SCAN_ORDER.id, 'picked_up', code, 'Colis récupéré chez le vendeur').then(function(res){
-    if (!res || !res.ok) { document.getElementById('mErr').textContent = '❌ Code refusé par le serveur'; return; }
+function doScan(code){
+  var btn = document.querySelector('#modal .btn-green');
+  if (btn) btn.disabled = true;
+  supaRpc('sentew_scan_event', { p_token: currentSessionToken(), p_code: code }).then(function(res){
+    if (btn) btn.disabled = false;
+    if (!res || res.ok !== true) {
+      document.getElementById('mErr').textContent = '❌ ' + ((res && res.message) || 'Code refusé par le serveur');
+      return;
+    }
     closeModal();
-    toast('📦 Colis récupéré ! Touche « En route » en partant.');
+    toast('✅ ' + (res.message || 'Code validé'));
     load();
-  });
-}
-
-function goTransit(orderId){
-  driverUpdate(orderId, 'in_transit', null, 'En route vers le client').then(function(res){
-    if (!res || !res.ok) { toast('❌ Action impossible'); return; }
-    toast('🛵 En route ! Le client suit ta position quand le GPS est actif.');
-    load();
-  });
-}
-
-function doDeliver(code){
-  driverUpdate(SCAN_ORDER.id, 'delivered', code, 'Livré et confirmé par code client').then(function(res){
-    if (!res || !res.ok) { document.getElementById('mErr').textContent = '❌ Code livraison refusé par le serveur'; return; }
-    closeModal();
-    toast('🎉 Livraison confirmée !');
-    load();
+  }).catch(function(){
+    if (btn) btn.disabled = false;
+    document.getElementById('mErr').textContent = '❌ Erreur réseau, réessaie';
   });
 }
 

@@ -139,6 +139,14 @@ function refreshAiState(){
     : 'Aucun moteur IA n\'est configuré sur cet appareil : la <b>recherche réelle dans le catalogue</b> fonctionne (mots-clés, catégories, prix). <a href="config-ia.html" style="font-weight:700">Configurer le moteur IA</a>';
 }
 refreshAiState();
+/* Lien depuis la barre de recherche de l'accueil : ?q=... relance la recherche */
+(function(){
+  var q = new URLSearchParams(location.search).get('q');
+  if (q) {
+    var i = document.getElementById('searchInput');
+    if (i) { i.value = q; setTimeout(function(){ smartSearch(); }, 250); }
+  }
+})();
 
 /* ===== Historique de recherche (localStorage) ===== */
 function histGet(){ try{ return JSON.parse(localStorage.getItem('sentew_search_history')||'[]'); }catch(e){ return []; } }
