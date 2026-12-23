@@ -35,6 +35,7 @@
           <div class="pnote" style="text-transform:uppercase;letter-spacing:.5px;font-size:10.5px;font-weight:800">Mission de livraison</div>
           <div class="pmission-code" id="mCode">—</div>
           <div class="pnote" id="mAssigned">—</div>
+          <div class="pnote" id="mQuote" style="margin-top:2px;font-weight:700"></div>
         </div>
         <span class="pst" id="mStatus">—</span>
       </div>
@@ -364,8 +365,25 @@
     });
   });
 
+  function loadQuoteMeta() {
+    window.partRpc('sentew_partner_missions_list').then(function (j) {
+      if (!j || !j.ok || !Array.isArray(j.missions)) return;
+      var found = null;
+      j.missions.forEach(function (m) { if (String(m.id) === String(ID)) found = m; });
+      if (!found) return;
+      var bits = [];
+      if (found.quoted_fee != null) bits.push('Prix estimé : ' + Number(found.quoted_fee).toLocaleString('fr-FR') + ' F');
+      if (found.assigned_by === 'vendeur') bits.push('Mission confiée par le vendeur');
+      else if (found.source === 'admin' || found.assigned_by === 'admin') bits.push('Mission attribuée par l\'équipe SEN TEW');
+      if (found.quoted_distance_km != null) bits.push(Number(found.quoted_distance_km).toLocaleString('fr-FR') + ' km');
+      if (found.quoted_delay_hours != null) bits.push('délai ' + Number(found.quoted_delay_hours).toLocaleString('fr-FR') + ' h');
+      var elq = el('mQuote');
+      if (elq) elq.textContent = bits.join(' · ');
+    });
+  }
   function load(silent) {
     clearMsg();
+    loadQuoteMeta();
     window.partRpc('sentew_partner_mission_get', { p_mission_id: ID }).then(function (j) {
       if (window.partHandleAuthError(j)) return;
       if (!j || !j.ok) {

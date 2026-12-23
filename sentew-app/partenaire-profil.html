@@ -47,6 +47,44 @@
     <div class="pstat"><div class="pv" id="mDone">–</div><div class="pl">Livrées</div></div>
   </div>
 
+  <div class="pcard" id="tariffCard">
+    <h2>Ma grille tarifaire</h2>
+    <p class="lead">Ces tarifs servent à calculer le prix estimé proposé par votre partenaire aux vendeurs de SEN TEW. Vous pouvez prévoir des tarifs différents par ville ou par zone (prioritaires sur la grille par défaut).</p>
+    <div class="ptar-state" id="tariffState">Chargement de votre grille tarifaire…</div>
+    <div class="ptar-grid" style="margin-top:12px">
+      <div class="pfield"><label class="plabel" for="tBase">Prix de base (FCFA)</label><input class="pinput" id="tBase" type="number" min="0" step="1" inputmode="decimal" placeholder="Ex : 1 500"></div>
+      <div class="pfield"><label class="plabel" for="tKm">Prix au km (FCFA)</label><input class="pinput" id="tKm" type="number" min="0" step="1" inputmode="decimal" placeholder="Ex : 300"></div>
+      <div class="pfield"><label class="plabel" for="tKg">Prix au kg (FCFA)</label><input class="pinput" id="tKg" type="number" min="0" step="1" inputmode="decimal" placeholder="Ex : 100"></div>
+      <div class="pfield"><label class="plabel" for="tMin">Minimum (FCFA)</label><input class="pinput" id="tMin" type="number" min="0" step="1" inputmode="decimal" placeholder="Ex : 2 000"></div>
+      <div class="pfield"><label class="plabel" for="tInter">Longue distance — prix au km (facultatif)</label><input class="pinput" id="tInter" type="number" min="0" step="1" inputmode="decimal" placeholder="Ex : 400"></div>
+      <div class="pfield"><label class="plabel" for="tDelay">Délai estimé en heures (facultatif)</label><input class="pinput" id="tDelay" type="number" min="0" step="0.5" inputmode="decimal" placeholder="Ex : 24"></div>
+    </div>
+
+    <h3>Tarifs par ville / zone</h3>
+    <p class="pnote" id="zonesNote" style="margin-bottom:8px"></p>
+    <div id="zonesList"></div>
+    <div class="ptar-add">
+      <button class="pbtn line" type="button" id="addZoneBtn"><i data-lucide="plus"></i> Ajouter une ville</button>
+      <span class="pnote">Le tarif de la ville s'applique quand la livraison est dans cette ville.</span>
+    </div>
+
+    <div class="pmsg" id="tariffMsg" role="status" aria-live="polite"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="pbtn primary" type="button" id="saveTariffBtn" style="flex:1;min-width:180px"><i data-lucide="save"></i> Enregistrer ma grille</button>
+    </div>
+
+    <h3>Ma position (pour le calcul des distances)</h3>
+    <div class="ptar-grid">
+      <div class="pfield"><label class="plabel" for="pCityEdit">Ville de base</label><input class="pinput" id="pCityEdit" type="text" maxlength="80" placeholder="Ex : Dakar"></div>
+      <div class="pfield" style="grid-column:span 2"><label class="plabel">Coordonnées enregistrées</label><div class="pinput" id="pGeoVal" style="display:flex;align-items:center;color:var(--ui-text-2);font-weight:600">—</div></div>
+    </div>
+    <div class="ptar-geo">
+      <button class="pbtn line" type="button" id="geoBtn"><i data-lucide="map-pin"></i> Utiliser ma position</button>
+      <button class="pbtn line" type="button" id="saveCityBtn"><i data-lucide="check"></i> Enregistrer la ville</button>
+    </div>
+    <div class="pnote" id="geoMsg" style="margin-top:6px"></div>
+  </div>
+
   <div class="pcard" id="api">
     <h2>Accès API SEN TEW Logistique</h2>
     <p class="lead">Vous transmettez déjà vos mises à jour depuis votre propre système ? L'API SEN TEW expose exactement les mêmes missions et le même historique de suivi que le portail. Les clés d'API sont remises par l'équipe SEN TEW aux partenaires équipés.</p>
@@ -91,6 +129,144 @@
     set('apiKeys', p.keys_active);
     set('apiLast', p.keys_last_used_at ? window.partDate(p.keys_last_used_at) : 'Aucun appel');
   });
+  /* ===== Grille tarifaire partenaire ===== */
+  var ZONES = [];
+  function tNum(id){ var v = document.getElementById(id).value; v = String(v == null ? '' : v).replace(',', '.').trim(); return v; }
+  function tParse(v){ if (v === '') return NaN; var n = Number(v); return isFinite(n) ? n : NaN; }
+  function escT(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function setTariffMsg(text, kind){
+    var b = el('tariffMsg');
+    b.textContent = text || '';
+    b.className = 'pmsg' + (text ? ' ' + (kind || 'ok') : '');
+  }
+  function setTariffState(has){
+    var st = el('tariffState');
+    st.textContent = has ? 'Grille enregistrée : ces tarifs sont visibles par les vendeurs.' : 'Aucune grille enregistrée pour le moment : renseignez vos tarifs puis enregistrez.';
+    st.className = 'ptar-state ' + (has ? 'ok' : 'warn');
+  }
+  function renderZones(){
+    var box = el('zonesList');
+    el('zonesNote').textContent = ZONES.length ? 'Tarifs spécifiques (' + ZONES.length + ') — ils remplacent la grille par défaut pour la ville concernée.' : 'Aucun tarif par ville : la grille par défaut s\'applique partout.';
+    if (!ZONES.length) { box.innerHTML = ''; return; }
+    box.innerHTML = ZONES.map(function(z, i){
+      return '<div class="ptar-row" data-i="' + i + '">' +
+        '<div class="pfield ptar-city"><label class="plabel">Ville / zone</label><input class="pinput z-city" type="text" maxlength="80" placeholder="Ex : Thiès" value="' + escT(z.city) + '"></div>' +
+        '<div class="pfield"><label class="plabel">Base</label><input class="pinput z-base" type="number" min="0" step="1" value="' + escT(z.base_fee) + '"></div>' +
+        '<div class="pfield"><label class="plabel">/ km</label><input class="pinput z-km" type="number" min="0" step="1" value="' + escT(z.per_km) + '"></div>' +
+        '<div class="pfield"><label class="plabel">/ kg</label><input class="pinput z-kg" type="number" min="0" step="1" value="' + escT(z.per_kg) + '"></div>' +
+        '<div class="pfield"><label class="plabel">Minimum</label><input class="pinput z-min" type="number" min="0" step="1" value="' + escT(z.min_fee) + '"></div>' +
+        '<div class="pfield"><label class="plabel">Délai (h)</label><input class="pinput z-delay" type="number" min="0" step="0.5" value="' + escT(z.delay_hours == null ? '' : z.delay_hours) + '"></div>' +
+        '<button class="ptar-rm" type="button" data-rm="' + i + '" aria-label="Retirer cette ville">✕</button>' +
+        '</div>';
+    }).join('');
+    if (window.partIcons) window.partIcons(); else if (window.lucide) lucide.createIcons();
+  }
+  function readZones(){
+    var rows = document.querySelectorAll('#zonesList .ptar-row');
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var city = (r.querySelector('.z-city').value || '').trim();
+      if (!city) { setTariffMsg('Indiquez la ville de chaque ligne de tarif.', 'err'); return null; }
+      var base = tParse((r.querySelector('.z-base').value || '').replace(',', '.'));
+      var km = tParse((r.querySelector('.z-km').value || '').replace(',', '.'));
+      var kg = tParse((r.querySelector('.z-kg').value || '').replace(',', '.'));
+      var min = tParse((r.querySelector('.z-min').value || '').replace(',', '.'));
+      var delayRaw = (r.querySelector('.z-delay').value || '').replace(',', '.').trim();
+      if (isNaN(base) || isNaN(km) || isNaN(kg) || isNaN(min) || base < 0 || km < 0 || kg < 0 || min < 0) {
+        setTariffMsg('Vérifiez les montants de la ville « ' + city + ' » (nombres positifs).', 'err'); return null;
+      }
+      var z = { city: city, base_fee: base, per_km: km, per_kg: kg, min_fee: min };
+      if (delayRaw !== '') { var d = tParse(delayRaw); if (isNaN(d) || d < 0) { setTariffMsg('Délai invalide pour « ' + city + ' ».', 'err'); return null; } z.delay_hours = d; }
+      out.push(z);
+    }
+    return out;
+  }
+  function fillTariff(j){
+    var p = (j && j.partner) || {};
+    var t = (j && j.tariff) || {};
+    document.getElementById('tBase').value = t.has_tariff ? t.base_fee : '';
+    document.getElementById('tKm').value = t.has_tariff ? t.per_km : '';
+    document.getElementById('tKg').value = t.has_tariff ? t.per_kg : '';
+    document.getElementById('tMin').value = t.has_tariff ? t.min_fee : '';
+    document.getElementById('tInter').value = (t.intercity_per_km != null) ? t.intercity_per_km : '';
+    document.getElementById('tDelay').value = (t.delay_hours != null) ? t.delay_hours : '';
+    ZONES = Array.isArray(j.zones) ? j.zones.map(function(z){ return { city: z.city, base_fee: z.base_fee, per_km: z.per_km, per_kg: z.per_kg, min_fee: z.min_fee, delay_hours: z.delay_hours }; }) : [];
+    renderZones();
+    setTariffState(!!t.has_tariff);
+    if (p.city != null && document.getElementById('pCityEdit').value === '') document.getElementById('pCityEdit').value = p.city || '';
+    var geo = (p.lat != null && p.lng != null) ? (Number(p.lat).toFixed(5) + ', ' + Number(p.lng).toFixed(5)) : (p.city ? ('Ville seule : ' + p.city) : '—');
+    document.getElementById('pGeoVal').textContent = geo;
+  }
+  function loadTariff(){
+    window.partRpc('sentew_partner_tariff_get').then(function(j){
+      if (window.partHandleAuthError(j)) return;
+      if (!j || !j.ok) {
+        el('tariffState').textContent = (j && j.message) || 'Grille tarifaire indisponible pour le moment.';
+        el('tariffState').className = 'ptar-state warn';
+        return;
+      }
+      fillTariff(j);
+    });
+  }
+  el('addZoneBtn').addEventListener('click', function(){
+    ZONES.push({ city: '', base_fee: tNum('tBase') || 0, per_km: tNum('tKm') || 0, per_kg: tNum('tKg') || 0, min_fee: tNum('tMin') || 0, delay_hours: tNum('tDelay') });
+    renderZones();
+  });
+  el('zonesList').addEventListener('click', function(e){
+    var b = e.target.closest('[data-rm]');
+    if (!b) return;
+    var i = Number(b.getAttribute('data-rm'));
+    if (!isNaN(i)) { ZONES.splice(i, 1); renderZones(); }
+  });
+  el('saveTariffBtn').addEventListener('click', function(){
+    setTariffMsg('');
+    var base = tParse(tNum('tBase')), km = tParse(tNum('tKm')), kg = tParse(tNum('tKg')), min = tParse(tNum('tMin'));
+    if (isNaN(base) || isNaN(km) || isNaN(kg) || isNaN(min) || base < 0 || km < 0 || kg < 0 || min < 0) {
+      setTariffMsg('Renseignez le prix de base, le prix au km, le prix au kg et le minimum (nombres positifs).', 'err'); return;
+    }
+    var def = { base_fee: base, per_km: km, per_kg: kg, min_fee: min };
+    var inter = tNum('tInter'); if (inter !== '') { var iv = tParse(inter); if (isNaN(iv) || iv < 0) { setTariffMsg('Prix au km longue distance invalide.', 'err'); return; } def.intercity_per_km = iv; } else def.intercity_per_km = null;
+    var delay = tNum('tDelay'); if (delay !== '') { var dv = tParse(delay); if (isNaN(dv) || dv < 0) { setTariffMsg('Délai estimé invalide.', 'err'); return; } def.delay_hours = dv; } else def.delay_hours = null;
+    var zones = readZones();
+    if (zones === null) return;
+    var btn = el('saveTariffBtn'); btn.disabled = true;
+    window.partRpc('sentew_partner_tariff_save', { p_default: def, p_zones: zones }).then(function(j){
+      btn.disabled = false;
+      if (window.partHandleAuthError(j)) return;
+      if (!j || !j.ok) { setTariffMsg((j && j.message) || 'Enregistrement impossible.', 'err'); return; }
+      fillTariff(j);
+      setTariffMsg('Grille tarifaire enregistrée. Les vendeurs voient désormais vos prix estimés.', 'ok');
+    });
+  });
+  function geoError(){
+    el('geoMsg').textContent = 'Position non obtenue. Autorisez la localisation ou renseignez seulement votre ville.';
+  }
+  el('geoBtn').addEventListener('click', function(){
+    if (!navigator.geolocation) { geoError(); return; }
+    el('geoMsg').textContent = 'Recherche de votre position…';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      var city = (el('pCityEdit').value || '').trim();
+      window.partRpc('sentew_partner_profile_update', { p_city: city || null, p_lat: pos.coords.latitude, p_lng: pos.coords.longitude }).then(function(j){
+        if (window.partHandleAuthError(j)) return;
+        if (!j || !j.ok) { el('geoMsg').textContent = (j && j.message) || 'Position non enregistrée.'; return; }
+        el('geoMsg').textContent = 'Position enregistrée.';
+        fillTariff(j);
+      });
+    }, geoError, { timeout: 8000, maximumAge: 60000 });
+  });
+  el('saveCityBtn').addEventListener('click', function(){
+    var city = (el('pCityEdit').value || '').trim();
+    if (!city) { el('geoMsg').textContent = 'Indiquez votre ville.'; return; }
+    window.partRpc('sentew_partner_profile_update', { p_city: city }).then(function(j){
+      if (window.partHandleAuthError(j)) return;
+      if (!j || !j.ok) { el('geoMsg').textContent = (j && j.message) || 'Ville non enregistrée.'; return; }
+      el('geoMsg').textContent = 'Ville enregistrée : ' + city + '.';
+      fillTariff(j);
+    });
+  });
+  loadTariff();
+
   el('logoutBtn').addEventListener('click', function () { window.partLogout(); });
   if (window.partIcons) window.partIcons(); else if (window.lucide) lucide.createIcons();
 })();

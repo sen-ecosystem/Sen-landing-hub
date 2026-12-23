@@ -72,6 +72,46 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .m-btns button{flex:1;padding:13px;border:none;border-radius:12px;font-size:13px;font-weight:800;cursor:pointer}
 .b-green{background:#0f6b4e;color:#fff}
 .b-grey{background:#e5e7eb;color:#4b5563}
+
+/* ===== Choix de la livraison (partenaire / livreur autonome) ===== */
+.o-ship-actions{margin-top:8px}
+.btn-ship{width:100%;background:#0f6b4e;color:#fff;border:none;border-radius:11px;padding:11px;font-size:11.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;font-family:inherit}
+.btn-ship.current{background:#fff;border:1.5px solid #0f6b4e;color:#0f6b4e}
+.ship-tag{display:inline-block;font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;background:#eef4f1;color:#0f6b4e;border:1px solid #d7e6dd}
+.ship-tag.wait{background:#fef3c7;border-color:#fde68a;color:#92400e}
+.ship-tag.ok{background:#d1fae5;border-color:#a7f3d0;color:#065f46}
+#shipModal{z-index:600 !important;align-items:center;padding:12px}
+#shipModal .m-box{max-width:560px;text-align:left;max-height:88vh;overflow-y:auto;padding:18px;box-sizing:border-box}
+#shipModal .sm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px}
+#shipModal .sm-head h3{margin:0;font-size:16px;font-weight:900}
+#shipModal .sm-close{border:none;background:#f2f5f3;width:32px;height:32px;border-radius:50%;font-size:15px;cursor:pointer;color:#40564d;flex-shrink:0}
+#shipModal .sm-sub{font-size:12px;color:#6B7280;line-height:1.5;margin-bottom:10px}
+#shipModal .sm-box{background:#f7faf8;border:1px solid #e3ebe6;border-radius:12px;padding:11px 12px;margin-bottom:10px;font-size:12px;color:#40564d;line-height:1.55}
+#shipModal .sm-box b{color:#0a1f17}
+#shipModal .sm-sec{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;color:#5b7a70;margin:14px 0 7px;display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
+#shipModal .sm-partner{background:#fff;border:1.5px solid #e5ebe8;border-radius:13px;padding:11px 12px;margin-bottom:8px}
+#shipModal .sm-partner.best{border-color:#0f6b4e;background:#f4fbf7}
+#shipModal .sm-p-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+#shipModal .sm-p-name{font-size:13.5px;font-weight:800;color:#0a1f17;line-height:1.3}
+#shipModal .sm-p-meta{font-size:11px;color:#6B7280;line-height:1.5;margin-top:2px}
+#shipModal .sm-p-price{font-size:16px;font-weight:900;color:#0f6b4e;white-space:nowrap;text-align:right}
+#shipModal .sm-p-price small{display:block;font-size:9.5px;font-weight:700;color:#6B7280}
+#shipModal .sm-p-lines{font-size:11.5px;color:#40564d;line-height:1.55;margin-top:6px}
+#shipModal .sm-p-break{font-size:10.5px;color:#7a938a;line-height:1.5;margin-top:4px}
+#shipModal .sm-p-btn{width:100%;margin-top:8px;padding:10px;border-radius:10px;border:none;background:#0f6b4e;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}
+#shipModal .sm-p-btn.line{background:#fff;border:1.5px solid #0f6b4e;color:#0f6b4e}
+#shipModal .sm-p-btn:disabled{opacity:.5;cursor:not-allowed}
+#shipModal .sm-pill{display:inline-block;font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;background:#eef4f1;color:#0f6b4e;margin-right:4px}
+#shipModal .sm-pill.gold{background:#fdf3e3;color:#8a6100}
+#shipModal .sm-pill.warn{background:#fef3c7;color:#92400e}
+#shipModal .sm-sort{display:flex;gap:6px}
+#shipModal .sm-sort button{border:1.5px solid #d7ded9;background:#fff;color:#40564d;font-size:10.5px;font-weight:800;padding:5px 9px;border-radius:99px;cursor:pointer;font-family:inherit}
+#shipModal .sm-sort button.on{background:#0f6b4e;border-color:#0f6b4e;color:#fff}
+#shipModal .sm-msg{font-size:12px;font-weight:700;margin-top:8px;min-height:16px;color:#0f6b4e}
+#shipModal .sm-msg.err{color:#b5342a}
+#shipModal .sm-geo{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#shipModal .sm-geo button{flex:1;min-width:130px;padding:9px;border-radius:10px;border:1.5px solid #d7ded9;background:#fff;color:#0f6b4e;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit}
+@media(max-width:420px){#shipModal .sm-box-m{padding:14px}#shipModal .sm-p-price{font-size:15px}}
 /* Vide */
 .empty{text-align:center;padding:50px 24px;color:#9aa5a0;font-size:13px}
 .empty h3{color:#0a1f17;margin:12px 0 6px;font-size:16px}
@@ -130,6 +170,11 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
       <a class="b-green" id="qrLabelLink" href="#" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Étiquette</a>
     </div>
   </div>
+</div>
+
+<!-- Modale choix de la livraison -->
+<div class="modal" id="shipModal">
+  <div class="m-box sm-box-m" id="shipBox"></div>
 </div>
 
 <!-- Modale guide -->
@@ -225,15 +270,25 @@ function render(){
       actions += '<button class="btn btn-line" onclick="showQR(\'' + o.id + '\')"><i data-lucide="qr-code" style="width:13px"></i> Voir le code</button>';
     }
 
+    var shipTag = '';
+    if (o.driver_id) shipTag = '<div style="margin-bottom:6px"><span class="ship-tag ok">🛵 Livreur autonome assigné</span></div>';
+    else if (o.logistics_mode === 'partenaire') shipTag = '<div style="margin-bottom:6px"><span class="ship-tag">🤝 Partenaire en charge</span></div>';
+    else if (o.logistics_mode === 'autonome') shipTag = '<div style="margin-bottom:6px"><span class="ship-tag wait">🛵 Offre aux livreurs proches</span></div>';
+    var shipActions = '';
+    if (['confirmed', 'preparing', 'picked_up', 'in_transit'].indexOf(o.status) >= 0) {
+      var needShip = !o.driver_id && !o.logistics_mode;
+      shipActions = '<div class="o-actions o-ship-actions"><button class="btn-ship' + (needShip ? '' : ' current') + '" onclick="openDelivery(\'' + o.id + '\')"><i data-lucide="truck" style="width:14px"></i> ' +
+        (needShip ? 'Choisir la livraison' : 'Livraison — voir / modifier') + '</button></div>';
+    }
     return '<div class="order">' +
       '<div class="o-top"><span class="o-code">' + (o.tracking_code || o.ref) + '</span><span class="o-status ' + st[0] + '">' + st[1] + '</span></div>' +
-      '<div class="o-date">' + date + '</div>' +
+      '<div class="o-date">' + date + '</div>' + shipTag +
       '<div class="o-items">' + itemsHtml + '</div>' +
       '<div class="o-client"><i data-lucide="map-pin"></i> ' + (o.address || '') + ', ' + (o.city || 'Dakar') + '</div>' +
       '<div class="o-client"><i data-lucide="' + (o.payment_method === 'cash' ? 'banknote' : 'shield-check') + '"></i> ' +
         (o.payment_method === 'cash' ? '<b style="color:#b45309">Paiement cash à la livraison</b>' : 'Payé en ligne ✓ — rien à encaisser') + '</div>' +
       '<div class="o-total"><span>Ta part (−5%)<div class="o-earn">reversée vendredi</div></span><b>' + fmtPrix(myShare) + ' F</b></div>' +
-      '<div class="o-actions">' + actions + '</div>' +
+      '<div class="o-actions">' + actions + '</div>' + shipActions +
     '</div>';
   }).join('');
   lucide.createIcons();
@@ -261,6 +316,210 @@ function showQR(id){
   if (lbl) lbl.href = 'etiquette.html?order=' + encodeURIComponent(o.id);
   document.getElementById('qrModal').classList.add('show');
 }
+
+
+/* ===== Choix de la livraison : partenaires chiffres + livreurs autonomes ===== */
+var SHIP_ORDER = null, SHIP_OPT = null, SHIP_SORT = 'price', SHIP_LOADING = false, SHIP_TIMER = null;
+function hx(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function kmTxt(v){ if (v === null || v === undefined || v === '') return '—'; var n = Number(v); return (Math.round(n * 10) / 10).toLocaleString('fr-FR') + ' km'; }
+function hTxt(v){ if (v === null || v === undefined || v === '') return ''; var n = Number(v); if (!n) return ''; return n >= 24 ? (Math.round(n / 24 * 10) / 10).toLocaleString('fr-FR') + ' j' : (Math.round(n * 10) / 10).toLocaleString('fr-FR') + ' h'; }
+function shipSourceLabel(src){ return src === 'coordonnees' ? 'coordonnées GPS' : (src === 'villes' || src === 'estimation_locale' ? 'villes (estimation)' : 'estimation'); }
+function openDelivery(id){
+  SHIP_ORDER = ORDERS.find(function(x){ return x.id === id; }) || null;
+  SHIP_SORT = 'price';
+  document.getElementById('shipModal').classList.add('show');
+  document.getElementById('shipBox').innerHTML = '<div style="text-align:center;padding:20px;color:#6B7280;font-size:13px">Chargement des options de livraison…</div>';
+  loadDelivery(id, false);
+}
+function closeShip(){ document.getElementById('shipModal').classList.remove('show'); SHIP_ORDER = null; SHIP_OPT = null; }
+function shipMsg(text, isErr){
+  var el = document.getElementById('smMsg');
+  if (!el) { toast(text); return; }
+  el.textContent = text || '';
+  el.className = 'sm-msg' + (isErr ? ' err' : '');
+}
+function loadDelivery(id, silent){
+  if (!id || SHIP_LOADING) return;
+  SHIP_LOADING = true;
+  supaRpc('sentew_vendor_delivery_options', { p_token: currentSessionToken(), p_order_id: id }).then(function(j){
+    SHIP_LOADING = false;
+    if (!j || !j.ok) {
+      if (!silent) {
+        var emsg = (j && j.message) || '';
+        if (!emsg || /could not find|does not exist|PGRST|schema cache/i.test(emsg)) {
+          emsg = 'Le choix de la livraison est indisponible pour le moment. Réessayez après la mise à jour du service.';
+        }
+        document.getElementById('shipBox').innerHTML = '<div class="sm-head"><h3>Livraison</h3><button class="sm-close" type="button" onclick="closeShip()" aria-label="Fermer">✕</button></div>' +
+          '<div class="sm-box" style="color:#b5342a;font-weight:700">' + hx(emsg) + '</div>';
+      }
+      return;
+    }
+    SHIP_OPT = j;
+    renderShip();
+    if (!silent) lucide.createIcons();
+  });
+}
+function renderShip(){
+  var j = SHIP_OPT;
+  if (!j || !j.ok) return;
+  var o = j.order || {}, tr = j.trip || {}, cur = j.current || {}, aut = j.autonomous || {}, sum = aut.summary || {};
+  var box = document.getElementById('shipBox');
+  var h = '';
+  h += '<div class="sm-head"><h3>Organiser la livraison</h3><button class="sm-close" type="button" onclick="closeShip()" aria-label="Fermer">✕</button></div>';
+  h += '<div class="sm-sub"><b style="font-family:monospace;color:#0a1f17">' + hx(o.tracking_code || 'Commande') + '</b> · ' + hx(tr.vendor_city || '') + ' → ' + hx(tr.client_city || '') +
+       ' · <b>' + kmTxt(tr.distance_km) + '</b> (' + hx(shipSourceLabel(tr.distance_source)) + ') · ' + (Number(tr.weight_kg || 0).toLocaleString('fr-FR')) + ' kg' +
+       (tr.intercity ? ' <span class="sm-pill gold">Longue distance</span>' : '') + '</div>';
+  // État courant
+  if (cur.accepted_driver) {
+    var d = cur.accepted_driver;
+    h += '<div class="sm-box" style="background:#effaf4;border-color:#bfe8d5"><b>🛵 Livreur autonome trouvé : ' + hx(d.full_name || 'Livreur') + '</b><br>' +
+      hx(d.vehicle || '') + (d.vehicle_model ? ' ' + hx(d.vehicle_model) : '') + (d.plate ? ' · ' + hx(d.plate) : '') +
+      (d.rating ? ' · note ' + hx(d.rating) : '') + (d.phone ? ' · <a href="tel:' + hx(String(d.phone).replace(/[^+\d]/g, '')) + '" style="color:#0f6b4e;font-weight:800">' + hx(d.phone) + '</a>' : '') +
+      '<br>Course acceptée ' + (d.accepted_at ? new Date(d.accepted_at).toLocaleString('fr-FR', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '') +
+      (d.fee_fcfa ? ' · ' + fmtPrix(d.fee_fcfa) + ' F de livraison' : '') + '</div>';
+  } else if (cur.mission) {
+    var m = cur.mission;
+    h += '<div class="sm-box" style="background:#effaf4;border-color:#bfe8d5"><b>🤝 ' + hx(m.partner_name || 'Partenaire') + ' — ' + hx(m.status_label || m.status) + '</b><br>' +
+      'Prix estimé : <b>' + (m.fee != null ? fmtPrix(m.fee) + ' F' : '—') + '</b>' +
+      (m.distance_km != null ? ' · ' + kmTxt(m.distance_km) : '') + (m.delay_hours != null ? ' · délai ' + hTxt(m.delay_hours) : '') +
+      '<br>' + (m.source === 'admin' ? 'Attribution de l\'équipe SEN TEW' : 'Attribution par votre boutique') +
+      ' · ' + (m.assigned_at ? new Date(m.assigned_at).toLocaleString('fr-FR', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '') +
+      (m.can_cancel ? '<br><button class="sm-p-btn line" type="button" onclick="cancelPending()" style="margin-top:8px">Retirer l\'attribution en attente</button>' : '') + '</div>';
+  } else if (sum.pending > 0) {
+    h += '<div class="sm-box" style="background:#fffbeb;border-color:#fde68a"><b>🛵 Offre envoyée à ' + sum.pending + ' livreur(s) proche(s)</b><br>' +
+      'En attente de réponse. Le premier qui accepte prend la course.' +
+      (sum.refused ? ' · ' + sum.refused + ' refus' : '') + (sum.expired ? ' · ' + sum.expired + ' expirée(s)' : '') +
+      '<br><button class="sm-p-btn line" type="button" onclick="cancelPending()" style="margin-top:8px">Annuler les offres en attente</button></div>';
+  } else if (sum.total > 0 && !cur.accepted_driver && cur.mode === 'autonome' && sum.pending === 0) {
+    h += '<div class="sm-box">Dernière salve : ' + sum.total + ' offre(s) — ' + (sum.refused || 0) + ' refus, ' + (sum.expired || 0) + ' expirée(s). Vous pouvez relancer les livreurs proches.</div>';
+  }
+
+  // Partenaires
+  var partners = (j.partners || []).slice();
+  if (SHIP_SORT === 'distance') {
+    partners.sort(function(a, b){
+      var da = a.distance_vendor_km == null ? 99999 : Number(a.distance_vendor_km);
+      var db = b.distance_vendor_km == null ? 99999 : Number(b.distance_vendor_km);
+      return da - db;
+    });
+  }
+  var locked = !!cur.accepted_driver || !!cur.mission;
+  h += '<div class="sm-sec"><span>🤝 Confier à un partenaire</span><span class="sm-sort">' +
+    '<button type="button" class="' + (SHIP_SORT === 'price' ? 'on' : '') + '" onclick="setShipSort(\'price\')">Le moins cher</button>' +
+    '<button type="button" class="' + (SHIP_SORT === 'distance' ? 'on' : '') + '" onclick="setShipSort(\'distance\')">Le plus proche</button></span></div>';
+  if (!partners.length) {
+    h += '<div class="sm-box">Aucun partenaire validé pour le moment.</div>';
+  } else {
+    partners.forEach(function(p, idx){
+      var price = p.estimated_price;
+      var b = p.breakdown || {};
+      var lines = [];
+      lines.push('Distance boutique : <b>' + (p.same_city_vendor && Number(p.distance_vendor_km) === 0 ? 'même ville' : kmTxt(p.distance_vendor_km)) + '</b>');
+      lines.push('Distance client : <b>' + (p.same_city_client && Number(p.distance_client_km) === 0 ? 'même ville' : kmTxt(p.distance_client_km)) + '</b>');
+      if (p.delay_hours != null) lines.push('Délai : <b>' + hTxt(p.delay_hours) + '</b>');
+      var pills = '';
+      if (p.zone_used) pills += '<span class="sm-pill">Tarif ' + hx(p.city || 'ville') + '</span>';
+      if (p.intercity_rate_used) pills += '<span class="sm-pill gold">Tarif longue distance</span>';
+      if (p.same_city_client) pills += '<span class="sm-pill">Même ville que le client</span>';
+      var breakTxt = '';
+      if (p.has_tariff) {
+        breakTxt = 'Base ' + fmtPrix(b.base_fee) + ' F + ' + fmtPrix(b.km_rate_used) + ' F/km × ' + kmTxt(b.distance_km) + ' + ' + fmtPrix(b.per_kg) + ' F/kg × ' + Number(b.weight_kg || 0).toLocaleString('fr-FR') + ' kg' +
+          (b.min_applied ? ' → minimum ' + fmtPrix(b.min_fee) + ' F appliqué' : '') + (b.zone_used ? ' (grille ville)' : '');
+      }
+      var disabled = locked || !p.has_tariff;
+      var btnLabel = !p.has_tariff ? 'Grille tarifaire non renseignée' : (cur.mission && cur.mission.partner_id === p.id ? 'Partenaire choisi' : 'Choisir ce partenaire');
+      h += '<div class="sm-partner' + (SHIP_SORT === 'price' && idx === 0 && p.has_tariff ? ' best' : '') + '">' +
+        '<div class="sm-p-top"><div style="min-width:0"><div class="sm-p-name">' + hx(p.company_name) + '</div>' +
+        '<div class="sm-p-meta">' + hx(p.city || '') + (p.activity ? ' · ' + hx(p.activity) : '') + (p.contact_name ? ' · ' + hx(p.contact_name) : '') + '</div>' +
+        '<div style="margin-top:4px">' + pills + '</div></div>' +
+        '<div class="sm-p-price">' + (p.has_tariff ? fmtPrix(price) + ' F' : '—') + '<small>' + (p.has_tariff ? 'prix estimé' : 'tarif absent') + '</small></div></div>' +
+        '<div class="sm-p-lines">' + lines.join(' · ') + '</div>' +
+        (breakTxt ? '<div class="sm-p-break">' + hx(breakTxt) + '</div>' : '') +
+        '<button class="sm-p-btn" type="button" ' + (disabled ? 'disabled' : '') + ' onclick="choosePartner(\'' + p.id + '\')">' + hx(btnLabel) + '</button>' +
+      '</div>';
+    });
+  }
+
+  // Livreur autonome
+  h += '<div class="sm-sec"><span>🛵 Ou un livreur autonome</span></div>';
+  h += '<div class="sm-box">' +
+    '<b>' + (aut.available_drivers || 0) + ' livreur(s) autonome(s) disponible(s) à proximité</b>' +
+    (aut.nearest_km != null ? ' · le plus proche à ' + kmTxt(aut.nearest_km) : '') + '<br>' +
+    'La course est envoyée automatiquement aux livreurs proches de votre boutique et du client. Chacun accepte ou refuse ; le premier qui accepte prend la course. Vous voyez ici qui a accepté.' +
+    '<br><button class="sm-p-btn" type="button" ' + (locked || sum.pending > 0 || aut.available_drivers === 0 ? 'disabled' : '') + ' onclick="dispatchDrivers()">' +
+      (sum.pending > 0 ? 'Offre en attente de réponse' : (aut.available_drivers ? 'Proposer aux ' + aut.available_drivers + ' livreur(s) proche(s)' : 'Aucun livreur disponible')) + '</button>' +
+    '</div>';
+
+  // Géolocalisation facultative
+  h += '<div class="sm-geo">' +
+    '<button type="button" onclick="geoShop()">📍 Localiser ma boutique</button>' +
+    '<button type="button" onclick="geoOrder()">📍 Localiser la livraison</button>' +
+    '</div>';
+  h += '<div class="sm-msg" id="smMsg"></div>';
+  h += '<div class="m-btns"><button class="b-grey" type="button" onclick="closeShip()">Fermer</button></div>';
+  box.innerHTML = h;
+  if (window.lucide) lucide.createIcons();
+}
+function setShipSort(s){ SHIP_SORT = s; renderShip(); }
+function choosePartner(pid){
+  if (!SHIP_ORDER) return;
+  var btns = document.querySelectorAll('#shipBox .sm-p-btn'); for (var i=0;i<btns.length;i++) btns[i].disabled = true;
+  supaRpc('sentew_vendor_delivery_choose_partner', { p_token: currentSessionToken(), p_order_id: SHIP_ORDER.id, p_partner_id: pid }).then(function(j){
+    if (!j || !j.ok) { shipMsg((j && j.message) || 'Choix impossible.', true); reloadShip(); return; }
+    toast('🤝 ' + (j.message || 'Partenaire choisi'));
+    reloadShip(); load();
+  });
+}
+function dispatchDrivers(){
+  if (!SHIP_ORDER) return;
+  var btns = document.querySelectorAll('#shipBox .sm-p-btn'); for (var i=0;i<btns.length;i++) btns[i].disabled = true;
+  supaRpc('sentew_vendor_delivery_dispatch_drivers', { p_token: currentSessionToken(), p_order_id: SHIP_ORDER.id }).then(function(j){
+    if (!j || !j.ok) { shipMsg((j && j.message) || 'Envoi impossible.', true); reloadShip(); return; }
+    toast('🛵 ' + (j.message || 'Course envoyée'));
+    reloadShip(); load();
+  });
+}
+function cancelPending(){
+  if (!SHIP_ORDER) return;
+  supaRpc('sentew_vendor_delivery_cancel_pending', { p_token: currentSessionToken(), p_order_id: SHIP_ORDER.id }).then(function(j){
+    if (!j || !j.ok) { shipMsg((j && j.message) || 'Retrait impossible.', true); return; }
+    toast('Attribution retirée');
+    reloadShip(); load();
+  });
+}
+function reloadShip(){
+  if (!SHIP_ORDER) return;
+  SHIP_LOADING = false;
+  loadDelivery(SHIP_ORDER.id, false);
+}
+function geoShop(){
+  if (!navigator.geolocation) { shipMsg('GPS non disponible sur cet appareil.', true); return; }
+  shipMsg('Recherche de votre position…', false);
+  navigator.geolocation.getCurrentPosition(function(pos){
+    supaRpc('sentew_vendor_set_geo', { p_token: currentSessionToken(), p_lat: pos.coords.latitude, p_lng: pos.coords.longitude }).then(function(j){
+      if (!j || !j.ok) { shipMsg((j && j.message) || 'Position non enregistrée.', true); return; }
+      toast('📍 Position de la boutique enregistrée');
+      reloadShip();
+    });
+  }, function(){ shipMsg('Position refusée. Autorisez la localisation pour affiner les distances.', true); }, { timeout: 8000, maximumAge: 60000 });
+}
+function geoOrder(){
+  if (!SHIP_ORDER) return;
+  if (!navigator.geolocation) { shipMsg('GPS non disponible sur cet appareil.', true); return; }
+  shipMsg('Recherche de la position de livraison…', false);
+  navigator.geolocation.getCurrentPosition(function(pos){
+    supaRpc('sentew_vendor_order_set_geo', { p_token: currentSessionToken(), p_order_id: SHIP_ORDER.id, p_lat: pos.coords.latitude, p_lng: pos.coords.longitude }).then(function(j){
+      if (!j || !j.ok) { shipMsg((j && j.message) || 'Position non enregistrée.', true); return; }
+      toast('📍 Position de livraison enregistrée');
+      reloadShip();
+    });
+  }, function(){ shipMsg('Position refusée. La distance reste estimée depuis la ville.', true); }, { timeout: 8000, maximumAge: 60000 });
+}
+document.getElementById('shipModal').addEventListener('click', function(e){ if (e.target === this) closeShip(); });
+setInterval(function(){
+  var m = document.getElementById('shipModal');
+  if (m && m.classList.contains('show') && SHIP_ORDER && !SHIP_LOADING) loadDelivery(SHIP_ORDER.id, true);
+}, 12000);
 
 load();
 setInterval(load, 20000); // nouvelles commandes en direct

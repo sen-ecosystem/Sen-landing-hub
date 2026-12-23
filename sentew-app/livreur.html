@@ -60,6 +60,16 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .m-err{color:#e63946;font-size:12px;font-weight:700;margin-top:8px;min-height:16px}
 .tip{display:flex;gap:8px;align-items:flex-start;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:10px 12px;margin:0 14px 12px;font-size:12px;color:#92400e;cursor:pointer}
 .tip i{color:#b45309;flex-shrink:0;width:16px;height:16px;margin-top:1px}
+
+.drv-tools{display:flex;gap:8px;padding:0 14px 10px;width:100%;box-sizing:border-box}
+.drv-tool{flex:1;padding:11px 8px;border-radius:12px;font-size:11.5px;font-weight:800;border:1.5px solid #d7ded9;background:#fff;color:#0f6b4e;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;font-family:inherit;min-height:44px}
+.drv-tool.off{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.drv-tool:disabled{opacity:.55}
+.offer{border:1.5px solid #bfe8d5}
+.o-status.st-offer{background:#dbeafe;color:#1e40af}
+.o-dist{font-size:11px;color:#5b7a70;font-weight:700}
+.btn-refuse{background:#fff;border:1.5px solid #d7ded9;color:#b5342a}
+@media(max-width:400px){.drv-tool{font-size:10.5px;padding:10px 6px}}
 .bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));border-top:1px solid #e5e7eb;z-index:100}
 .bottom-nav a{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:#6B7280;font-size:10px;font-weight:600;min-height:44px;justify-content:center}
 .bottom-nav a.active{color:#0f6b4e}
@@ -88,9 +98,14 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 </div>
 
 <div class="tabs">
-  <button class="tab on" onclick="setTab('open',this)">📦 Disponibles</button>
+  <button class="tab on" onclick="setTab('open',this)">📦 Disponibles (<span id="offerCount">0</span>)</button>
   <button class="tab" onclick="setTab('mine',this)">🛵 Mes courses</button>
   <button class="tab" onclick="setTab('done',this)">✅ Livrées</button>
+</div>
+
+<div class="drv-tools">
+  <button class="drv-tool" id="availBtn" type="button" onclick="toggleAvailable()"><i data-lucide="radio"></i> <span id="availTxt">Disponible</span></button>
+  <button class="drv-tool" type="button" onclick="refreshPos()"><i data-lucide="map-pin"></i> Ma position</button>
 </div>
 
 <div class="tip" onclick="showTip()">
@@ -154,7 +169,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 var ME = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
 var DRIVER_ID = (ME && (ME.driver_id || ME.id)) ? (ME.driver_id || ME.id) : null;
 if(!DRIVER_ID){ location.replace('login.html?next=livreur.html'); }
-var TAB = 'open', ORDERS = [];
+var TAB = 'open', ORDERS = [], OFFERS = [], OFFERS_SRC = 'offers', AVAILABLE = true;
 var SCAN_ORDER = null, SCAN_MODE = null, qrScanner = null;
 
 var LABELS = {
@@ -184,7 +199,70 @@ function load(){
     var activeMine = mine.filter(function(o){ return o.status === 'picked_up' || o.status === 'in_transit'; });
     if (activeMine.length && !gpsWatch) { startGpsSharing(DRIVER_ID); }
     if (!activeMine.length && gpsWatch) { stopGpsSharing(); }
+    if (OFFERS_SRC === 'legacy') {
+      OFFERS = ORDERS.filter(function(o){ return !o.driver_id && (o.status === 'confirmed' || o.status === 'preparing'); });
+      var oc0 = document.getElementById('offerCount'); if (oc0) oc0.textContent = String(OFFERS.length);
+    }
     render();
+  });
+  loadOffers();
+}
+function loadOffers(){
+  supaRpc('sentew_driver_offers_list', { p_token: currentSessionToken() }).then(function(j){
+    if (j && j.ok) {
+      OFFERS = Array.isArray(j.offers) ? j.offers : [];
+      OFFERS_SRC = 'offers';
+      AVAILABLE = (j.available !== false) && !(j.driver && j.driver.available === false);
+    } else {
+      /* Module d'offres pas encore active : repli sur les courses ouvertes (ancien flux). */
+      OFFERS_SRC = 'legacy';
+      OFFERS = ORDERS.filter(function(o){ return !o.driver_id && (o.status === 'confirmed' || o.status === 'preparing'); });
+    }
+    var oc = document.getElementById('offerCount');
+    if (oc) oc.textContent = String(OFFERS.length);
+    var btn = document.getElementById('availBtn'); var txt = document.getElementById('availTxt');
+    if (btn && txt) {
+      txt.textContent = AVAILABLE ? 'Disponible' : 'Indisponible';
+      btn.classList.toggle('off', !AVAILABLE);
+    }
+    if (TAB === 'open') render();
+  });
+}
+function toggleAvailable(){
+  if (!DRIVER_ID) return;
+  var next = !AVAILABLE;
+  supaRpc('sentew_driver_set_available', { p_token: currentSessionToken(), p_available: next }).then(function(j){
+    if (!j || !j.ok) { toast((j && j.message) || 'Action indisponible'); return; }
+    AVAILABLE = !!j.available;
+    toast(j.message || (AVAILABLE ? 'Vous êtes disponible' : 'Vous êtes indisponible'));
+    loadOffers();
+  });
+}
+function refreshPos(){
+  sendGPS().then(function(c){
+    if (!c) { toast('Position non obtenue. Activez la localisation.'); return; }
+    toast('📍 Position mise à jour');
+    loadOffers();
+  });
+}
+function secondsTxt(s){
+  s = Number(s || 0);
+  if (s <= 0) return 'expirée';
+  if (s < 60) return s + ' s';
+  return Math.ceil(s / 60) + ' min';
+}
+function acceptOffer(id){
+  supaRpc('sentew_driver_offer_accept', { p_token: currentSessionToken(), p_offer_id: id }).then(function(j){
+    if (!j || !j.ok) { toast('❌ ' + ((j && j.message) || 'Course déjà prise ou offre expirée')); load(); return; }
+    toast('✅ ' + (j.message || 'Course acceptée !'));
+    load();
+  });
+}
+function refuseOffer(id){
+  supaRpc('sentew_driver_offer_refuse', { p_token: currentSessionToken(), p_offer_id: id }).then(function(j){
+    if (!j || !j.ok) { toast('❌ ' + ((j && j.message) || 'Refus impossible')); load(); return; }
+    toast('Offre refusée');
+    load();
   });
 }
 
@@ -213,15 +291,59 @@ function panoLivreurFill(rows){
   }catch(e){console.log('panoLivreur',e);}
 }
 
+function renderOffers(){
+  var list = document.getElementById('list');
+  if (OFFERS_SRC === 'legacy') {
+    var openRows = ORDERS.filter(function(o){ return !o.driver_id && (o.status === 'confirmed' || o.status === 'preparing'); });
+    if (!openRows.length) { list.innerHTML = '<div class="empty">Aucune course disponible pour le moment</div>'; return; }
+    list.innerHTML = openRows.map(function(o){
+      var items = (o.items || []).map(function(i){ return i.qty + '× ' + i.name; }).join(', ');
+      return '<div class="order">' +
+        '<div class="o-head"><span class="o-code">' + (o.tracking_code || o.ref) + '</span><span class="o-status st-confirmed">Disponible</span></div>' +
+        '<div class="o-row"><i data-lucide="package"></i> ' + items + '</div>' +
+        '<div class="o-row"><i data-lucide="map-pin"></i> ' + (o.address || '') + ', ' + (o.city || 'Dakar') + '</div>' +
+        '<div class="o-actions"><button class="btn btn-green" onclick="accept(\'' + o.id + '\')"><i data-lucide="check"></i> Accepter la course</button></div>' +
+        '</div>';
+    }).join('');
+    lucide.createIcons();
+    return;
+  }
+  if (!AVAILABLE) {
+    list.innerHTML = '<div class="empty"><b>Vous êtes indisponible</b><br>Activez « Disponible » pour recevoir les courses proches de vous.</div>';
+    return;
+  }
+  if (!OFFERS.length) {
+    list.innerHTML = '<div class="empty">Aucune offre de course pour le moment.<br>Les courses sont proposées automatiquement aux livreurs proches du vendeur et du client.</div>';
+    return;
+  }
+  list.innerHTML = OFFERS.map(function(f){
+    var distVendor = f.distance_vendor_km != null ? Number(f.distance_vendor_km).toLocaleString('fr-FR') + ' km' : '—';
+    var distClient = f.distance_client_km != null ? Number(f.distance_client_km).toLocaleString('fr-FR') + ' km' : '—';
+    var pay = f.payment_method === 'cash' ? 'Paiement à la livraison' : 'Commande payée';
+    return '<div class="order offer">' +
+      '<div class="o-head"><span class="o-code">' + (f.tracking_code || 'Course') + '</span><span class="o-status st-offer">Offre · ' + secondsTxt(f.seconds_left) + '</span></div>' +
+      '<div class="o-row"><i data-lucide="store"></i> Retrait : <b>' + (f.pickup_shop || 'Vendeur') + '</b>' + (f.pickup_city ? ' · ' + f.pickup_city : '') + '</div>' +
+      '<div class="o-row"><i data-lucide="map-pin"></i> Livraison : ' + (f.delivery_address || '') + (f.delivery_city ? ', ' + f.delivery_city : '') + '</div>' +
+      '<div class="o-row o-dist"><i data-lucide="route"></i> Vous → vendeur : ' + distVendor + ' · Vous → client : ' + distClient + '</div>' +
+      '<div class="o-row"><i data-lucide="banknote"></i> Course : <b>' + fmtPrix(f.fee_fcfa) + ' F</b> · ' + pay + '</div>' +
+      '<div class="o-actions">' +
+        '<button class="btn btn-green" onclick="acceptOffer(\'' + f.id + '\')"><i data-lucide="check"></i> Accepter</button>' +
+        '<button class="btn btn-refuse" onclick="refuseOffer(\'' + f.id + '\')"><i data-lucide="x"></i> Refuser</button>' +
+      '</div>' +
+      '<div style="font-size:10.5px;color:#6B7280;margin-top:8px;line-height:1.5">Le premier livreur qui accepte prend la course. Un refus retire l\'offre pour vous.</div>' +
+    '</div>';
+  }).join('');
+  lucide.createIcons();
+}
 function render(){
   var list = document.getElementById('list');
+  if (TAB === 'open') { renderOffers(); return; }
   var rows = ORDERS.filter(function(o){
-    if (TAB === 'open') return !o.driver_id && (o.status === 'confirmed' || o.status === 'preparing');
     if (TAB === 'mine') return o.driver_id === DRIVER_ID && o.status !== 'delivered' && o.status !== 'cancelled';
     return o.driver_id === DRIVER_ID && o.status === 'delivered';
   });
   if (!rows.length) {
-    list.innerHTML = '<div class="empty">' + (TAB === 'open' ? 'Aucune course disponible pour le moment' : TAB === 'mine' ? 'Aucune course en cours' : 'Aucune livraison terminée') + '</div>';
+    list.innerHTML = '<div class="empty">' + (TAB === 'mine' ? 'Aucune course en cours' : 'Aucune livraison terminée') + '</div>';
     return;
   }
   list.innerHTML = rows.map(function(o){
@@ -369,6 +491,7 @@ function doScan(code){
 }
 
 load();
+setInterval(loadOffers, 15000);
 lucide.createIcons();
 </script>
 <script src="js/dark-mode.js"></script>
