@@ -151,7 +151,7 @@ var D = {
   'Retirer':      {en:'Withdraw',    wo:'Dindi',      ar:'سحب',           pt:'Levantar',      es:'Retirar'}
 };
 
-var KEY = 'st_lang';
+var KEY = 'sentew_lang';
 function cur(){ return localStorage.getItem(KEY) || 'fr'; }
 
 function applyLang(lang){
