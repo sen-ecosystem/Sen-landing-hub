@@ -247,6 +247,7 @@ label.lb{display:block;font-size:11px;font-weight:800;color:#0a1f17;margin:10px 
   <button class="tab" onclick="showTab('commandes',this)">Commandes</button>
   <button class="tab" onclick="showTab('ads',this)">Ads<span class="nb" id="nbAds"></span></button>
   <button class="tab" onclick="showTab('campagnes',this)">Campagnes<span class="nb" id="nbCamp"></span></button>
+  <button class="tab" onclick="showTab('partenaires',this)">Partenaires<span class="nb" id="nbPart"></span></button>
   <button class="tab" onclick="showTab('reversements',this)">Reversements</button>
   <button class="tab" onclick="showTab('compta',this)">Comptabilité</button>
   <button class="tab" onclick="showTab('salaires',this)">Salaires</button>
@@ -294,6 +295,7 @@ label.lb{display:block;font-size:11px;font-weight:800;color:#0a1f17;margin:10px 
   <div id="commandes" class="panel hidden"></div>
   <div id="ads" class="panel hidden"></div>
   <div id="campagnes" class="panel hidden"></div>
+  <div id="partenaires" class="panel hidden"></div>
   <div id="reversements" class="panel hidden"></div>
   <div id="compta" class="panel hidden">
 <div style="margin:4px 0 12px">
@@ -1957,6 +1959,7 @@ function showTab(id,btn){
   if(id==='commandes')renderOrders();
   if(id==='ads')renderAds();
   if(id==='campagnes')renderCampagnes();
+  if(id==='partenaires'&&typeof renderPartners==='function')renderPartners();
   if(id==='reversements')renderPayouts();
   if(id==='compta')renderCompta();
   if(id==='salaires')renderSalaries();
@@ -2936,5 +2939,6 @@ el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px
 +'<div style="background:#e8f5ef;border-radius:12px;padding:14px;text-align:center"><div style="font-size:11px;color:#4a5a52">CA total</div><div style="font-weight:800;color:#0f6b4e;font-size:16px">'+Math.round(ca).toLocaleString('fr-FR')+' F</div></div>'
 +'<div style="background:#e8f5ef;border-radius:12px;padding:14px;text-align:center"><div style="font-size:11px;color:#4a5a52">Commission 8%</div><div style="font-weight:800;color:#0f6b4e;font-size:16px">'+com.toLocaleString('fr-FR')+' F</div></div>'
 +'<div style="background:#fdf1ec;border-radius:12px;padding:14px;text-align:center"><div style="font-size:11px;color:#4a5a52">Impayés</div><div style="font-weight:800;color:#c0392b;font-size:16px">'+Math.round(pend).toLocaleString('fr-FR')+' F</div></div></div>';}).catch(function(){el.textContent='Finance auto indisponible.';});}
-</script></body>
+</script>
+<script src="js/admin-partners.js"></script></body>
 </html>

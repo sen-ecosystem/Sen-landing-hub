@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<script src="js/auth-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Mes missions - Portail partenaire SEN TEW</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="css/partenaire.css">
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
+<script src="js/partenaire.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="picon" href="index.html" aria-label="Accueil"><i data-lucide="arrow-left"></i></a>
+  <h1 class="ptitle">Mes missions <small id="headCompany">Portail partenaire</small></h1>
+  <button class="picon" type="button" id="refreshBtn" aria-label="Actualiser"><i data-lucide="refresh-cw"></i></button>
+  <a class="picon" href="partenaire-profil.html" aria-label="Mon profil"><i data-lucide="user"></i></a>
+</header>
+
+<div class="pwrap">
+  <div class="pcard" id="helloCard">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div>
+        <h2 id="helloName" style="margin-bottom:2px">Bonjour</h2>
+        <p class="pnote" id="helloMeta">Chargement…</p>
+      </div>
+      <span class="pst progress" id="myStatus">Validé</span>
+    </div>
+  </div>
+
+  <div class="pgrid">
+    <div class="pstat"><div class="pv" id="stWait">–</div><div class="pl">À collecter</div></div>
+    <div class="pstat"><div class="pv" id="stProg">–</div><div class="pl">En cours</div></div>
+    <div class="pstat"><div class="pv" id="stDone">–</div><div class="pl">Terminées</div></div>
+  </div>
+
+  <div class="pfilters" id="filters">
+    <button class="pfilter on" data-f="all" type="button">Toutes</button>
+    <button class="pfilter" data-f="wait" type="button">À collecter</button>
+    <button class="pfilter" data-f="progress" type="button">En cours</button>
+    <button class="pfilter" data-f="done" type="button">Terminées</button>
+  </div>
+
+  <div id="missionsList"><div class="pempty">Chargement des missions…</div></div>
+
+  <div class="pfoot"><a class="plink" href="partenaire-profil.html">Mon profil</a> · <a class="plink" href="partenaire-profil.html#api">Accès API</a> · SEN TEW</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var MISSIONS = [];
+  var FILTER = 'all';
+  var NUM_FR = function (n) { return String(n == null ? 0 : n); };
+
+  function groupOf(s) {
+    if (s === 'a_collecter') return 'wait';
+    if (s === 'livre' || s === 'retourne') return 'done';
+    return 'progress';
+  }
+  function render() {
+    var el = document.getElementById('missionsList');
+    var rows = MISSIONS.filter(function (m) { return FILTER === 'all' || groupOf(m.status) === FILTER; });
+    if (!rows.length) {
+      el.innerHTML = '<div class="pempty">' + (MISSIONS.length ? 'Aucune mission dans ce filtre.' : 'Aucune mission ne vous est encore attribuée.<br>Les colis attribués par l\'équipe SEN TEW apparaîtront ici.') + '</div>';
+      return;
+    }
+    el.innerHTML = rows.map(function (m) {
+      var tone = (window.PARTNER_STATUS[m.status] || {}).tone || '';
+      var meta = [];
+      if (m.recipient_name) meta.push(window.partEsc(m.recipient_name));
+      if (m.city) meta.push(window.partEsc(m.city));
+      meta.push(window.partDateShort(m.updated_at || m.assigned_at));
+      return '<a class="pmiss" href="partenaire-mission.html?id=' + encodeURIComponent(m.id) + '">' +
+        '<div class="pm-top"><span class="pm-code">' + window.partEsc(m.tracking_code) + '</span>' +
+        '<span class="pst ' + tone + '">' + window.partEsc(window.partnerStatusLabel(m.status)) + '</span></div>' +
+        '<div class="pm-meta">' + meta.join(' · ') + '</div>' +
+        (m.proof_required && m.status !== 'livre' ? '<div class="pm-meta" style="margin-top:4px;color:var(--ui-gold)">Preuve de remise requise</div>' : '') +
+        '</a>';
+    }).join('');
+  }
+  function setStats() {
+    var wait = 0, prog = 0, done = 0;
+    MISSIONS.forEach(function (m) {
+      if (m.status === 'a_collecter') wait++;
+      else if (m.status === 'livre' || m.status === 'retourne') done++;
+      else prog++;
+    });
+    document.getElementById('stWait').textContent = NUM_FR(wait);
+    document.getElementById('stProg').textContent = NUM_FR(prog);
+    document.getElementById('stDone').textContent = NUM_FR(done);
+  }
+  function load() {
+    Promise.all([window.partRpc('sentew_partner_me'), window.partRpc('sentew_partner_missions_list')]).then(function (res) {
+      var me = res[0], list = res[1];
+      if (window.partHandleAuthError(me)) return;
+      if (window.partHandleAuthError(list)) return;
+      if (me && me.ok && me.partner) {
+        var p = me.partner;
+        document.getElementById('helloName').textContent = 'Bonjour ' + (p.contact_name || p.company_name || '');
+        document.getElementById('helloMeta').textContent = p.company_name + (p.city ? ' · ' + p.city : '');
+        document.getElementById('headCompany').textContent = p.company_name;
+        document.getElementById('myStatus').textContent = p.status_label || 'Validé';
+      }
+      if (list && list.ok && Array.isArray(list.missions)) {
+        MISSIONS = list.missions;
+      } else if (list && list.ok === false && list.message) {
+        document.getElementById('missionsList').innerHTML = '<div class="pempty">' + window.partEsc(list.message) + '</div>';
+        return;
+      }
+      setStats();
+      render();
+    });
+  }
+  document.getElementById('filters').addEventListener('click', function (e) {
+    var b = e.target.closest('.pfilter');
+    if (!b) return;
+    FILTER = b.getAttribute('data-f');
+    document.querySelectorAll('.pfilter').forEach(function (x) { x.classList.toggle('on', x === b); });
+    render();
+  });
+  document.getElementById('refreshBtn').addEventListener('click', load);
+  load();
+  if (window.partIcons) window.partIcons(); else if (window.lucide) lucide.createIcons();
+})();
+</script>
+</body>
+</html>

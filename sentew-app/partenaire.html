@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Portail partenaire livraison - SEN TEW</title>
+<meta name="description" content="Portail partenaire livraison SEN TEW : inscription, missions, collecte, livraison et incident.">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="css/partenaire.css">
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
+<script src="js/partenaire.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="picon" id="backBtn" href="index.html" aria-label="Retour"><i data-lucide="arrow-left"></i></a>
+  <h1 class="ptitle">SEN TEW <small>Portail partenaire livraison</small></h1>
+  <a class="plink" href="login.html?next=partenaire-missions.html" style="font-size:12.5px;white-space:nowrap">Se connecter</a>
+</header>
+
+<div class="pwrap">
+  <div class="pcard" style="text-align:center;padding:24px 18px">
+    <span class="pst wait" style="margin-bottom:10px"><i data-lucide="handshake" style="width:14px;height:14px"></i> Portail Partenaire Livraison</span>
+    <h2 style="font-size:22px;line-height:1.2;margin:6px 0 8px">Recevez vos missions, confirmez collectes et livraisons.</h2>
+    <p class="lead" style="margin-bottom:0">Un espace simple, sans aucune intégration technique, pour les partenaires de livraison SEN TEW : chaque partenaire ne voit que les colis qui lui sont attribués.</p>
+  </div>
+
+  <div class="pcard" id="signupCard">
+    <h2>Créer un compte partenaire</h2>
+    <p class="lead">Votre demande est vérifiée par l'équipe SEN TEW avant l'ouverture de l'accès. L'inscription seule ne donne accès à aucun colis.</p>
+    <form id="signupForm" autocomplete="on" novalidate>
+      <div class="pfield">
+        <label class="plabel" for="fCompany">Nom de l'entreprise *</label>
+        <input class="pinput" id="fCompany" type="text" maxlength="120" placeholder="Ex : Transports Sahel" required>
+      </div>
+      <div class="prow">
+        <div class="pfield">
+          <label class="plabel" for="fContact">Nom du contact *</label>
+          <input class="pinput" id="fContact" type="text" maxlength="120" placeholder="Prénom et nom" required>
+        </div>
+        <div class="pfield">
+          <label class="plabel" for="fPhone">Téléphone</label>
+          <input class="pinput" id="fPhone" type="tel" maxlength="30" placeholder="+221 77 000 00 00">
+        </div>
+      </div>
+      <div class="prow">
+        <div class="pfield">
+          <label class="plabel" for="fEmail">Adresse e-mail *</label>
+          <input class="pinput" id="fEmail" type="email" maxlength="120" placeholder="contact@entreprise.sn" autocomplete="email" required>
+        </div>
+        <div class="pfield">
+          <label class="plabel" for="fCity">Ville</label>
+          <input class="pinput" id="fCity" type="text" maxlength="80" placeholder="Dakar">
+        </div>
+      </div>
+      <div class="pfield">
+        <label class="plabel" for="fActivity">Activité</label>
+        <select class="pselect" id="fActivity">
+          <option value="Transporteur">Transporteur</option>
+          <option value="Point relais">Point relais</option>
+          <option value="Coursier">Coursier</option>
+          <option value="Autre">Autre</option>
+        </select>
+      </div>
+      <div class="prow">
+        <div class="pfield">
+          <label class="plabel" for="fPwd">Mot de passe *</label>
+          <input class="pinput" id="fPwd" type="password" maxlength="80" placeholder="6 caractères minimum" autocomplete="new-password" required>
+        </div>
+        <div class="pfield">
+          <label class="plabel" for="fPwd2">Confirmer le mot de passe *</label>
+          <input class="pinput" id="fPwd2" type="password" maxlength="80" placeholder="Répétez le mot de passe" autocomplete="new-password" required>
+        </div>
+      </div>
+      <button class="pbtn primary block" id="signupBtn" type="submit"><i data-lucide="send"></i> Envoyer ma demande</button>
+      <div class="pmsg" id="signupMsg" role="status" aria-live="polite"></div>
+    </form>
+    <p class="pnote" style="margin-top:14px">Vous avez déjà un compte partenaire ? <a class="plink" href="login.html?next=partenaire-missions.html">Connectez-vous</a></p>
+  </div>
+
+  <div class="pcard">
+    <h3>Comment ça marche</h3>
+    <div class="pkrow"><span class="pk-l">1. Inscription</span><span class="pk-v">Formulaire ci-dessus</span></div>
+    <div class="pkrow"><span class="pk-l">2. Validation</span><span class="pk-v">Équipe SEN TEW</span></div>
+    <div class="pkrow"><span class="pk-l">3. Missions</span><span class="pk-v">Collecte, livraison, incident</span></div>
+    <p class="pnote" style="margin-top:12px">Vous transmettez déjà vos mises à jour depuis votre propre système ? L'API SEN TEW Logistique utilise les mêmes numéros de colis et le même historique de suivi. Les clés d'API sont remises par l'équipe SEN TEW aux partenaires qui en font la demande.</p>
+  </div>
+
+  <div class="pfoot">SEN TEW · Portail partenaire livraison</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  if (window.partReadUser()) { location.replace('partenaire-missions.html'); return; }
+  function v(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+  function msg(text, kind) {
+    var b = document.getElementById('signupMsg');
+    b.textContent = text;
+    b.className = 'pmsg ' + (kind || 'ok');
+  }
+  var form = document.getElementById('signupForm');
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var company = v('fCompany'), contact = v('fContact'), email = v('fEmail').toLowerCase();
+    var phone = v('fPhone'), city = v('fCity'), activity = v('fActivity');
+    var pwd = document.getElementById('fPwd').value, pwd2 = document.getElementById('fPwd2').value;
+    if (company.length < 2) return msg('Indiquez le nom de votre entreprise.', 'err');
+    if (contact.length < 2) return msg('Indiquez le nom du contact.', 'err');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return msg('Adresse e-mail invalide.', 'err');
+    if (pwd.length < 6) return msg('Le mot de passe doit contenir au moins 6 caractères.', 'err');
+    if (pwd !== pwd2) return msg('Les deux mots de passe ne correspondent pas.', 'err');
+    var btn = document.getElementById('signupBtn');
+    btn.disabled = true; btn.textContent = 'Envoi en cours…';
+    try {
+      var hash = await window.partSha256(pwd);
+      var j = await window.partRpcPublic('sentew_partner_register', {
+        p_company_name: company, p_contact_name: contact, p_email: email,
+        p_phone: phone, p_city: city, p_activity: activity, p_password_hash: hash
+      });
+      if (j && j.ok) {
+        msg('Demande envoyée. Votre compte est en attente de validation par l\'équipe SEN TEW.', 'ok');
+        form.reset();
+        setTimeout(function () { location.href = 'partenaire-attente.html?etat=en_attente&email=' + encodeURIComponent(email); }, 1200);
+      } else {
+        msg((j && j.message) || 'La demande n\'a pas pu être envoyée. Réessayez.', 'err');
+        btn.disabled = false; btn.innerHTML = '<i data-lucide="send"></i> Envoyer ma demande';
+        if (window.partIcons) window.partIcons(); else if (window.lucide) lucide.createIcons();
+      }
+    } catch (err) {
+      msg('Envoi impossible. Vérifiez votre connexion puis réessayez.', 'err');
+      btn.disabled = false; btn.innerHTML = '<i data-lucide="send"></i> Envoyer ma demande';
+      if (window.partIcons) window.partIcons(); else if (window.lucide) lucide.createIcons();
+    }
+  });
+  if (window.partIcons) window.partIcons(); else if (window.lucide) lucide.createIcons();
+})();
+</script>
+</body>
+</html>

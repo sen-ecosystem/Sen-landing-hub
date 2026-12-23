@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<script src="js/auth-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Mission de livraison - Portail partenaire SEN TEW</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="css/partenaire.css">
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
+<script src="js/partenaire.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="picon" href="partenaire-missions.html" aria-label="Mes missions"><i data-lucide="arrow-left"></i></a>
+  <h1 class="ptitle">Mission de livraison <small id="headRef">Portail partenaire</small></h1>
+  <button class="picon" type="button" id="refreshBtn" aria-label="Actualiser"><i data-lucide="refresh-cw"></i></button>
+</header>
+
+<div class="pwrap">
+  <div id="missionMsg" class="pmsg" role="status" aria-live="polite"></div>
+
+  <div id="loadingCard" class="pcard"><div class="pempty">Chargement de la mission…</div></div>
+
+  <div id="content" style="display:none">
+    <div class="pcard">
+      <div class="pmission-head">
+        <div>
+          <div class="pnote" style="text-transform:uppercase;letter-spacing:.5px;font-size:10.5px;font-weight:800">Mission de livraison</div>
+          <div class="pmission-code" id="mCode">—</div>
+          <div class="pnote" id="mAssigned">—</div>
+        </div>
+        <span class="pst" id="mStatus">—</span>
+      </div>
+      <div class="pinfo" style="margin-top:14px" id="mProofInfo" hidden>
+        <i data-lucide="camera"></i>
+        <span><b>Preuve de remise requise</b> — ajoutez une preuve avant de confirmer la livraison.</span>
+      </div>
+      <h3>Destinataire</h3>
+      <div class="pkrow"><span class="pk-l">Nom</span><span class="pk-v" id="mRecipient">—</span></div>
+      <div class="pkrow"><span class="pk-l">Téléphone</span><span class="pk-v" id="mPhone">—</span></div>
+      <div class="pkrow"><span class="pk-l">Adresse</span><span class="pk-v" id="mAddress">—</span></div>
+      <div class="pkrow"><span class="pk-l">Ville</span><span class="pk-v" id="mCity">—</span></div>
+      <div class="pkrow" id="mNotesRow" hidden><span class="pk-l">Consigne</span><span class="pk-v" id="mNotes">—</span></div>
+    </div>
+
+    <div class="pcard" id="actionsCard">
+      <h2>Actions</h2>
+      <p class="lead" style="margin-bottom:10px">Chaque action met à jour le suivi côté SEN TEW : le client suit sa commande dans SEN TEW.</p>
+      <div class="pactions" id="actionsBox"></div>
+      <div id="actionsDone" class="pnote" hidden>Mission terminée : plus aucune action de suivi n'est possible.</div>
+      <button class="pbtn danger block" id="incidentBtn" type="button" style="margin-top:10px"><i data-lucide="alert-triangle"></i> Signaler un incident</button>
+    </div>
+
+    <div class="pcard">
+      <h2>Preuve de remise</h2>
+      <p class="lead" style="margin-bottom:8px">Ajoutez une photo, le nom du réceptionnaire ou un commentaire si la preuve est requise ou utile.</p>
+      <div class="pproofs" id="proofList"><div class="pnote">Aucune preuve ajoutée.</div></div>
+      <div id="proofForm" style="margin-top:12px">
+        <div class="pfield">
+          <label class="plabel" for="proofType">Type de preuve</label>
+          <select class="pselect" id="proofType">
+            <option value="nom_receptionnaire">Nom du réceptionnaire</option>
+            <option value="photo">Photo de remise</option>
+            <option value="texte">Commentaire</option>
+          </select>
+        </div>
+        <div class="pfield" id="proofNameField">
+          <label class="plabel" for="proofContent">Nom de la personne qui a reçu le colis</label>
+          <input class="pinput" id="proofContent" type="text" maxlength="160" placeholder="Ex : Awa Ndiaye">
+        </div>
+        <div class="pfield" id="proofTextField" hidden>
+          <label class="plabel" for="proofText">Commentaire</label>
+          <textarea class="ptextarea" id="proofText" maxlength="1000" placeholder="Précisez le lieu, l'heure, les circonstances…"></textarea>
+        </div>
+        <div class="pfield" id="proofPhotoField" hidden>
+          <label class="plabel" for="proofPhoto">Photo (prise sur place)</label>
+          <input class="pinput" id="proofPhoto" type="file" accept="image/*" capture="environment">
+          <div id="proofPreview" style="margin-top:8px"></div>
+        </div>
+        <div class="pfield">
+          <label class="plabel" for="proofNote">Note (facultatif)</label>
+          <input class="pinput" id="proofNote" type="text" maxlength="240" placeholder="Ex : remis en main propre">
+        </div>
+        <button class="pbtn primary block" id="proofBtn" type="button"><i data-lucide="paperclip"></i> Ajouter la preuve</button>
+      </div>
+    </div>
+
+    <div class="pcard">
+      <h2>Historique de la mission</h2>
+      <ul class="ptimeline" id="timeline"></ul>
+    </div>
+  </div>
+
+  <div class="pfoot">SEN TEW · Portail partenaire livraison</div>
+</div>
+
+<!-- Modale note d'action -->
+<div class="pmodal" id="noteModal">
+  <div class="pmbox">
+    <h3 id="noteTitle">Confirmer</h3>
+    <p id="noteHint">Ajoutez une précision pour l'équipe SEN TEW et le suivi du colis.</p>
+    <div class="pfield">
+      <label class="plabel" for="noteInput">Précision</label>
+      <textarea class="ptextarea" id="noteInput" maxlength="400" placeholder="Ex : personne à l'adresse, appel resté sans réponse…"></textarea>
+    </div>
+    <div class="pmsg" id="noteErr"></div>
+    <div class="m-btns">
+      <button class="pbtn line" type="button" id="noteCancel">Annuler</button>
+      <button class="pbtn primary" type="button" id="noteOk">Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modale incident -->
+<div class="pmodal" id="incidentModal">
+  <div class="pmbox">
+    <h3><i data-lucide="alert-triangle"></i> Signaler un incident</h3>
+    <p>L'incident est enregistré sur la mission et transmis à l'équipe SEN TEW avec l'historique du colis.</p>
+    <div class="pfield">
+      <label class="plabel" for="incidentReason">Motif</label>
+      <select class="pselect" id="incidentReason">
+        <option value="adresse_incomplete">Adresse incomplète ou introuvable</option>
+        <option value="client_injoignable">Client injoignable</option>
+        <option value="colis_refuse">Colis refusé par le destinataire</option>
+        <option value="colis_endommage">Colis endommagé</option>
+        <option value="autre">Autre</option>
+      </select>
+    </div>
+    <div class="pfield">
+      <label class="plabel" for="incidentNote">Précision</label>
+      <textarea class="ptextarea" id="incidentNote" maxlength="400" placeholder="Décrivez ce qui s'est passé…"></textarea>
+    </div>
+    <div class="pmsg" id="incidentErr"></div>
+    <div class="m-btns">
+      <button class="pbtn line" type="button" id="incidentCancel">Annuler</button>
+      <button class="pbtn danger" type="button" id="incidentOk">Signaler l'incident</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var ID = '';
+  try { ID = new URLSearchParams(location.search).get('id') || ''; } catch (e) {}
+  if (!ID) { location.replace('partenaire-missions.html'); return; }
+
+  var MISSION = null;
+  var EVENTS = [];
+  var PROOFS = [];
+  var PENDING_ACTION = null;
+  var PROOF_PHOTO = '';
+
+  function el(id) { return document.getElementById(id); }
+  function showMsg(text, kind) {
+    var b = el('missionMsg');
+    b.textContent = text || '';
+    b.className = 'pmsg' + (text ? ' ' + (kind || 'ok') : '');
+    if (text) b.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function clearMsg() { el('missionMsg').className = 'pmsg'; el('missionMsg').textContent = ''; }
+  function toneOf(status) { return (window.PARTNER_STATUS[status] || {}).tone || ''; }
+  function emptyDash(s) { return (s === null || s === undefined || s === '') ? '—' : s; }
+
+  function renderMission() {
+    var m = MISSION;
+    document.getElementById('loadingCard').style.display = 'none';
+    document.getElementById('content').style.display = '';
+    document.getElementById('headRef').textContent = m.tracking_code || '';
+    el('mCode').textContent = m.tracking_code || '—';
+    el('mAssigned').textContent = 'Attribuée le ' + (window.partDate(m.assigned_at) || '—');
+    var pill = el('mStatus');
+    pill.textContent = m.status_label || window.partnerStatusLabel(m.status);
+    pill.className = 'pst ' + toneOf(m.status);
+    el('mRecipient').textContent = emptyDash(m.recipient_name);
+    if (m.recipient_phone) {
+      el('mPhone').innerHTML = '<a class="plink" href="tel:' + window.partEsc(m.recipient_phone.replace(/[^+\d]/g, '')) + '">' + window.partEsc(m.recipient_phone) + '</a>';
+    } else { el('mPhone').textContent = '—'; }
+    el('mAddress').textContent = emptyDash(m.address);
+    el('mCity').textContent = emptyDash(m.city);
+    if (m.notes) { el('mNotesRow').hidden = false; el('mNotes').textContent = m.notes; } else { el('mNotesRow').hidden = true; }
+
+    var proofMissing = m.proof_required && !(m.proofs_count > 0) && m.status !== 'livre';
+    el('mProofInfo').hidden = !proofMissing;
+
+    /* Actions proposees selon le statut courant */
+    var acts = (window.PARTNER_ACTIONS[m.status] || []);
+    var box = el('actionsBox');
+    if (!acts.length) {
+      box.innerHTML = '';
+      el('actionsDone').hidden = false;
+      el('actionsDone').textContent = 'Mission terminée (' + (m.status_label || window.partnerStatusLabel(m.status)) + ') : plus aucune action de suivi n\'est possible.';
+      el('incidentBtn').style.display = 'none';
+    } else {
+      el('actionsDone').hidden = true;
+      var canIncident = ['a_collecter', 'collecte', 'en_livraison', 'client_absent'].indexOf(m.status) >= 0;
+      el('incidentBtn').style.display = canIncident ? '' : 'none';
+      box.innerHTML = acts.map(function (a, i) {
+        var cls = a.kind === 'warn' ? 'warn' : 'primary';
+        return '<button class="pbtn ' + cls + '" type="button" data-idx="' + i + '">' + window.partEsc(a.label) + '</button>';
+      }).join('');
+      box.querySelectorAll('button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var a = acts[Number(b.getAttribute('data-idx'))];
+          clearMsg();
+          if (a.needsNote) { openNoteModal(a); }
+          else { doUpdate(a.status, null, b); }
+        });
+      });
+    }
+    renderProofs();
+    renderTimeline();
+    if (window.partIcons) window.partIcons(); else if (window.lucide) lucide.createIcons();
+  }
+
+  function renderProofs() {
+    var box = el('proofList');
+    if (!PROOFS.length) {
+      box.innerHTML = '<div class="pnote">Aucune preuve ajoutée.</div>';
+      return;
+    }
+    box.innerHTML = PROOFS.map(function (p) {
+      var title = p.type === 'photo' ? 'Photo de remise' : (p.type === 'nom_receptionnaire' ? 'Réceptionnaire' : 'Commentaire');
+      var body = '';
+      if (p.type === 'photo' && /^data:image\//.test(p.content || '')) {
+        body = '<img src="' + p.content.replace(/"/g, '&quot;') + '" alt="Preuve de remise">';
+      }
+      var txt = p.type === 'photo' ? '' : '<div class="pp-t">' + window.partEsc(p.content || '') + '</div>';
+      return '<div class="pproof">' + body +
+        '<div><div class="pp-m" style="font-weight:800;color:var(--ui-text)">' + title + '</div>' + txt +
+        (p.note ? '<div class="pp-m">' + window.partEsc(p.note) + '</div>' : '') +
+        '<div class="pp-m">' + window.partDate(p.created_at) + '</div></div></div>';
+    }).join('');
+  }
+
+  function renderTimeline() {
+    var box = el('timeline');
+    if (!EVENTS.length) { box.innerHTML = '<li class="ptl-item"><div class="ptl-s">Mission attribuée</div></li>'; return; }
+    box.innerHTML = EVENTS.map(function (ev) {
+      var tone = ev.status === 'incident' ? 'danger' : ((ev.status === 'client_absent' || ev.status === 'retourne') ? 'warn' : '');
+      var who = (window.PARTNER_ACTORS[ev.actor] || ev.actor || '') + ' · ' + (window.PARTNER_SOURCES[ev.source] || ev.source || '');
+      return '<li class="ptl-item ' + tone + '">' +
+        '<div class="ptl-s">' + window.partEsc(ev.status_label || window.partnerStatusLabel(ev.status)) + '</div>' +
+        (ev.note ? '<div class="ptl-m">' + window.partEsc(ev.note) + '</div>' : '') +
+        '<div class="ptl-m">' + window.partDate(ev.created_at) + ' · ' + window.partEsc(who) + '</div></li>';
+    }).join('');
+  }
+
+  function applyResult(j) {
+    if (window.partHandleAuthError(j)) return false;
+    if (!j || j.ok === false) { showMsg((j && j.message) || 'Action refusée.', 'err'); return false; }
+    if (j.mission) {
+      MISSION = j.mission;
+      EVENTS = j.events || [];
+      PROOFS = j.proofs || [];
+      renderMission();
+    }
+    return true;
+  }
+
+  function doUpdate(status, note, btn) {
+    if (btn) { btn.disabled = true; }
+    window.partRpc('sentew_partner_mission_update', { p_mission_id: ID, p_status: status, p_note: note }).then(function (j) {
+      if (btn) btn.disabled = false;
+      if (applyResult(j)) showMsg('Mission mise à jour : ' + window.partnerStatusLabel(status) + '.', 'ok');
+    });
+  }
+
+  /* Modale note (client absent, retourne, reprise) */
+  function openNoteModal(action) {
+    PENDING_ACTION = action;
+    el('noteTitle').textContent = action.label;
+    el('noteInput').value = '';
+    el('noteErr').className = 'pmsg';
+    el('noteHint').textContent = action.status === 'client_absent'
+      ? 'Précisez pourquoi le client était absent (les précisions apparaissent dans l\'historique du colis).'
+      : (action.status === 'retourne' ? 'Précisez le motif du retour au vendeur.' : 'Ajoutez une précision pour l\'équipe SEN TEW.');
+    el('noteModal').classList.add('show');
+  }
+  el('noteCancel').addEventListener('click', function () { el('noteModal').classList.remove('show'); PENDING_ACTION = null; });
+  el('noteOk').addEventListener('click', function () {
+    if (!PENDING_ACTION) return;
+    var note = el('noteInput').value.trim();
+    if (!note) { el('noteErr').textContent = 'Indiquez une précision.'; el('noteErr').className = 'pmsg err'; return; }
+    var act = PENDING_ACTION;
+    el('noteModal').classList.remove('show');
+    PENDING_ACTION = null;
+    doUpdate(act.status, note, null);
+  });
+
+  /* Incident */
+  el('incidentBtn').addEventListener('click', function () {
+    el('incidentErr').className = 'pmsg';
+    el('incidentNote').value = '';
+    el('incidentModal').classList.add('show');
+  });
+  el('incidentCancel').addEventListener('click', function () { el('incidentModal').classList.remove('show'); });
+  el('incidentOk').addEventListener('click', function () {
+    var reason = el('incidentReason').value;
+    var note = el('incidentNote').value.trim();
+    var btn = el('incidentOk');
+    btn.disabled = true;
+    window.partRpc('sentew_partner_mission_incident', { p_mission_id: ID, p_reason: reason, p_note: note || null }).then(function (j) {
+      btn.disabled = false;
+      el('incidentModal').classList.remove('show');
+      if (applyResult(j)) showMsg('Incident signalé. L\'équipe SEN TEW a été informée.', 'ok');
+    });
+  });
+
+  /* Preuve de remise */
+  function syncProofFields() {
+    var t = el('proofType').value;
+    el('proofNameField').hidden = (t !== 'nom_receptionnaire');
+    el('proofTextField').hidden = (t !== 'texte');
+    el('proofPhotoField').hidden = (t !== 'photo');
+  }
+  el('proofType').addEventListener('change', syncProofFields);
+  el('proofPhoto').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) { PROOF_PHOTO = ''; el('proofPreview').innerHTML = ''; return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 720;
+        var w = img.width, h = img.height;
+        if (w > max || h > max) { var k = Math.min(max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        PROOF_PHOTO = c.toDataURL('image/jpeg', 0.72);
+        el('proofPreview').innerHTML = '<img src="' + PROOF_PHOTO + '" alt="Aperçu" style="width:90px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--ui-border)">';
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(f);
+  });
+  el('proofBtn').addEventListener('click', function () {
+    clearMsg();
+    var t = el('proofType').value;
+    var content = '';
+    if (t === 'nom_receptionnaire') content = el('proofContent').value.trim();
+    else if (t === 'texte') content = el('proofText').value.trim();
+    else content = PROOF_PHOTO;
+    if (!content) {
+      showMsg(t === 'photo' ? 'Choisissez une photo de remise.' : 'Renseignez la preuve de remise.', 'err');
+      return;
+    }
+    var note = el('proofNote').value.trim() || null;
+    var btn = el('proofBtn'); btn.disabled = true;
+    window.partRpc('sentew_partner_proof_add', { p_mission_id: ID, p_type: t, p_content: content, p_note: note }).then(function (j) {
+      btn.disabled = false;
+      if (applyResult(j)) {
+        showMsg('Preuve de remise ajoutée.', 'ok');
+        el('proofContent').value = ''; el('proofText').value = ''; el('proofNote').value = '';
+        el('proofPhoto').value = ''; el('proofPreview').innerHTML = ''; PROOF_PHOTO = '';
+      }
+    });
+  });
+
+  function load(silent) {
+    clearMsg();
+    window.partRpc('sentew_partner_mission_get', { p_mission_id: ID }).then(function (j) {
+      if (window.partHandleAuthError(j)) return;
+      if (!j || !j.ok) {
+        el('loadingCard').style.display = '';
+        el('loadingCard').innerHTML = '<div class="pempty">' + window.partEsc((j && j.message) || 'Mission introuvable.') +
+          '<br><a class="plink" href="partenaire-missions.html">Retour à mes missions</a></div>';
+        el('content').style.display = 'none';
+        return;
+      }
+      MISSION = j.mission;
+      EVENTS = j.events || [];
+      PROOFS = j.proofs || [];
+      renderMission();
+    });
+  }
+  el('refreshBtn').addEventListener('click', function () { load(true); });
+  syncProofFields();
+  load();
+  if (window.partIcons) window.partIcons(); else if (window.lucide) lucide.createIcons();
+})();
+</script>
+</body>
+</html>

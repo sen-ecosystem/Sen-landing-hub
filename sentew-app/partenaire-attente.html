@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Compte partenaire en attente - SEN TEW</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="css/partenaire.css">
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
+<script src="js/partenaire.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="picon" href="partenaire.html" aria-label="Retour"><i data-lucide="arrow-left"></i></a>
+  <h1 class="ptitle">SEN TEW <small>Portail partenaire livraison</small></h1>
+</header>
+
+<div class="pwrap">
+  <div class="pcard" style="text-align:center;padding:28px 18px">
+    <div style="width:64px;height:64px;border-radius:50%;background:var(--ui-surface-2);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;color:var(--ui-gold)">
+      <i data-lucide="hourglass" style="width:28px;height:28px"></i>
+    </div>
+    <h2 id="attTitle" style="font-size:20px;margin-bottom:8px">Votre demande est en attente de validation</h2>
+    <p class="lead" id="attText" style="margin-bottom:16px">L'équipe SEN TEW vérifie votre inscription partenaire. Vous pourrez vous connecter dès que votre compte sera validé. L'inscription seule ne donne accès à aucun colis.</p>
+    <a class="pbtn primary block" id="loginLink" href="login.html?next=partenaire-missions.html"><i data-lucide="log-in"></i> Se connecter</a>
+    <a class="pbtn line block" href="partenaire.html" style="margin-top:8px"><i data-lucide="user-plus"></i> Retour à l'inscription</a>
+  </div>
+
+  <div class="pcard">
+    <h3>Les étapes</h3>
+    <div class="pkrow"><span class="pk-l">1. Inscription envoyée</span><span class="pk-v">Fait</span></div>
+    <div class="pkrow"><span class="pk-l">2. Validation par l'équipe SEN TEW</span><span class="pk-v" id="step2">En cours</span></div>
+    <div class="pkrow"><span class="pk-l">3. Connexion et missions</span><span class="pk-v">Après validation</span></div>
+    <p class="pnote" style="margin-top:12px">Un compte partenaire validé permet de consulter uniquement les colis qui lui sont attribués : numéro SEN TEW, coordonnées nécessaires à la collecte et à la livraison, statut de la mission.</p>
+  </div>
+
+  <div class="pfoot">SEN TEW · Portail partenaire livraison</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var etat = 'en_attente';
+  try { etat = new URLSearchParams(location.search).get('etat') || 'en_attente'; } catch (e) {}
+  if (etat === 'suspendu') {
+    document.getElementById('attTitle').textContent = 'Votre compte partenaire est suspendu';
+    document.getElementById('attText').textContent = 'L\'accès au portail est suspendu. Contactez l\'équipe SEN TEW pour régulariser votre situation.';
+    document.getElementById('step2').textContent = 'Suspendu';
+    document.getElementById('loginLink').style.display = 'none';
+  }
+  if (window.partReadUser()) { location.replace('partenaire-missions.html'); return; }
+  if (window.partIcons) window.partIcons(); else if (window.lucide) lucide.createIcons();
+})();
+</script>
+</body>
+</html>

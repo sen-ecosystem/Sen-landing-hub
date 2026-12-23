@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<script src="js/auth-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Mon profil partenaire - SEN TEW</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="css/partenaire.css">
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
+<script src="js/partenaire.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="picon" href="partenaire-missions.html" aria-label="Mes missions"><i data-lucide="arrow-left"></i></a>
+  <h1 class="ptitle">Mon profil <small>Portail partenaire</small></h1>
+</header>
+
+<div class="pwrap">
+  <div id="msg" class="pmsg" role="status" aria-live="polite"></div>
+
+  <div class="pcard" id="profileCard">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <div>
+        <h2 id="pCompany" style="margin-bottom:2px">—</h2>
+        <p class="pnote" id="pContact">Chargement…</p>
+      </div>
+      <span class="pst progress" id="pStatus">—</span>
+    </div>
+    <div class="pkrow"><span class="pk-l">E-mail</span><span class="pk-v" id="pEmail">—</span></div>
+    <div class="pkrow"><span class="pk-l">Téléphone</span><span class="pk-v" id="pPhone">—</span></div>
+    <div class="pkrow"><span class="pk-l">Ville</span><span class="pk-v" id="pCity">—</span></div>
+    <div class="pkrow"><span class="pk-l">Activité</span><span class="pk-v" id="pActivity">—</span></div>
+    <div class="pkrow"><span class="pk-l">Compte créé le</span><span class="pk-v" id="pCreated">—</span></div>
+    <div class="pkrow"><span class="pk-l">Validé le</span><span class="pk-v" id="pValidated">—</span></div>
+  </div>
+
+  <div class="pgrid">
+    <div class="pstat"><div class="pv" id="mTotal">–</div><div class="pl">Missions</div></div>
+    <div class="pstat"><div class="pv" id="mActive">–</div><div class="pl">En cours</div></div>
+    <div class="pstat"><div class="pv" id="mDone">–</div><div class="pl">Livrées</div></div>
+  </div>
+
+  <div class="pcard" id="api">
+    <h2>Accès API SEN TEW Logistique</h2>
+    <p class="lead">Vous transmettez déjà vos mises à jour depuis votre propre système ? L'API SEN TEW expose exactement les mêmes missions et le même historique de suivi que le portail. Les clés d'API sont remises par l'équipe SEN TEW aux partenaires équipés.</p>
+    <div class="pkrow"><span class="pk-l">Clés actives</span><span class="pk-v" id="apiKeys">—</span></div>
+    <div class="pkrow"><span class="pk-l">Dernier appel API</span><span class="pk-v" id="apiLast">—</span></div>
+    <p class="pnote" style="margin-top:12px">Le portail reste utilisable sans API. Une clé d'API n'ouvre jamais l'accès aux colis d'un autre partenaire.</p>
+    <a class="pbtn line block" href="doc-api-partenaire.md" target="_blank" rel="noopener" style="margin-top:10px"><i data-lucide="file-text"></i> Documentation API</a>
+  </div>
+
+  <div class="pcard">
+    <button class="pbtn danger block" type="button" id="logoutBtn"><i data-lucide="log-out"></i> Se déconnecter</button>
+  </div>
+
+  <div class="pfoot">SEN TEW · Portail partenaire livraison</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  function el(id) { return document.getElementById(id); }
+  function set(id, v) { el(id).textContent = (v === null || v === undefined || v === '') ? '—' : v; }
+  window.partRpc('sentew_partner_me').then(function (j) {
+    if (window.partHandleAuthError(j)) return;
+    if (!j || !j.ok) {
+      el('msg').textContent = (j && j.message) || 'Profil indisponible.';
+      el('msg').className = 'pmsg err';
+      return;
+    }
+    var p = j.partner || {};
+    set('pCompany', p.company_name);
+    set('pContact', p.contact_name);
+    set('pStatus', p.status_label || p.status);
+    set('pEmail', p.email);
+    set('pPhone', p.phone);
+    set('pCity', p.city);
+    set('pActivity', p.activity);
+    set('pCreated', window.partDate(p.created_at));
+    set('pValidated', window.partDate(p.validated_at));
+    set('mTotal', p.missions_total);
+    set('mActive', p.missions_active);
+    set('mDone', p.missions_delivered);
+    set('apiKeys', p.keys_active);
+    set('apiLast', p.keys_last_used_at ? window.partDate(p.keys_last_used_at) : 'Aucun appel');
+  });
+  el('logoutBtn').addEventListener('click', function () { window.partLogout(); });
+  if (window.partIcons) window.partIcons(); else if (window.lucide) lucide.createIcons();
+})();
+</script>
+</body>
+</html>

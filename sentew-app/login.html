@@ -147,6 +147,12 @@ async function staffLogin(field,idValue,hash){
     return (Array.isArray(rows)&&rows.length)?rows[0]:null;
   }catch(e){return null;}
 }
+async function partnerLogin(emailValue,hash){
+  try{
+    var r=await fetch(SUPA_URL+'/rest/v1/rpc/sentew_partner_login',{method:'POST',headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_email:emailValue,p_password_hash:hash})});
+    return await r.json();
+  }catch(e){return null;}
+}
 async function doLogin(){
   var pwd=v('lPwd');
   if(pwd.length<1)return err('Entre ton mot de passe.');
@@ -184,6 +190,22 @@ async function doLogin(){
       localStorage.setItem('sentew_user',JSON.stringify(su));
       location.href=hasNext()?nextUrl():((su.role==='vendeur')?'vendeur.html':'livreur.html');
       return;
+    }
+    /* 3) Partenaires livraison : portail partenaire (sans API) */
+    if(field==='email'){
+      var pr=await partnerLogin(idValue,hash);
+      if(pr && pr.ok && pr.partner){
+        var pu={id:pr.partner.id,email:pr.partner.email||'',full_name:pr.partner.company_name||'',role:'partenaire',partner_id:pr.partner.id,ts:Date.now(),session_token:pr.session_token||''};
+        sessionStorage.setItem('sentew_user',JSON.stringify(pu));
+        localStorage.setItem('sentew_user',JSON.stringify(pu));
+        location.href=hasNext()?nextUrl():'partenaire-missions.html';
+        return;
+      }
+      if(pr && (pr.error==='en_attente'||pr.error==='suspendu')){
+        btn.disabled=false;btn.textContent='Se connecter';
+        err(pr.message||'Compte partenaire non disponible.');
+        return;
+      }
     }
     btn.disabled=false;btn.textContent='Se connecter';
     err('Aucun compte trouvé. Vérifie tes informations ou inscris-toi.');
