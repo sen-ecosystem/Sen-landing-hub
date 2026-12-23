@@ -129,6 +129,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
   <a class="cg-btn" href="portefeuille.html">Voir mon portefeuille →</a>
 </div>
 
+<div class="sec-title" style="margin-top:22px"><i data-lucide="receipt"></i>Mes reversements</div>
+<div id="ledgerBox" style="margin:6px 14px 0"><div class="empty">Chargement…</div></div>
+
 <div class="sec-title" style="margin-top:22px"><i data-lucide="calendar"></i>Événements SEN TEW</div>
 <div id="eventsBox" style="margin:10px 14px 0"><div class="empty">Chargement des événements…</div></div>
 
@@ -246,6 +249,7 @@ Promise.all([
   var cagnotte=Math.round(caTotal*(100-L.comm)/100);
   $('cgVal').textContent=fmt(cagnotte);
   $('cgSub').innerHTML='Après commission SEN TEW ('+L.comm+'%). Reversement chaque lundi sur ton numéro paiement mobile.';
+  loadVendorLedger();
 
   var toDo=orders.filter(function(o){return o.status==='confirmed'||o.status==='preparing'}).slice(0,5);
   $('ordCount').textContent=toDo.length;
@@ -275,6 +279,29 @@ Promise.all([
   window._levelData={pts:pts,level:L,vendor:vendor,orders:orders};
 });
 
+function fmtDateLedger(d){if(!d)return'';try{var x=new Date(d);return x.toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})+' '+x.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}catch(e){return''}}
+function loadVendorLedger(){
+  var box=$('ledgerBox'); if(!box)return;
+  supaRpc('sentew_vendor_ledger',{}).then(function(j){
+    if(!j||!j.ok){ box.innerHTML='<div class="empty">Historique de reversement disponible après activation du grand livre.</div>'; return; }
+    var sm=j.summary||{};
+    if($('cgVal'))$('cgVal').textContent=fmt(sm.a_payer||0);
+    if($('cgSub'))$('cgSub').innerHTML='Solde à reverser calculé par SEN TEW (produits − commission). Déjà payé : '+fmt(sm.paye||0)+'.';
+    var rows=Array.isArray(j.entries)?j.entries:[];
+    if(!rows.length){ box.innerHTML='<div class="empty">Aucune écriture pour le moment : les montants apparaissent dès qu\'une commande est livrée.</div>'; return; }
+    box.innerHTML=rows.slice(0,30).map(function(e){
+      var lbl=e.status==='paye'?'Payé':(e.status==='annule'?'Annulé':'À payer');
+      var col=e.status==='paye'?'#0f6b4e':(e.status==='annule'?'#8ea39c':'#b07a1f');
+      var amt=Number(e.amount||0);
+      return '<div style="background:#fff;border-radius:13px;padding:11px 13px;box-shadow:0 2px 8px rgba(10,31,23,.05);margin-bottom:8px;display:flex;gap:10px;align-items:center">'+
+        '<div style="flex:1;min-width:0"><b style="font-size:12.5px;color:#0a1f17">'+esc(e.order_ref||'Commande')+'</b>'+
+        '<div style="font-size:10.5px;color:#5b7a70;line-height:1.45">'+esc(fmtDateLedger(e.occurred_at))+(e.status==='paye'&&e.paid_at?' · payé le '+esc(fmtDateLedger(e.paid_at)):'')+(e.entry_kind==='annulation'?' · régularisation':'')+'</div></div>'+
+        '<div style="text-align:right;white-space:nowrap"><b style="font-size:13px;color:#0a1f17">'+(amt<0?'−':'')+fmt(Math.abs(amt))+'</b>'+
+        '<div style="font-size:10px;font-weight:800;color:'+col+'">'+lbl+'</div></div></div>';
+    }).join('');
+    if(window.lucide&&lucide.createIcons)lucide.createIcons();
+  });
+}
 function stat(cls,ico,val,lab){
   return '<div class="stat"><div class="si '+cls+'"><i data-lucide="'+ico+'"></i></div><div class="sv">'+val+'</div><div class="sl">'+lab+'</div></div>';
 }

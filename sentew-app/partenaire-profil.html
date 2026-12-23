@@ -47,6 +47,12 @@
     <div class="pstat"><div class="pv" id="mDone">–</div><div class="pl">Livrées</div></div>
   </div>
 
+  <div class="pcard" id="ledgerCard">
+    <h2>Mes reversements</h2>
+    <p class="lead">Frais de vos missions livrées, payés séparément par SEN TEW. Chaque mission est une ligne distincte.</p>
+    <div id="partLedger" class="pnote">Chargement…</div>
+  </div>
+
   <div class="pcard" id="tariffCard">
     <h2>Ma grille tarifaire</h2>
     <p class="lead">Ces tarifs servent à calculer le prix estimé proposé par votre partenaire aux vendeurs de SEN TEW. Vous pouvez prévoir des tarifs différents par ville ou par zone (prioritaires sur la grille par défaut).</p>
@@ -128,6 +134,32 @@
     set('mDone', p.missions_delivered);
     set('apiKeys', p.keys_active);
     set('apiLast', p.keys_last_used_at ? window.partDate(p.keys_last_used_at) : 'Aucun appel');
+  });
+  window.partRpc('sentew_partner_ledger').then(function (j) {
+    var box = el('partLedger');
+    if (!box) return;
+    if (window.partHandleAuthError(j)) return;
+    if (!j || !j.ok) { box.textContent = (j && j.message) || 'Reversements indisponibles.'; return; }
+    var sm = j.summary || {};
+    var rows = Array.isArray(j.entries) ? j.entries : [];
+    function money(x) { return Math.round(Number(x || 0)).toLocaleString('fr-FR') + ' FCFA'; }
+    var html = '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">' +
+      '<div style="flex:1;min-width:120px"><div style="font-size:18px;font-weight:900;color:#b07a1f">' + money(sm.a_payer) + '</div><div style="font-size:10px;font-weight:800;color:#5b7a70;text-transform:uppercase">À recevoir</div></div>' +
+      '<div style="flex:1;min-width:120px"><div style="font-size:18px;font-weight:900;color:#0f6b4e">' + money(sm.paye) + '</div><div style="font-size:10px;font-weight:800;color:#5b7a70;text-transform:uppercase">Déjà payé</div></div></div>';
+    if (!rows.length) { html += '<div class="pnote">Aucune mission livrée pour le moment : chaque mission livrée crée une ligne séparée.</div>'; box.innerHTML = html; return; }
+    html += rows.slice(0, 20).map(function (e) {
+      var lbl = e.status === 'paye' ? 'Payé' : (e.status === 'annule' ? 'Annulé' : 'À payer');
+      var col = e.status === 'paye' ? '#0f6b4e' : (e.status === 'annule' ? '#8ea39c' : '#b07a1f');
+      var amt = Number(e.amount || 0);
+      return '<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #f0f3f2">' +
+        '<div style="flex:1;min-width:0"><b style="font-size:12px;color:#0a1f17">' + window.partEsc(e.order_ref || 'Mission') + '</b>' +
+        '<div style="font-size:10.5px;color:#5b7a70">' + window.partEsc(window.partDate(e.occurred_at)) +
+        (e.status === 'paye' && e.paid_at ? ' · payé le ' + window.partEsc(window.partDate(e.paid_at)) : '') +
+        (e.entry_kind === 'annulation' ? ' · régularisation' : '') + '</div></div>' +
+        '<div style="text-align:right;white-space:nowrap"><b style="font-size:12.5px;color:#0a1f17">' + (amt < 0 ? '−' : '') + money(Math.abs(amt)) + '</b>' +
+        '<div style="font-size:10px;font-weight:800;color:' + col + '">' + lbl + '</div></div></div>';
+    }).join('');
+    box.innerHTML = html;
   });
   /* ===== Grille tarifaire partenaire ===== */
   var ZONES = [];
