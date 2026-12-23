@@ -126,6 +126,7 @@
     'studio-vendeur.html','retouche-ia.html','config-ia.html'
   ];
   var DRIVER = ['livreur.html','livraisons-en-cours.html','historique-livraisons.html'];
+  var PARTNER = ['partenaire-missions.html','partenaire-mission.html','partenaire-profil.html'];
   var ADMIN = ['admin.html','admin-payouts.html','admin-documents.html','logistique.html'];
 
   var p = pageName();
@@ -138,6 +139,12 @@
     var us = readUser();
     if (!us) { toDoor(); return; }
     if (us.role !== 'vendeur' && us.role !== 'livreur' && us.role !== 'admin') { location.replace('index.html'); return; }
+    return;
+  }
+  if (PARTNER.indexOf(p) >= 0) {
+    var up = readUser();
+    if (!up) { toDoor(); return; }
+    if (up.role !== 'partenaire') { location.replace('index.html'); return; }
     return;
   }
   if (ADMIN.indexOf(p) >= 0) {
