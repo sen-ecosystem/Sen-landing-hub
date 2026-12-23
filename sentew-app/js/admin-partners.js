@@ -13,18 +13,27 @@
     lastPlainPartner: null,
     search: '',
     timer: null,
-    modalPartner: null
+    modalPartner: null,
+    superOverview: null,
+    superMissions: [],
+    superOffers: [],
+    superTariffs: [],
+    superMissing: 0,
+    supTab: 'missions',
+    tariffPartner: null
   };
 
   var LABELS = {
     a_collecter: 'À collecter', collecte: 'Collecté', en_livraison: 'En livraison', livre: 'Livré',
     client_absent: 'Client absent', retourne: 'Retourné', incident: 'Incident signalé',
-    en_attente: 'En attente', valide: 'Validé', suspendu: 'Suspendu'
+    en_attente: 'En attente', valide: 'Validé', suspendu: 'Suspendu',
+    proposee: 'Proposée', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée', annulee: 'Annulée'
   };
   var TONES = {
     a_collecter: 'pending', collecte: 'in_delivery', en_livraison: 'in_delivery', livre: 'delivered',
     client_absent: 'pending', retourne: 'draft', incident: 'rejected',
-    en_attente: 'pending', valide: 'active', suspendu: 'rejected'
+    en_attente: 'pending', valide: 'active', suspendu: 'rejected',
+    proposee: 'pending', acceptee: 'active', refusee: 'rejected', expiree: 'draft', annulee: 'draft'
   };
 
   function escA(s) {
@@ -152,7 +161,11 @@
     Promise.all([
       rpc('sentew_admin_partners_list', {}),
       rpc('sentew_admin_partner_missions_list', {}),
-      rpc('sentew_admin_partner_keys_list', {})
+      rpc('sentew_admin_partner_keys_list', {}),
+      rpc('sentew_admin_logistics_overview', {}),
+      rpc('sentew_admin_logistics_missions_list', {}),
+      rpc('sentew_admin_logistics_offers_list', {}),
+      rpc('sentew_admin_partner_tariffs_list', {})
     ]).then(function (res) {
       var pj = res[0], mj = res[1], kj = res[2];
       if (!pj || !pj.ok) {
@@ -165,6 +178,11 @@
         return p;
       });
       PM.counts = pj.counts || PM.counts;
+      PM.superOverview = (res[3] && res[3].ok) ? (res[3].counts || {}) : null;
+      PM.superMissions = (res[4] && res[4].ok && res[4].missions) ? res[4].missions : [];
+      PM.superOffers = (res[5] && res[5].ok && res[5].offers) ? res[5].offers : [];
+      PM.superTariffs = (res[6] && res[6].ok && res[6].tariffs) ? res[6].tariffs : [];
+      PM.superMissing = (res[6] && res[6].ok) ? (res[6].missing_valides || 0) : 0;
       setBadgeA('nbPart', PM.counts.en_attente || 0);
       renderPanel();
     });
@@ -222,9 +240,109 @@
     h += pending.length ? pending.map(partnerCard).join('') : '<div class="pm-card"><div class="pm-empty">Aucune demande en attente.</div></div>';
     h += '<div class="pm-sub"><i data-lucide="users" style="width:14px;height:14px"></i> Partenaires validés et suspendus (' + others.length + ')</div>';
     h += others.length ? others.map(partnerCard).join('') : '<div class="pm-card"><div class="pm-empty">Aucun partenaire validé pour le moment.</div></div>';
-    h += '<div class="pm-card" style="background:#f7faf8"><div class="pm-meta">Règles : un partenaire ne voit que les colis qui lui sont attribués ; l\'inscription seule ne donne accès à aucun colis ; un colis déjà attribué ne peut pas l\'être deux fois ; une mission commencée ne peut plus être retirée. Les clés d\'API sont affichées une seule fois à la création (seul un hash est conservé en base).</div></div>';
+    h += supervisionHtml();
+    h += '<div class="pm-card" style="background:#f7faf8"><div class="pm-meta">Règles : le vendeur choisit lui-même son partenaire (prix et distance affichés) ou un livreur autonome ; l\'admin garde la supervision et l\'attribution d\'override ci-dessus. Un partenaire ne voit que les colis qui lui sont attribués ; un colis déjà attribué ne peut pas l\'être deux fois ; une mission commencée ne peut plus être retirée. Les clés d\'API sont affichées une seule fois à la création (seul un hash est conservé en base).</div></div>';
     panel.innerHTML = h;
     if (window.lucide) lucide.createIcons();
+  }
+
+  /* ---------- Supervision logistique (vendeur / partenaires / livreurs autonomes) ---------- */
+  function moneyF(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F'; }
+  function kmF(n) { if (n === null || n === undefined || n === '') return '—'; return (Math.round(Number(n) * 10) / 10).toLocaleString('fr-FR') + ' km'; }
+  function hF(n) { if (n === null || n === undefined || n === '') return ''; var v = Number(n); return v ? (v >= 24 ? (Math.round(v / 24 * 10) / 10).toLocaleString('fr-FR') + ' j' : v.toLocaleString('fr-FR') + ' h') : ''; }
+  function supervisionHtml() {
+    var c = PM.superOverview;
+    if (!c) return '';
+    var h = '<div class="pm-sub"><i data-lucide="truck" style="width:14px;height:14px"></i> Supervision logistique <button class="pm-btn plain" type="button" data-act="sup-refresh" style="margin-left:auto;padding:5px 9px;font-size:11px">Actualiser</button></div>';
+    h += '<div class="pm-kpis">' +
+      '<div class="pm-kpi"><b>' + (c.partners_valides || 0) + '</b><span>Partenaires validés</span><div class="pm-meta" style="text-align:center">' + (c.partners_avec_grille || 0) + ' avec grille' + ((c.partners_sans_grille || 0) ? ' · ' + c.partners_sans_grille + ' sans' : '') + '</div></div>' +
+      '<div class="pm-kpi"><b>' + (c.missions_en_cours || 0) + '</b><span>Missions en cours</span><div class="pm-meta" style="text-align:center">' + (c.missions_total || 0) + ' au total</div></div>' +
+      '<div class="pm-kpi warn"><b>' + (c.offres_proposees || 0) + '</b><span>Offres en attente</span><div class="pm-meta" style="text-align:center">' + (c.offres_acceptees || 0) + ' acceptées · ' + (c.offres_refusees || 0) + ' refusées</div></div>' +
+      '<div class="pm-kpi"><b>' + (c.livreurs_disponibles || 0) + '</b><span>Livreurs disponibles</span><div class="pm-meta" style="text-align:center">' + (c.livreurs_total || 0) + ' inscrits</div></div>' +
+      '<div class="pm-kpi danger"><b>' + (c.missions_incident || 0) + ' · ' + (c.litiges_ouverts || 0) + '</b><span>Incidents · litiges</span><div class="pm-meta" style="text-align:center">ouverts</div></div>' +
+      '<div class="pm-kpi"><b>' + (c.missions_source_vendeur || 0) + ' / ' + (c.missions_source_admin || 0) + '</b><span>Source vendeur / admin</span><div class="pm-meta" style="text-align:center">missions partenaires</div></div>' +
+      '</div>';
+    h += '<div class="pm-links" style="margin-bottom:10px">' +
+      '<button class="pm-link" type="button" data-act="sup-tab" data-id="missions" style="' + (PM.supTab === 'missions' ? 'background:#0f6b4e;color:#fff;border-color:#0f6b4e' : '') + '">🗂️ Missions (' + PM.superMissions.length + ')</button>' +
+      '<button class="pm-link" type="button" data-act="sup-tab" data-id="offers" style="' + (PM.supTab === 'offers' ? 'background:#0f6b4e;color:#fff;border-color:#0f6b4e' : '') + '">🛵 Offres livreurs (' + PM.superOffers.length + ')</button>' +
+      '<button class="pm-link" type="button" data-act="sup-tab" data-id="tariffs" style="' + (PM.supTab === 'tariffs' ? 'background:#0f6b4e;color:#fff;border-color:#0f6b4e' : '') + '">💰 Grilles tarifaires (' + PM.superTariffs.length + ')</button>' +
+      '</div>';
+    if (PM.supTab === 'missions') {
+      h += PM.superMissions.length ? PM.superMissions.slice(0, 60).map(function (m) {
+        var tone = TONES[m.status] || '';
+        return '<div class="pm-card" style="padding:11px"><div class="pm-top"><div>' +
+          '<div class="pm-nm" style="font-family:ui-monospace,Menlo,Consolas,monospace">' + escA(m.tracking_code || '') + '</div>' +
+          '<div class="pm-meta">Partenaire : ' + escA(m.partner_name || '—') + (m.source === 'vendeur' ? ' · confiée par ' + escA(m.vendor_name || 'vendeur') : ' · attribuée par l\'équipe') + '</div>' +
+          '<div class="pm-meta">' + escA(m.city || '') + (m.quoted_fee != null ? ' · ' + moneyF(m.quoted_fee) : '') + (m.quoted_distance_km != null ? ' · ' + kmF(m.quoted_distance_km) : '') + (m.quoted_delay_hours != null ? ' · ' + hF(m.quoted_delay_hours) : '') + ' · ' + dateA(m.assigned_at) + '</div>' +
+          '</div><span class="pill ' + tone + '">' + escA(LABELS[m.status] || m.status || '') + '</span></div></div>';
+      }).join('') : '<div class="pm-card"><div class="pm-empty">Aucune mission partenaire pour le moment.</div></div>';
+    } else if (PM.supTab === 'offers') {
+      h += PM.superOffers.length ? PM.superOffers.slice(0, 60).map(function (f) {
+        var tone = TONES[f.status] || '';
+        return '<div class="pm-card" style="padding:11px"><div class="pm-top"><div>' +
+          '<div class="pm-nm" style="font-family:ui-monospace,Menlo,Consolas,monospace">' + escA(f.tracking_code || '') + '</div>' +
+          '<div class="pm-meta">' + escA(f.driver_name || 'Livreur') + (f.driver_vehicle ? ' · ' + escA(f.driver_vehicle) : '') + (f.driver_plate ? ' · ' + escA(f.driver_plate) : '') + (f.vendor_name ? ' · vendeur : ' + escA(f.vendor_name) : '') + '</div>' +
+          '<div class="pm-meta">' + moneyF(f.fee_fcfa) + (f.distance_total_km != null ? ' · ' + kmF(f.distance_total_km) + ' (vendeur ' + kmF(f.distance_vendor_km) + ', client ' + kmF(f.distance_client_km) + ')' : '') + ' · proposée ' + dateA(f.offered_at) + (f.responded_at ? ' · réponse ' + dateA(f.responded_at) : '') + '</div>' +
+          '</div><span class="pill ' + tone + '">' + escA(LABELS[f.status] || f.status || '') + '</span></div></div>';
+      }).join('') : '<div class="pm-card"><div class="pm-empty">Aucune offre aux livreurs autonomes pour le moment.</div></div>';
+    } else if (PM.supTab === 'tariffs') {
+      if (!PM.superTariffs.length) {
+        h += '<div class="pm-card"><div class="pm-empty">Aucun partenaire inscrit.</div></div>';
+      } else {
+        if (PM.superMissing > 0) {
+          h += '<div class="pm-card" style="background:#fffbeb;border-color:#fde68a"><div class="pm-meta" style="color:#8a6100"><b>' + PM.superMissing + ' partenaire(s) validé(s) sans grille tarifaire</b> : ils ne peuvent pas être choisis par les vendeurs tant qu\'ils n\'ont pas renseigné leurs tarifs.</div></div>';
+        }
+        h += PM.superTariffs.map(function (t) {
+          var zones = (t.zones || []).map(function (z) { return z.city + ' (' + moneyF(z.base_fee) + ' + ' + moneyF(z.per_km) + '/km)'; }).join(', ');
+          return '<div class="pm-card" style="padding:11px"><div class="pm-top"><div>' +
+            '<div class="pm-nm">' + escA(t.company_name) + ' <span style="font-weight:600;color:#7a938a;font-size:11px">· ' + escA(t.city || '') + '</span></div>' +
+            (t.has_tariff ?
+              '<div class="pm-meta">Base ' + moneyF(t.base_fee) + ' · ' + moneyF(t.per_km) + '/km · ' + moneyF(t.per_kg) + '/kg · min ' + moneyF(t.min_fee) +
+              (t.intercity_per_km != null ? ' · longue distance ' + moneyF(t.intercity_per_km) + '/km' : '') +
+              (t.delay_hours != null ? ' · délai ' + hF(t.delay_hours) : '') + '</div>' +
+              (zones ? '<div class="pm-meta">Villes : ' + escA(zones) + '</div>' : '<div class="pm-meta">Aucun tarif par ville</div>')
+              : '<div class="pm-meta" style="color:#8a6100;font-weight:700">Grille non renseignée</div>') +
+            '</div><span class="pill ' + (t.status === 'valide' ? 'active' : (t.status === 'suspendu' ? 'rejected' : 'pending')) + '">' + escA(LABELS[t.status] || t.status) + '</span></div>' +
+            '<div class="pm-actions"><button class="pm-btn" type="button" data-act="sup-tariff-edit" data-id="' + t.partner_id + '">✏️ Corriger la grille</button></div></div>';
+        }).join('');
+      }
+    }
+    return h;
+  }
+  function openTariffModal(partnerId) {
+    var t = null;
+    PM.superTariffs.forEach(function (x) { if (x.partner_id === partnerId) t = x; });
+    if (!t) return;
+    PM.tariffPartner = t;
+    openModal(modalHeader('Grille tarifaire — ' + t.company_name) +
+      '<p class="pm-lead">Supervision : vous pouvez corriger la grille par défaut. Les tarifs par ville restent gérés par le partenaire dans son portail.</p>' +
+      '<div class="pm-field"><label class="pm-label" for="stBase">Prix de base (FCFA)</label><input class="pm-input" id="stBase" type="number" min="0" value="' + (t.has_tariff ? t.base_fee : '') + '"></div>' +
+      '<div class="pm-field"><label class="pm-label" for="stKm">Prix au km (FCFA)</label><input class="pm-input" id="stKm" type="number" min="0" value="' + (t.has_tariff ? t.per_km : '') + '"></div>' +
+      '<div class="pm-field"><label class="pm-label" for="stKg">Prix au kg (FCFA)</label><input class="pm-input" id="stKg" type="number" min="0" value="' + (t.has_tariff ? t.per_kg : '') + '"></div>' +
+      '<div class="pm-field"><label class="pm-label" for="stMin">Minimum (FCFA)</label><input class="pm-input" id="stMin" type="number" min="0" value="' + (t.has_tariff ? t.min_fee : '') + '"></div>' +
+      '<div class="pm-field"><label class="pm-label" for="stInter">Longue distance — prix au km (facultatif)</label><input class="pm-input" id="stInter" type="number" min="0" value="' + (t.intercity_per_km != null ? t.intercity_per_km : '') + '"></div>' +
+      '<div class="pm-field"><label class="pm-label" for="stDelay">Délai estimé en heures (facultatif)</label><input class="pm-input" id="stDelay" type="number" min="0" step="0.5" value="' + (t.delay_hours != null ? t.delay_hours : '') + '"></div>' +
+      '<div class="pm-err" id="stErr"></div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px"><button class="pm-btn plain" type="button" data-act="modal-close" style="flex:1">Annuler</button>' +
+      '<button class="pm-btn ok" type="button" data-act="sup-tariff-save" style="flex:2">Enregistrer la grille</button></div>');
+  }
+  function saveAdminTariff() {
+    var t = PM.tariffPartner;
+    if (!t) return;
+    function n(id){ var v = String((document.getElementById(id) || {}).value || '').replace(',', '.').trim(); return v === '' ? null : Number(v); }
+    var base = n('stBase'), km = n('stKm'), kg = n('stKg'), min = n('stMin');
+    if (base === null || km === null || kg === null || min === null || isNaN(base) || isNaN(km) || isNaN(kg) || isNaN(min) || base < 0 || km < 0 || kg < 0 || min < 0) {
+      showErr('stErr', 'Renseignez des montants valides (nombres positifs).'); return;
+    }
+    var def = { base_fee: base, per_km: km, per_kg: kg, min_fee: min };
+    var inter = n('stInter'); def.intercity_per_km = (inter === null || isNaN(inter) || inter < 0) ? null : inter;
+    var delay = n('stDelay'); def.delay_hours = (delay === null || isNaN(delay) || delay < 0) ? null : delay;
+    rpc('sentew_admin_partner_tariff_save', { p_partner_id: t.partner_id, p_default: def, p_zones: null }).then(function (j) {
+      if (!j || !j.ok) { showErr('stErr', (j && (j.message || j.__err)) || 'Enregistrement impossible.'); return; }
+      closeModal();
+      toastA('Grille tarifaire mise à jour');
+      window.renderPartners();
+    });
   }
 
   /* ---------- Actions (délégation) ---------- */
@@ -397,6 +515,10 @@
     var id = t.getAttribute('data-id');
     if (act === 'modal-close') { closeModal(); return; }
     if (act === 'refresh') { window.renderPartners(); return; }
+    if (act === 'sup-refresh') { window.renderPartners(); return; }
+    if (act === 'sup-tab') { PM.supTab = id || 'missions'; renderPanel(); return; }
+    if (act === 'sup-tariff-edit') { openTariffModal(id); return; }
+    if (act === 'sup-tariff-save') { saveAdminTariff(); return; }
     if (act === 'validate') { setStatus(id, 'valide'); return; }
     if (act === 'suspend') { setStatus(id, 'suspendu'); return; }
     if (act === 'assign') { openAssignModal(id); return; }
