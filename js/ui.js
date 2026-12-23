@@ -1,7 +1,7 @@
 /* SEN TEW — ui.js : thème clair/sombre (préférence enregistrée ou système). Léger, sans dépendance. */
 (function () {
   'use strict';
-  var KEY = 'sentew-theme';
+  var KEY = 'sen_site_theme';
   function saved() {
     try { return localStorage.getItem(KEY); } catch (e) { return null; }
   }
