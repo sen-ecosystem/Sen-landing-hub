@@ -129,6 +129,17 @@
   var ADMIN = ['admin.html','admin-payouts.html','admin-documents.html','logistique.html'];
 
   var p = pageName();
+  if (p === 'etiquette.html') {
+    if (!hasAdminSession() && !readUser()) { toDoor(); return; }
+    return;
+  }
+  if (p === 'scan.html') {
+    if (hasAdminSession()) return;
+    var us = readUser();
+    if (!us) { toDoor(); return; }
+    if (us.role !== 'vendeur' && us.role !== 'livreur' && us.role !== 'admin') { location.replace('index.html'); return; }
+    return;
+  }
   if (ADMIN.indexOf(p) >= 0) {
     if (!hasAdminSession()) location.replace('login-admin.html');
     return;

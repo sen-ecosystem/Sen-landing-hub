@@ -39,7 +39,9 @@ var PUBLIC_RPCS = {
   sentew_add_kyc_document: 1, sentew_reviews_public: 1, sentew_driver_public: 1,
   sentew_admin_login_session: 1, sentew_banners_public: 1, sentew_ad_track: 1,
   sentew_banner_impression: 1, sentew_banner_click: 1,
-  sentew_boost_impression: 1, sentew_boost_click: 1
+  sentew_boost_impression: 1, sentew_boost_click: 1,
+  sentew_server_time: 1, sentew_campaigns_public: 1, sentew_flash_public: 1,
+  sentew_flash_slots_public: 1, sentew_events_public: 1, sentew_categories_public: 1
 };
 // --- Appel RPC (ajoute automatiquement le jeton de session) ---
 function supaRpc(fn, args) {
@@ -154,13 +156,27 @@ function fmtPrix(n) { return Number(n || 0).toLocaleString('fr-FR'); }
 // ============================================
 // VENTES FLASH (prix flash reel, date de fin, stock flash)
 // ============================================
+// Heure serveur (RPC sentew_server_time) : decalage applique aux comptes a rebours.
+var SERVER_TIME_OFFSET = null;
+function fetchServerTime() {
+  if (typeof supaRpc !== 'function') return Promise.resolve(null);
+  return supaRpc('sentew_server_time', {}).then(function (r) {
+    if (r && r.epoch_ms !== undefined && r.epoch_ms !== null) {
+      SERVER_TIME_OFFSET = Number(r.epoch_ms) - Date.now();
+    }
+    return r || null;
+  }).catch(function () { return null; });
+}
+function serverNow() {
+  return Date.now() + (SERVER_TIME_OFFSET === null ? 0 : SERVER_TIME_OFFSET);
+}
 function flashActive(p, nowMs) {
   if (!p) return false;
   var fp = Number(p.flash_price || 0), pp = Number(p.price || 0);
   if (!(fp > 0) || !(pp > 0) || fp >= pp) return false;
   var s = p.flash_start ? new Date(p.flash_start).getTime() : 0;
   var e = p.flash_end ? new Date(p.flash_end).getTime() : 0;
-  var t = (typeof nowMs === 'number') ? nowMs : Date.now();
+  var t = (typeof nowMs === 'number') ? nowMs : serverNow();
   if (!e || t >= e) return false;
   if (s && t < s) return false;
   if (p.flash_stock !== null && p.flash_stock !== undefined && Number(p.flash_stock) <= 0) return false;
@@ -172,7 +188,7 @@ function unitPrice(p) {
 function flashRemainingMs(p) {
   if (!p || !p.flash_end) return 0;
   var e = new Date(p.flash_end).getTime();
-  return isNaN(e) ? 0 : Math.max(0, e - Date.now());
+  return isNaN(e) ? 0 : Math.max(0, e - serverNow());
 }
 function fmtCountdown(ms) {
   if (!(ms > 0)) return '00:00:00';
@@ -182,7 +198,7 @@ function fmtCountdown(ms) {
 }
 // Met a jour tous les compteurs [data-flash-end] presents sur la page
 function tickFlashTimers() {
-  var now = Date.now();
+  var now = serverNow();
   var anyActive = false;
   document.querySelectorAll('[data-flash-end]').forEach(function(el) {
     var end = new Date(el.getAttribute('data-flash-end')).getTime();
@@ -198,6 +214,106 @@ function tickFlashTimers() {
     el.classList.toggle('expired', left <= 0);
   });
   return anyActive;
+}
+
+// ============================================
+// CAMPAGNES D'ACCUEIL ET CATALOGUE CATEGORIES
+// ============================================
+function getActiveCampaigns() {
+  if (typeof supaRpc !== 'function') return Promise.resolve([]);
+  return supaRpc('sentew_campaigns_public', {}).then(function (r) {
+    return Array.isArray(r) ? r : [];
+  }).catch(function () { return []; });
+}
+function getActiveCampaignFlash() {
+  if (typeof supaRpc !== 'function') return Promise.resolve([]);
+  return supaRpc('sentew_flash_public', {}).then(function (r) {
+    return Array.isArray(r) ? r : [];
+  }).catch(function () { return []; });
+}
+function getFlashSlots() {
+  if (typeof supaRpc !== 'function') return Promise.resolve([]);
+  return supaRpc('sentew_flash_slots_public', {}).then(function (r) {
+    return Array.isArray(r) ? r : [];
+  }).catch(function () { return []; });
+}
+function getPublicEvents() {
+  if (typeof supaRpc !== 'function') return Promise.resolve([]);
+  return supaRpc('sentew_events_public', {}).then(function (r) {
+    return Array.isArray(r) ? r : [];
+  }).catch(function () { return []; });
+}
+function vendorEvents(token) {
+  if (typeof supaRpc !== 'function') return Promise.resolve({ ok: false });
+  return supaRpc('sentew_vendor_events', { p_token: token }).catch(function () { return { ok: false }; });
+}
+function vendorEventJoin(token, eventId, message) {
+  return supaRpc('sentew_vendor_event_join', { p_token: token, p_event_id: eventId, p_message: message || null });
+}
+function vendorEventLeave(token, eventId) {
+  return supaRpc('sentew_vendor_event_leave', { p_token: token, p_event_id: eventId });
+}
+function vendorCampaignSave(token, args) {
+  var payload = { p_token: token };
+  Object.keys(args || {}).forEach(function (k) { payload[k] = args[k]; });
+  return supaRpc('sentew_vendor_campaign_save', payload);
+}
+function vendorCampaignDelete(token, id) {
+  return supaRpc('sentew_vendor_campaign_delete', { p_token: token, p_id: id });
+}
+function getCategoriesTaxonomy() {
+  if (typeof supaRpc !== 'function') return Promise.resolve([]);
+  return supaRpc('sentew_categories_public', {}).then(function (r) {
+    return Array.isArray(r) ? r : [];
+  }).catch(function () { return []; });
+}
+// Export .ics local (aucun service externe) pour les evenements du calendrier SEN TEW
+function sentewIcsDate(d) {
+  var x = new Date(d);
+  if (isNaN(x.getTime())) return '';
+  return x.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+function sentewIcsEscape(t) {
+  return String(t == null ? '' : t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+}
+function sentewAddToCalendar(ev) {
+  if (!ev || !ev.name) return;
+  var start = sentewIcsDate(ev.starts_at);
+  var endMs = new Date(ev.ends_at).getTime();
+  var end = sentewIcsDate(new Date((isNaN(endMs) ? Date.now() : endMs) + 1000));
+  var slug = ev.slug || ('evenement-' + (ev.id || Date.now()));
+  var lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//SEN TEW//Evenements//FR',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    'UID:' + slug + '@sentew.local',
+    'DTSTAMP:' + sentewIcsDate(new Date()),
+    'DTSTART:' + start,
+    'DTEND:' + end,
+    'SUMMARY:' + sentewIcsEscape(ev.name),
+    'DESCRIPTION:' + sentewIcsEscape(ev.description || 'Événement SEN TEW'),
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ];
+  var blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = slug + '.ics';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { try { a.remove(); URL.revokeObjectURL(url); } catch (e) {} }, 1500);
+}
+function catSlugAlias(k) {
+  var x = String(k || '').toLowerCase();
+  if (x === 'tech') return 'electronique';
+  if (x === 'alimentaire') return 'alimentation';
+  if (x === 'auto') return 'auto-moto';
+  if (x === 'bebe-et-maman') return 'bebe';
+  return x;
 }
 
 // ============================================
