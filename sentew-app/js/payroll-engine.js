@@ -63,12 +63,20 @@ var DEFAULT_COUNTRY_CONFIGS = {
   }
 };
 
-var _PAYROLL_SUPA = (typeof SUPA !== 'undefined') ? SUPA : (typeof SUPA_URL !== 'undefined' ? SUPA_URL : '');
+function _payrollSupaUrl(){
+  if (typeof SUPA !== 'undefined' && SUPA) return SUPA;
+  if (typeof SUPA_URL !== 'undefined' && SUPA_URL) return SUPA_URL;
+  return 'https://tjqkruhwmjzgfvtouqza.supabase.co';
+}
+function _payrollKey(){
+  if (typeof SUPA_KEY !== 'undefined' && SUPA_KEY) return SUPA_KEY;
+  return '';
+}
 
 async function payrollInit(){
   PAYROLL.configs = JSON.parse(JSON.stringify(DEFAULT_COUNTRY_CONFIGS));
   try{
-    var r = await fetch(_PAYROLL_SUPA+'/rest/v1/payroll_configs?select=*', {headers:{apikey:SUPA_KEY, Authorization:'Bearer '+SUPA_KEY}});
+    var r = await fetch(_payrollSupaUrl()+'/rest/v1/payroll_configs?select=*', {headers:{apikey:_payrollKey(), Authorization:'Bearer '+_payrollKey()}});
     if(r.ok){
       var rows = await r.json();
       if(Array.isArray(rows) && rows.length){
@@ -83,9 +91,9 @@ async function payrollInit(){
 async function payrollSaveConfig(code, cfg){
   cfg.code = code;
   try{
-    await fetch(_PAYROLL_SUPA+'/rest/v1/payroll_configs', {
+    await fetch(_payrollSupaUrl()+'/rest/v1/payroll_configs', {
       method:'POST',
-      headers:{apikey:SUPA_KEY, Authorization:'Bearer '+SUPA_KEY, 'Content-Type':'application/json', 'Prefer':'resolution=merge-duplicates,return=minimal'},
+      headers:{apikey:_payrollKey(), Authorization:'Bearer '+_payrollKey(), 'Content-Type':'application/json', 'Prefer':'resolution=merge-duplicates,return=minimal'},
       body: JSON.stringify({code:code, name:cfg.name, currency:cfg.currency, config_json:cfg})
     });
     PAYROLL.configs[code] = cfg;
