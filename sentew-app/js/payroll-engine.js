@@ -73,31 +73,89 @@ function _payrollKey(){
   return '';
 }
 
+function _payrollAdminToken(){
+  try{
+    var s = sessionStorage.getItem('sentew_admin') || localStorage.getItem('sentew_admin');
+    if(!s) return '';
+    var o = JSON.parse(s);
+    if(o && o.token) return o.token;
+    if(typeof o === 'string' && /^[0-9a-f-]{36}$/i.test(o)) return o;
+  }catch(e){}
+  return '';
+}
+/* Les taux viennent de la table payroll_configs : le format historique
+   utilise 'other' / 'amount_flat', le format moteur 'other_employer' / 'flat'.
+   On accepte les deux pour que le calcul soit identique au serveur. */
+function _payrollNormalizeConfig(cfg){
+  if(!cfg) return cfg;
+  var c = JSON.parse(JSON.stringify(cfg));
+  if(!Array.isArray(c.other_employer)){
+    var src = Array.isArray(c.other) ? c.other : [];
+    c.other_employer = src.map(function(o){
+      var x = {name:o.name || 'Autre'};
+      if(o.flat != null) x.flat = o.flat;
+      else if(o.amount_flat != null && o.amount_flat > 0) x.flat = o.amount_flat;
+      if(o.rate != null) x.rate = o.rate;
+      return x;
+    });
+  }
+  return c;
+}
+
 async function payrollInit(){
   PAYROLL.configs = JSON.parse(JSON.stringify(DEFAULT_COUNTRY_CONFIGS));
-  try{
-    var r = await fetch(_payrollSupaUrl()+'/rest/v1/payroll_configs?select=*', {headers:{apikey:_payrollKey(), Authorization:'Bearer '+_payrollKey()}});
-    if(r.ok){
-      var rows = await r.json();
-      if(Array.isArray(rows) && rows.length){
-        rows.forEach(function(row){ PAYROLL.configs[row.code] = row.config_json ? Object.assign({code:row.code,name:row.name,currency:row.currency}, row.config_json) : row; });
+  var loaded = false;
+  var tok = _payrollAdminToken();
+  /* Lecture reservee a l'admin (session verifiee serveur) : plus de lecture directe par cle publique. */
+  if(tok){
+    try{
+      var r = await fetch(_payrollSupaUrl()+'/rest/v1/rpc/sentew_admin_payroll_configs_list', {
+        method:'POST',
+        headers:{apikey:_payrollKey(), Authorization:'Bearer '+_payrollKey(), 'Content-Type':'application/json'},
+        body: JSON.stringify({p_token: tok})
+      });
+      if(r.ok){
+        var j = await r.json().catch(function(){ return null; });
+        if(j && j.ok && Array.isArray(j.configs) && j.configs.length){
+          j.configs.forEach(function(row){
+            PAYROLL.configs[row.code] = _payrollNormalizeConfig(Object.assign({code:row.code, name:row.name, currency:row.currency}, row.config_json || {}));
+          });
+          loaded = true;
+        }
       }
-    }
-  }catch(e){ /* table absente => on garde les defaults */ }
+    }catch(e){}
+  }
+  /* Tant que le script SQL n'est pas execute : ancienne lecture (si encore ouverte). */
+  if(!loaded){
+    try{
+      var r2 = await fetch(_payrollSupaUrl()+'/rest/v1/payroll_configs?select=*', {headers:{apikey:_payrollKey(), Authorization:'Bearer '+_payrollKey()}});
+      if(r2.ok){
+        var rows = await r2.json();
+        if(Array.isArray(rows) && rows.length){
+          rows.forEach(function(row){ PAYROLL.configs[row.code] = _payrollNormalizeConfig(row.config_json ? Object.assign({code:row.code,name:row.name,currency:row.currency}, row.config_json) : row); });
+        }
+      }
+    }catch(e){ /* table absente ou fermee => on garde les defaults */ }
+  }
+  Object.keys(PAYROLL.configs).forEach(function(k){ PAYROLL.configs[k] = _payrollNormalizeConfig(PAYROLL.configs[k]); });
   PAYROLL.ready = true;
   return PAYROLL.configs;
 }
 
 async function payrollSaveConfig(code, cfg){
   cfg.code = code;
+  var tok = _payrollAdminToken();
+  if(!tok) return false;
   try{
-    await fetch(_payrollSupaUrl()+'/rest/v1/payroll_configs', {
+    var r = await fetch(_payrollSupaUrl()+'/rest/v1/rpc/sentew_admin_payroll_config_save', {
       method:'POST',
-      headers:{apikey:_payrollKey(), Authorization:'Bearer '+_payrollKey(), 'Content-Type':'application/json', 'Prefer':'resolution=merge-duplicates,return=minimal'},
-      body: JSON.stringify({code:code, name:cfg.name, currency:cfg.currency, config_json:cfg})
+      headers:{apikey:_payrollKey(), Authorization:'Bearer '+_payrollKey(), 'Content-Type':'application/json'},
+      body: JSON.stringify({p_token: tok, p_code: code, p_name: cfg.name, p_currency: cfg.currency, p_config: cfg})
     });
-    PAYROLL.configs[code] = cfg;
-    return true;
+    if(!r.ok) return false;
+    var j = await r.json().catch(function(){ return null; });
+    if(j && j.ok){ PAYROLL.configs[code] = cfg; return true; }
+    return false;
   }catch(e){ return false; }
 }
 
