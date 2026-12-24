@@ -1,244 +1,265 @@
-/* ── v8 : recherche locale garantie (fonctionne sans moteur IA configuré) ── */
-async function stAiLocalSearch(q){
-  q=(q||'').toLowerCase().trim(); if(!q) return [];
-  var ps=[];
-  try{
-    if(typeof supa==='function'){ ps = await supa('products','select=id,name,price,category,images,vendor_id&is_active=eq.true&limit=80'); }
-    if(Array.isArray(ps) && ps.length && typeof attachVendors==='function'){ ps = await attachVendors(ps); }
-    if(!Array.isArray(ps)) ps=[];
-    var words=q.split(/\s+/).filter(function(w){return w.length>1;});
-    return ps.map(function(p){
-      var hay=((p.name||'')+' '+(p.category||'')+' '+((p.vendors&&p.vendors.shop_name)||'')).toLowerCase();
-      var score=0; words.forEach(function(w){ if(hay.indexOf(w)>-1) score+=2; });
-      if(hay.indexOf(q)>-1) score+=5;
-      return {p:p,score:score};
-    }).filter(function(x){return x.score>0;}).sort(function(a,b){return b.score-a.score;}).map(function(x){return x.p;});
-  }catch(e){}
-  return ps || [];
-}
-/* ══════════════════════════════════════════════
-   SEN TEW — AI.JS v1.7 (SÉCURISÉ + MULTI-MODÈLES + ÉCO + ÉVÉNEMENTS)
-   - Bascule automatique entre modèles si le service est saturé
-   - Historique de conversation conservé (localStorage)
-   - Nio Far connaît : badges 🌿 ÉCO / ✅ OFFICIEL + calendrier Magal/Ramadan/Korité/Tabaski
-   ══════════════════════════════════════════════ */
+/* SEN TEW — Moteur IA géré côté serveur (js/ai.js)
+   Aucune clé n'est stockée dans le navigateur : l'application appelle les RPC
+   serveur sentew_ai_* qui gardent la clé côté serveur et appliquent un quota.
+   Fonctions conservées pour les pages existantes : stAiHasKey, stAiChat,
+   stAiSearch, stAiPhoto, stAiSupport, stLocalFallback, stAiLocalSearch. */
 var ST_AI = {
-  MODELS:['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash','gemini-2.0-flash-lite','gemini-2.5-flash'],
+  ready: false,
+  configured: false,
+  remaining: null,
+  daily: null,
+  statusLoaded: false,
+  _statusPromise: null,
   CTX: '',
-  ready: false
+  PRICE_STATS: ''
 };
 
-/* La clé est lue depuis l'appareil, jamais depuis le code */
-function stAiKey(){ try { return localStorage.getItem('st_ai_key') || ''; } catch(e) { return ''; } }
-function stAiSetKey(k){ try { if (k) { localStorage.setItem('st_ai_key', String(k||'').trim()); } else { localStorage.removeItem('st_ai_key'); } } catch(e) {} }
-function stAiHasKey(){ var k = stAiKey(); return k.length > 20; }
+/* Ancienne clé locale : supprimée à la première visite (plus jamais stockée ici). */
+try { localStorage.removeItem('st_ai_key'); } catch (e) {}
 
-/* ── HISTORIQUE CONVERSATION (persistant) ── */
-function stChatLoad(){
-  try{ return JSON.parse(localStorage.getItem('st_niofar_history')||'[]'); }
-  catch(e){ return []; }
+function stAiToken() {
+  try {
+    if (typeof currentSessionToken === 'function') return currentSessionToken() || null;
+    var raw = sessionStorage.getItem('sentew_user') || localStorage.getItem('sentew_user');
+    if (raw) { var u = JSON.parse(raw); if (u && u.session_token) return u.session_token; }
+  } catch (e) {}
+  return null;
 }
-function stChatSave(list){
-  try{
-    if(list.length > 50) list = list.slice(list.length-50);
+
+/* Compatibilité : plus aucune clé sur l'appareil. */
+function stAiKey() { return ''; }
+function stAiSetKey() { try { localStorage.removeItem('st_ai_key'); } catch (e) {} }
+
+function stAiStatus(force) {
+  if (!force && ST_AI.statusLoaded && ST_AI._statusPromise) return ST_AI._statusPromise;
+  var p;
+  if (typeof supaRpc === 'function') {
+    p = supaRpc('sentew_ai_status', { p_token: stAiToken() });
+  } else {
+    p = Promise.resolve(null);
+  }
+  ST_AI._statusPromise = Promise.resolve(p).then(function (r) {
+    ST_AI.statusLoaded = true;
+    ST_AI.configured = !!(r && r.configured);
+    ST_AI.remaining = (r && r.remaining_user != null) ? Number(r.remaining_user) : null;
+    ST_AI.daily = (r && r.daily_user != null) ? Number(r.daily_user) : null;
+    try { document.dispatchEvent(new CustomEvent('stai-status', { detail: r || {} })); } catch (e) {}
+    return r || { configured: false, remaining_user: 0 };
+  }).catch(function () {
+    ST_AI.statusLoaded = true;
+    ST_AI.configured = false;
+    return { configured: false, remaining_user: 0 };
+  });
+  return ST_AI._statusPromise;
+}
+function stAiRefreshStatus() { ST_AI.statusLoaded = false; return stAiStatus(true); }
+/* Nom conservé : signifie désormais « le moteur serveur est activé ». */
+function stAiHasKey() { return !!ST_AI.configured; }
+
+/* ── HISTORIQUE CONVERSATION (localStorage : seulement le texte du chat) ── */
+function stChatLoad() { try { return JSON.parse(localStorage.getItem('st_niofar_history') || '[]'); } catch (e) { return []; } }
+function stChatSave(list) {
+  try {
+    if (list.length > 50) list = list.slice(list.length - 50);
     localStorage.setItem('st_niofar_history', JSON.stringify(list));
-  }catch(e){}
+  } catch (e) {}
 }
-function stChatAdd(who, text){
-  var h = stChatLoad();
-  h.push({who:who, text:text, t:Date.now()});
-  stChatSave(h);
-}
-function stChatClear(){ localStorage.removeItem('st_niofar_history'); }
+function stChatAdd(who, text) { var h = stChatLoad(); h.push({ who: who, text: text, t: Date.now() }); stChatSave(h); }
+function stChatClear() { try { localStorage.removeItem('st_niofar_history'); } catch (e) {} }
 
-function stSleep(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
-
-/* ── Réponses locales instantanées (infos officielles, sans moteur IA) ── */
-function stLocalFallback(q){
-  q = String(q||'').toLowerCase();
-  if(/livraison|livrer|délai|delai/.test(q))
+/* ── Réponses locales officielles (sans moteur IA) ── */
+function stLocalFallback(q) {
+  q = String(q || '').toLowerCase();
+  if (/livraison|livrer|délai|delai/.test(q))
     return '🚚 Livraison : 24-48h à Dakar, 2-5 jours en régions. Livraison gratuite dès 20 000 FCFA ! Tu peux suivre ta commande en temps réel dans « Mes commandes ».';
-  if(/paiement|payer|wave|orange|free money|carte/.test(q))
-    return '💵 Le paiement se fait aujourd’hui à la livraison (espèces à la réception du colis). Le paiement mobile money et la carte bancaire seront activés prochainement.';
-  if(/retour|rembourse|remboursement|échanger|echanger/.test(q))
+  if (/paiement|payer|wave|orange|free money|carte/.test(q))
+    return '💳 Tu peux payer en ligne (mobile money ou carte) quand l\'option est proposée au panier, ou payer à la livraison (espèces à la réception du colis, +1 500 F de garantie remboursable).';
+  if (/retour|rembourse|remboursement|échanger|echanger/.test(q))
     return '🔄 Retour possible sous 7 jours si le produit a un défaut. Remboursement sous 48h après validation.';
-  if(/promo|code|réduction|reduction|coupon/.test(q))
-    return '🏷️ Regarde la bannière promos en haut de l’accueil et la page « Bons promo » — les codes actifs y sont affichés !';
-  if(/vendeur|vendre|boutique/.test(q))
-    return '🏪 Pour vendre sur SEN TEW : va dans « Devenir vendeur », crée ta boutique en 5 minutes, c’est gratuit !';
-  if(/éco|eco|environnement|bio|planète|planete/.test(q))
+  if (/promo|code|réduction|reduction|coupon/.test(q))
+    return '🏷️ Regarde la bannière promos en haut de l\'accueil et la page « Bons promo » — les codes actifs y sont affichés !';
+  if (/vendeur|vendre|boutique/.test(q))
+    return '🏪 Pour vendre sur SEN TEW : va dans « Devenir vendeur », crée ta boutique en 5 minutes, c\'est gratuit !';
+  if (/éco|eco|environnement|bio|planète|planete/.test(q))
     return '🌿 Nos produits marqués 🌿 ÉCO sont locaux, artisanaux ou recyclés. Conseil : privilégie le retrait sur place et réutilise les emballages — bon pour ta poche et pour la planète.';
   return null;
 }
 
-/* ── Appel du moteur IA avec bascule multi-modèles ── */
-async function stAskModel(model, prompt){
-  var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+stAiKey(),{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({
-      contents:[{parts:[{text:(ST_AI.CTX?('CONTEXTE CATALOGUE SEN TEW :\n'+ST_AI.CTX+'\n\n'):'')+prompt}]}],
-      generationConfig:{maxOutputTokens:1500,temperature:0.6}
-    })
-  });
-  var j = await r.json();
-  var t = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
-  var errMsg = (j && j.error && j.error.message) || '';
-  var saturated = r.status===503 || r.status===429 || /overload|high demand|unavailable|quota|rate/i.test(errMsg);
-  return {text:t, saturated:saturated, error:errMsg};
+/* Recherche texte locale dans le catalogue réel (fonctionne toujours) */
+async function stAiLocalSearch(q) {
+  q = (q || '').toLowerCase().trim(); if (!q) return [];
+  var ps = [];
+  try {
+    if (typeof supa === 'function') { ps = await supa('products', 'select=id,name,price,category,images,vendor_id&is_active=eq.true&limit=80'); }
+    if (Array.isArray(ps) && ps.length && typeof attachVendors === 'function') { ps = await attachVendors(ps); }
+    if (!Array.isArray(ps)) ps = [];
+    var words = q.split(/\s+/).filter(function (w) { return w.length > 1; });
+    return ps.map(function (p) {
+      var hay = ((p.name || '') + ' ' + (p.category || '') + ' ' + ((p.vendors && p.vendors.shop_name) || '')).toLowerCase();
+      var score = 0; words.forEach(function (w) { if (hay.indexOf(w) > -1) score += 2; });
+      if (hay.indexOf(q) > -1) score += 5;
+      return { p: p, score: score };
+    }).filter(function (x) { return x.score > 0; }).sort(function (a, b) { return b.score - a.score; }).map(function (x) { return x.p; });
+  } catch (e) {}
+  return ps || [];
 }
 
-async function stAsk(prompt){
-  if(!stAiHasKey()) {
-    var loc = stLocalFallback(prompt);
-    if (loc) return loc;
-    return 'ℹ️ Le moteur IA n\'est pas activé sur cet appareil. Je peux encore répondre aux questions courantes (livraison, paiement, retours, vendeurs) ou tu peux utiliser la recherche du catalogue.';
-  }
-  var local = stLocalFallback(prompt);
-  if(local) return local;
-  for(var i=0;i<ST_AI.MODELS.length;i++){
-    try{
-      var res = await stAskModel(ST_AI.MODELS[i], prompt);
-      if(res.text) return res.text;
-      if(res.saturated || res.error){ await stSleep(1200); continue; }
-    }catch(e){ await stSleep(800); }
-  }
-  var _local=await stAiLocalSearch((window.__lastSearchQuery||''));
-if(_local.length){return '🛍️ J\'ai trouvé '+_local.length+' produit(s) correspondant(s) : '+_local.slice(0,5).map(function(p){return p.name+' ('+(p.price||0).toLocaleString('fr-FR')+' F'+((p.vendors&&p.vendors.shop_name)?' — '+p.vendors.shop_name:'')+')';}).join(' · ');}
-return '⏳ Erreur IA : '+(window.stAiLastError||'quota dépassé — réessaie dans 1 min')+' 🙏';
+function stAiHonestMessage(r) {
+  var code = r && r.code;
+  if (code === 'quota') return 'Le quota journalier du moteur IA est atteint. Reviens demain pour continuer.';
+  if (code === 'saturation') return 'Le moteur IA est très sollicité en ce moment. Réessaie dans un instant.';
+  if (code === 'reseau' || code === 'delai') return 'Le moteur IA ne répond pas pour le moment. Réessaie dans un instant.';
+  if (code === 'non_configure') return 'Le moteur IA n\'est pas activé pour le moment.';
+  if (r && r.message) return r.message;
+  return 'Le moteur IA n\'a pas pu répondre. Réessaie dans un instant.';
 }
 
-/* ── Charge le catalogue une fois ── */
-async function stAiInit(){
-  if(ST_AI.ready) return;
-  try{
-    var rows = (typeof supa==='function') ? await supa('products','is_active=eq.true&limit=80&select=name,price,category,description') : [];
-    rows = rows || [];
-    ST_AI.CTX = rows.map(function(p){
-      return '- '+(p.name||'')+' | '+(p.price||0)+' FCFA | '+(p.category||'')+' | '+String(p.description||'').slice(0,80);
-    }).join('\n');
-    var byCat = {};
-    rows.forEach(function(p){
-      var cat = (p.category||'Autre').trim() || 'Autre';
-      var price = Number(p.price)||0;
-      if(price<=0) return;
-      if(!byCat[cat]) byCat[cat] = [];
-      byCat[cat].push(price);
-    });
-    var stats = [];
-    Object.keys(byCat).forEach(function(cat){
-      var arr = byCat[cat];
-      var min = Math.min.apply(null, arr);
-      var max = Math.max.apply(null, arr);
-      var avg = Math.round(arr.reduce(function(a,b){return a+b;},0) / arr.length);
-      stats.push(cat+' : '+min+'–'+max+' FCFA (moyenne '+avg+' FCFA)');
-    });
-    ST_AI.PRICE_STATS = stats.join('\n');
-    ST_AI.ready = true;
-  }catch(e){ ST_AI.ready = true; }
+/* Lecture d'une réponse JSON renvoyée par le moteur (recherche / vision) */
+function stAiParseJson(txt) {
+  if (!txt) return null;
+  try { var m = String(txt).match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } catch (e) { return null; }
 }
 
 /* ═══ 1. RECHERCHE INTELLIGENTE ═══ */
-async function stAiSearch(userQuery){
-  if (!stAiHasKey()) {
-    var words = String(userQuery||'').toLowerCase().split(/\s+/).filter(function(w){ return w.length > 1; });
-    return {keywords: words.length ? words : [String(userQuery||'')], category:'', maxPrice:null};
+async function stAiSearch(userQuery) {
+  var words = String(userQuery || '').toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1; });
+  var fallback = { keywords: words.length ? words : [String(userQuery || '')].filter(Boolean), category: '', maxPrice: null };
+  var st = await stAiStatus();
+  if (!st.configured || typeof supaRpc !== 'function') return fallback;
+  var r = await supaRpc('sentew_ai_ask', { p_token: stAiToken(), p_kind: 'recherche', p_prompt: String(userQuery || '') });
+  if (r && r.ok && r.data && Array.isArray(r.data.keywords) && r.data.keywords.length) {
+    return { keywords: r.data.keywords, category: r.data.category || '', maxPrice: r.data.maxPrice || null };
   }
-  var __ctx='';
-  try{
-    var __v=(typeof supa==='function') ? await supa('vendors','select=shop_name,category,city&limit=60') : [];
-    var __p=(typeof supa==='function') ? await supa('products','select=name,category&is_active=eq.true&limit=60') : [];
-    if(Array.isArray(__v)&&__v.length)__ctx+='BOUTIQUES RÉELLES SEN TEW : '+__v.map(function(v){return v.shop_name+' ('+(v.category||'')+', '+(v.city||'')+')';}).join(' | ')+'. ';
-    if(Array.isArray(__p)&&__p.length)__ctx+='PRODUITS RÉELS EN VENTE : '+__p.map(function(p){return p.name+' ('+(p.category||'')+')';}).join(' | ')+'.';
-  }catch(e){}
-  var raw = await stAsk(
-    'Tu es le moteur de recherche de SEN TEW, marketplace sénégalaise. Tu connais les badges 🌿 ÉCO (produits locaux/artisanaux/recyclés) et ✅ OFFICIEL (boutique officielle SEN TEW Official) et les mets en avant quand c\'est pertinent. '+
-    'CONTEXTE RÉEL DE LA BASE : '+(__ctx||'aucune donnée')+' — Si la recherche correspond à une de ces boutiques ou un de ces produits, cite-les par leur nom exact. Analyse cette recherche client et réponds UNIQUEMENT en JSON strict : '+
-    '{"keywords":["mot1","mot2"],"category":"categorie ou vide","maxPrice":nombre_ou_null}. '+
-    'Recherche : "'+userQuery+'"'
-  );
-  try{
-    var m = raw.match(/\{[\s\S]*\}/);
-    return m ? JSON.parse(m[0]) : {keywords:[userQuery],category:'',maxPrice:null};
-  }catch(e){ return {keywords:[userQuery],category:'',maxPrice:null}; }
+  if (r && r.remaining != null) ST_AI.remaining = r.remaining;
+  return fallback;
 }
 
 /* ═══ 2. ASSISTANT « Nio Far » (avec mémoire) ═══ */
-async function stAiChat(question){
+async function stAiChat(question) {
   stChatAdd('client', question);
-  if (!stAiHasKey()) {
+  var st = await stAiStatus();
+  if (!st.configured) {
     var local = stLocalFallback(question);
     if (!local) {
       var found = await stAiLocalSearch(question);
       if (found && found.length) {
-        local = '🛍️ J\'ai trouvé ' + found.length + ' produit(s) dans le catalogue : ' + found.slice(0,5).map(function(p){ return p.name + ' (' + Number(p.price||0).toLocaleString('fr-FR') + ' F' + ((p.vendors && p.vendors.shop_name) ? ' — ' + p.vendors.shop_name : '') + ')'; }).join(' · ');
+        local = '🛍️ J\'ai trouvé ' + found.length + ' produit(s) dans le catalogue : ' + found.slice(0, 5).map(function (p) { return p.name + ' (' + Number(p.price || 0).toLocaleString('fr-FR') + ' F' + ((p.vendors && p.vendors.shop_name) ? ' — ' + p.vendors.shop_name : '') + ')'; }).join(' · ');
       }
     }
-    var honest = 'ℹ️ Le moteur IA n\'est pas activé sur cet appareil.' + (local ? ' Voici une réponse issue des informations officielles SEN TEW :' : '');
-    var rep = local ? (local) : 'ℹ️ Le moteur IA n\'est pas activé sur cet appareil. Utilise la recherche du catalogue (recherche-ia.html) ou consulte l\'aide (aide.html).';
-    stChatAdd('niofar', rep);
-    return rep;
+    var rep0 = local ? local : 'Le moteur IA n\'est pas activé pour le moment. Utilise la recherche du catalogue (recherche-ia.html) ou consulte l\'aide (aide.html).';
+    stChatAdd('niofar', rep0);
+    return rep0;
   }
-  var rep = await stAsk(
-    'Tu es « Nio Far », l’assistant shopping de SEN TEW (marketplace sénégalaise). SEN TEW valorise l\'éco-responsabilité : les produits marqués 🌿 ÉCO sont locaux, artisanaux ou recyclés — quand un client demande un conseil éco, recommande ces produits, le retrait sur place et la réutilisation des emballages. Événements du calendrier : Magal (déc-jan), Ramadan (fév-mars 2027), Korité (mars 2027), Tabaski (mai 2027). '+
-    'Réponds en français, chaleureux et concis (max 80 mots), avec des prix en FCFA tirés du catalogue. '+
-    'Ne vends que des produits du catalogue ci-dessus. Question client : '+question
-  );
-  stChatAdd('niofar', rep);
-  return rep;
+  var r = await supaRpc('sentew_ai_ask', { p_token: stAiToken(), p_kind: 'assistant', p_prompt: question });
+  if (r && r.ok && r.text) {
+    if (r.remaining != null) ST_AI.remaining = r.remaining;
+    stChatAdd('niofar', r.text);
+    return r.text;
+  }
+  if (r && r.remaining != null) ST_AI.remaining = r.remaining;
+  var msg = stAiHonestMessage(r);
+  var fb = stLocalFallback(question);
+  if (fb && r && r.code === 'non_configure') msg = fb;
+  stChatAdd('niofar', msg);
+  return msg;
 }
 
 /* ═══ 3. SUPPORT CLIENT ═══ */
-async function stAiSupport(probleme){
-  return stAsk(
-    'Tu es le support SEN TEW. Règles : livraison 24-48h (ville) / 2-5j (régions), '+
-    'retour 7 jours si défaut, paiement à la livraison uniquement (le paiement en ligne sera activé prochainement), remboursement sous 48h. '+
-    'Réponds avec empathie, en français, max 60 mots, et propose une solution concrète. Problème : '+probleme
-  );
+async function stAiSupport(probleme) {
+  var st = await stAiStatus();
+  if (!st.configured || typeof supaRpc !== 'function') return 'Le moteur IA n\'est pas activé pour le moment. Consulte l\'aide (aide.html) ou contacte le support.';
+  var r = await supaRpc('sentew_ai_ask', { p_token: stAiToken(), p_kind: 'support', p_prompt: probleme });
+  if (r && r.ok && r.text) { if (r.remaining != null) ST_AI.remaining = r.remaining; return r.text; }
+  return stAiHonestMessage(r);
 }
 
-/* ═══ 4. PHOTO IA VENDEUR ═══ */
-async function stAiPhoto(file){
-  if(!stAiHasKey()) return null;
-  await stAiInit();
-  var b64 = await new Promise(function(res){
-    var fr = new FileReader();
-    fr.onload = function(){ res(String(fr.result).split(',')[1]); };
-    fr.readAsDataURL(file);
+/* ═══ 4. STUDIO VENDEUR (fiche produit + image) ═══ */
+async function stAiStudio(prompt) {
+  var st = await stAiStatus();
+  if (!st.configured || typeof supaRpc !== 'function') return { ok: false, code: 'non_configure', message: stAiHonestMessage({ code: 'non_configure' }) };
+  var r = await supaRpc('sentew_ai_ask', { p_token: stAiToken(), p_kind: 'studio', p_prompt: prompt });
+  if (r && r.ok && r.text) { if (r.remaining != null) ST_AI.remaining = r.remaining; return { ok: true, text: r.text, remaining: r.remaining }; }
+  return { ok: false, code: r && r.code, message: stAiHonestMessage(r), remaining: r && r.remaining };
+}
+async function stAiImage(prompt) {
+  var st = await stAiStatus();
+  if (!st.configured || typeof supaRpc !== 'function') return { ok: false, code: 'non_configure', message: stAiHonestMessage({ code: 'non_configure' }) };
+  var r = await supaRpc('sentew_ai_image', { p_token: stAiToken(), p_prompt: prompt });
+  if (r && r.ok && r.image) { if (r.remaining != null) ST_AI.remaining = r.remaining; return { ok: true, image: r.image, text: r.text || '' }; }
+  return { ok: false, code: r && r.code, message: stAiHonestMessage(r) };
+}
+
+/* Réduction d'une photo avant envoi (max 640 px, JPEG) */
+function stAiDownscale(file, maxSide, quality) {
+  return new Promise(function (resolve, reject) {
+    try {
+      var rd = new FileReader();
+      rd.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          var w = im.width, h = im.height;
+          var s = Math.min(1, (maxSide || 640) / Math.max(w, h));
+          var cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(w * s));
+          cv.height = Math.max(1, Math.round(h * s));
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+          resolve(cv.toDataURL('image/jpeg', quality || 0.72).split(',')[1] || '');
+        };
+        im.onerror = function () { reject(new Error('image')); };
+        im.src = rd.result;
+      };
+      rd.onerror = function () { reject(new Error('lecture')); };
+      rd.readAsDataURL(file);
+    } catch (e) { reject(e); }
   });
-  var priceCtx = ST_AI.PRICE_STATS
-    ? ('\n\nFOURCHETTES DE PRIX RÉELLES SUR SEN TEW PAR CATÉGORIE :\n'+ST_AI.PRICE_STATS+'\n')
-    : '';
-  for(var i=0;i<ST_AI.MODELS.length;i++){
-    try{
-      var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+ST_AI.MODELS[i]+':generateContent?key='+stAiKey(),{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          contents:[{parts:[
-            {text:'Tu es l’assistant vendeur de SEN TEW. Analyse cette photo et réponds UNIQUEMENT en JSON strict : {"name":"nom commercial court","category":"une de : Mode, Électronique, Beauté, Maison, Alimentation, Artisanat, Autre","description":"description vendeuse de 2 phrases en français","price":prix_en_FCFA_nombre}.'+priceCtx},
-            {inline_data:{mime_type:file.type||'image/jpeg',data:b64}}
-          ]}],
-          generationConfig:{maxOutputTokens:1200,temperature:0.4}
-        })
-      });
-      var j = await r.json();
-      var t = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
-      if(t){ var m = t.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; }
-    }catch(e){}
-  }
-  return null;
 }
 
-/* ═══ 5. TRADUCTION (MyMemory gratuit, sans clé) ═══ */
-async function stTranslate(text, targetLang){
+/* Analyse photo (recherche par photo) : renvoie un objet détaillé */
+async function stAiPhotoInfo(file) {
+  var st = await stAiStatus();
+  if (!st.configured || typeof supaRpc !== 'function') {
+    return { ok: false, code: 'non_configure', message: 'Le moteur IA n\'est pas activé pour le moment.' };
+  }
+  var b64 = '';
+  try { b64 = await stAiDownscale(file, 640, 0.72); } catch (e) { return { ok: false, code: 'image', message: 'Photo illisible. Réessaie avec une autre image.' }; }
+  if (!b64) return { ok: false, code: 'image', message: 'Photo illisible. Réessaie avec une autre image.' };
+  var r = await supaRpc('sentew_ai_vision', { p_token: stAiToken(), p_image_b64: b64, p_mime: 'image/jpeg' });
+  if (r && r.ok && r.data && r.data.name) {
+    if (r.remaining != null) ST_AI.remaining = r.remaining;
+    return { ok: true, data: { name: r.data.name, category: r.data.category || '', description: r.data.description || '', price: r.data.price != null ? r.data.price : null } };
+  }
+  return { ok: false, code: r && r.code, message: stAiHonestMessage(r) };
+}
+
+/* Compatibilité : ancienne signature (retourne data ou null) */
+async function stAiPhoto(file) {
+  var res = await stAiPhotoInfo(file);
+  return res.ok ? res.data : null;
+}
+
+/* ═══ 5. TRADUCTION (service gratuit, sans clé) ═══ */
+async function stTranslate(text, targetLang) {
   targetLang = targetLang || 'fr';
-  try{
-    var r = await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair=autodetect|'+targetLang);
+  try {
+    var r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=autodetect|' + targetLang);
     var j = await r.json();
     var t = j && j.responseData && j.responseData.translatedText;
-    return (t && t.toUpperCase().indexOf('MYMEMORY')<0) ? t : text;
-  }catch(e){ return text; }
+    return (t && t.toUpperCase().indexOf('MYMEMORY') < 0) ? t : text;
+  } catch (e) { return text; }
 }
 
+/* Contexte catalogue local (pour la recherche locale quand le moteur est inactif) */
+async function stAiInit() {
+  if (ST_AI.ready) return;
+  try {
+    var rows = (typeof supa === 'function') ? await supa('products', 'is_active=eq.true&limit=80&select=name,price,category,description') : [];
+    rows = rows || [];
+    ST_AI.CTX = rows.map(function (p) {
+      return '- ' + (p.name || '') + ' | ' + (p.price || 0) + ' FCFA | ' + (p.category || '') + ' | ' + String(p.description || '').slice(0, 80);
+    }).join('\n');
+    ST_AI.ready = true;
+  } catch (e) { ST_AI.ready = true; }
+}
+
+stAiStatus();
 stAiInit();

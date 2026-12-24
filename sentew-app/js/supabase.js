@@ -41,7 +41,10 @@ var PUBLIC_RPCS = {
   sentew_banner_impression: 1, sentew_banner_click: 1,
   sentew_boost_impression: 1, sentew_boost_click: 1,
   sentew_server_time: 1, sentew_campaigns_public: 1, sentew_flash_public: 1,
-  sentew_flash_slots_public: 1, sentew_events_public: 1, sentew_categories_public: 1
+  sentew_flash_slots_public: 1, sentew_events_public: 1, sentew_categories_public: 1,
+  sentew_pay_config_public: 1, sentew_pay_ipn: 1, sentew_live_config_public: 1,
+  sentew_live_list: 1, sentew_live_join: 1, sentew_ai_status: 1, sentew_ai_ask: 1,
+  sentew_ai_vision: 1, sentew_ai_image: 1
 };
 // --- Appel RPC (ajoute automatiquement le jeton de session) ---
 function supaRpc(fn, args) {
