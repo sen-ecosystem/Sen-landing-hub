@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Paiement en ligne — SEN TEW</title>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="js/supabase.js"></script>
+<style>
+  header.topbar{display:flex;align-items:center;gap:12px}
+  header.topbar h1{flex:1}
+  header.topbar .icon-btn{width:38px;height:38px;flex-shrink:0}
+  .pay-wrap{max-width:560px;margin:0 auto;padding:22px 16px calc(96px + env(safe-area-inset-bottom))}
+  .pay-card{background:var(--ui-surface);border-radius:22px;padding:26px 20px;text-align:center;box-shadow:0 6px 24px rgba(10,31,23,.08)}
+  .pay-ico{width:78px;height:78px;border-radius:26px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;background:var(--ui-green-soft);color:var(--ui-green)}
+  .pay-ico svg{width:36px;height:36px}
+  .pay-ico.wait{background:#fff4e0;color:#b07a1f}
+  .pay-ico.ko{background:#fdecec;color:#c0392b}
+  .pay-card h1{font-size:21px;font-weight:800;margin:0 0 8px;color:var(--ui-text)}
+  .pay-card p{font-size:13.5px;line-height:1.6;color:var(--ui-text-2);margin:0 0 12px}
+  .pay-ref{font-family:monospace;font-size:15px;font-weight:800;color:var(--ui-green);background:var(--ui-surface-2);padding:8px 12px;border-radius:10px;display:inline-block;margin-bottom:12px}
+  .pay-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:999px;background:var(--ui-green);color:#fff !important;font-weight:700;font-size:13.5px;text-decoration:none;margin:5px 4px;border:none;cursor:pointer}
+  .pay-btn.alt{background:var(--ui-surface-2);color:var(--ui-text) !important;border:1px solid var(--ui-border)}
+  .pay-note{display:flex;gap:10px;align-items:flex-start;text-align:left;margin-top:16px;padding:13px 14px;border-radius:16px;background:var(--ui-surface-2);font-size:12px;line-height:1.5;color:var(--ui-text-2)}
+  .pay-note svg{width:16px;height:16px;flex-shrink:0;color:var(--ui-green)}
+  .spinner{width:26px;height:26px;border:3px solid var(--ui-border);border-top-color:var(--ui-green);border-radius:50%;animation:sp 0.9s linear infinite;margin:6px auto 12px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0F6B4E">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/ui.css">
+<script src="js/ui.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a href="index.html" class="icon-btn" aria-label="Retour" style="display:flex;align-items:center;justify-content:center;text-decoration:none"><i data-lucide="arrow-left"></i></a>
+  <h1><i data-lucide="shield-check" style="width:18px;height:18px"></i> Paiement en ligne</h1>
+</header>
+
+<main class="pay-wrap">
+  <div class="pay-card" id="card">
+    <div class="pay-ico wait" id="ico"><i data-lucide="loader"></i></div>
+    <h1 id="title">Vérification du paiement…</h1>
+    <div id="ref" class="pay-ref" style="display:none"></div>
+    <div class="spinner" id="spin"></div>
+    <p id="msg">Nous vérifions auprès du service de paiement que ta commande est bien réglée.</p>
+    <div id="btns"></div>
+    <div class="pay-note" id="note">
+      <i data-lucide="info"></i>
+      <span>La confirmation vient toujours du serveur SEN TEW, jamais du navigateur. Tu peux fermer cette page : le statut se met à jour dans « Mes commandes ».</span>
+    </div>
+  </div>
+</main>
+
+<nav class="bottom-nav">
+  <a href="index.html"><i data-lucide="home"></i><span>Accueil</span></a>
+  <a href="categories.html"><i data-lucide="layout-grid"></i><span>Catégories</span></a>
+  <a href="panier.html"><i data-lucide="shopping-cart"></i><span>Panier</span></a>
+  <a href="favoris.html"><i data-lucide="heart"></i><span>Favoris</span></a>
+  <a href="profil.html"><i data-lucide="user"></i><span>Compte</span></a>
+</nav>
+
+<script>
+lucide.createIcons();
+try{ cartBadge(); }catch(e){}
+(function(){
+  var q = new URLSearchParams(location.search);
+  var intent = q.get('intent') || q.get('token') || '';
+  var commande = q.get('commande') || '';
+  var etat = q.get('etat') || '';
+  var card = document.getElementById('card');
+
+  function setView(kind, title, msg, ref, btnsHtml, showNote){
+    document.getElementById('title').textContent = title;
+    document.getElementById('msg').innerHTML = msg || '';
+    var refEl = document.getElementById('ref'); if (ref) { refEl.textContent = ref; refEl.style.display = 'block'; } else { refEl.style.display = 'none'; }
+    document.getElementById('btns').innerHTML = btnsHtml || '';
+    document.getElementById('spin').style.display = (kind === 'wait') ? 'block' : 'none';
+    var ico = document.getElementById('ico');
+    ico.className = 'pay-ico ' + (kind === 'ok' ? '' : kind === 'wait' ? 'wait' : 'ko');
+    ico.innerHTML = '<i data-lucide="' + (kind === 'ok' ? 'check' : kind === 'wait' ? 'clock' : 'alert-triangle') + '"></i>';
+    document.getElementById('note').style.display = showNote === false ? 'none' : 'flex';
+    lucide.createIcons();
+  }
+  function token(){ try{ return (typeof currentSessionToken === 'function') ? currentSessionToken() : ''; }catch(e){ return ''; } }
+  function btn(label, href, alt){ return '<a class="pay-btn' + (alt ? ' alt' : '') + '" href="' + href + '">' + label + '</a>'; }
+
+  if (commande) {
+    if (!token()) { setView('ko', 'Connexion requise', 'Connecte-toi avec le compte utilisé pour la commande pour reprendre le paiement en ligne.', '', btn('Se connecter', 'login.html?next=' + encodeURIComponent('paiement-retour.html?commande=' + commande)), false); return; }
+    setView('wait', 'Préparation du paiement…', 'Nous ouvrons la page de paiement sécurisée de ta commande.');
+    supaRpc('sentew_pay_start', { p_token: token(), p_order_id: commande, p_return_url: location.origin + location.pathname.replace(/[^/]*$/, '') + 'paiement-retour.html', p_cancel_url: location.origin + location.pathname.replace(/[^/]*$/, '') + 'paiement-retour.html' }).then(function(r){
+      if (r && r.ok && r.url) { location.href = r.url; return; }
+      setView('ko', 'Paiement en ligne indisponible', String((r && r.message) || 'Le paiement en ligne n\'a pas pu démarrer. Réessaie dans un instant.').replace(/</g,'&lt;'), '', btn('Réessayer', 'paiement-retour.html?commande=' + encodeURIComponent(commande)) + btn('Mes commandes', 'commandes.html', true));
+    }).catch(function(){
+      setView('ko', 'Paiement en ligne indisponible', 'Connexion interrompue. Réessaie dans un instant.', '', btn('Réessayer', 'paiement-retour.html?commande=' + encodeURIComponent(commande)) + btn('Mes commandes', 'commandes.html', true));
+    });
+    return;
+  }
+
+  if (!intent) {
+    setView('ko', 'Aucun paiement à vérifier', 'Ouvre cette page depuis ta commande pour reprendre un paiement en ligne.', '', btn('Mes commandes', 'commandes.html') + btn('Mon panier', 'panier.html', true), false);
+    return;
+  }
+  if (!token()) {
+    setView('ko', 'Connexion requise', 'Connecte-toi avec le compte utilisé pour la commande pour vérifier ce paiement.', '', btn('Se connecter', 'login.html?next=' + encodeURIComponent('paiement-retour.html?intent=' + intent)), false);
+    return;
+  }
+
+  function render(r){
+    var paid = !!(r && r.paid);
+    var st = (r && r.status) || 'en_attente';
+    if (paid || st === 'paye') {
+      setView('ok', 'Paiement confirmé ! 🎉', 'Merci, ta commande est bien réglée. Elle passe en préparation.', '',
+        btn('Voir mes commandes', 'commandes.html') + btn('Accueil', 'index.html', true));
+      return true;
+    }
+    if (st === 'echoue' || st === 'annule') {
+      var oid = (r && r.order_id) || '';
+      var retry = oid ? btn('Réessayer le paiement', 'paiement-retour.html?commande=' + encodeURIComponent(oid)) : '';
+      setView('ko', st === 'echoue' ? 'Paiement refusé ou échoué' : 'Paiement annulé',
+        (st === 'echoue' ? 'Le paiement n\'a pas abouti. Aucun débit ne sera prélevé, tu peux réessayer.' : 'Le paiement a été annulé. Tu peux réessayer quand tu veux.'),
+        '', retry + btn('Mes commandes', 'commandes.html', true));
+      return true;
+    }
+    return false;
+  }
+
+  function check(crt){
+    supaRpc('sentew_pay_status', { p_token: token(), p_intent_id: intent }).then(function(r){
+      if (r && r.ok && render(r)) return;
+      if (crt > 0) {
+        setView('wait', 'Paiement en attente de confirmation…', String((r && r.message) || 'Nous vérifions auprès du service de paiement. Si tu viens de payer, la confirmation arrive dans quelques secondes.').replace(/</g,'&lt;'));
+        setTimeout(function(){ check(crt - 1); }, 3000);
+      } else {
+        var oid = (r && r.order_id) || '';
+        setView('wait', 'Confirmation encore en attente', 'Le paiement n\'est pas encore confirmé. Tu peux réessayer la vérification : le statut se met aussi à jour dans « Mes commandes ».', '',
+          '<button class="pay-btn" onclick="location.reload()">Vérifier à nouveau</button>' + btn('Mes commandes', 'commandes.html', true));
+      }
+    }).catch(function(){
+      if (crt > 0) { setTimeout(function(){ check(crt - 1); }, 3000); }
+      else { setView('ko', 'Vérification impossible', 'Connexion interrompue. Réessaie dans un instant.', '', '<button class="pay-btn" onclick="location.reload()">Vérifier à nouveau</button>' + btn('Mes commandes', 'commandes.html', true)); }
+    });
+  }
+
+  if (etat === 'annule') {
+    supaRpc('sentew_pay_cancel', { p_token: token(), p_intent_id: intent }).then(function(r){
+      setView('ko', 'Paiement annulé', 'Le paiement a été annulé. Tu peux réessayer depuis « Mes commandes » ou contacter le support.', '', btn('Mes commandes', 'commandes.html') + btn('Accueil', 'index.html', true));
+    });
+    return;
+  }
+  setView('wait', 'Vérification du paiement…', 'Nous vérifions auprès du service de paiement que ta commande est bien réglée.');
+  check(10);
+})();
+</script>
+<script src="js/i18n.js"></script>
+</body>
+</html>

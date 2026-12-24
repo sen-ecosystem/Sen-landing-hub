@@ -122,6 +122,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .success .btns a{flex:1;padding:13px;border-radius:12px;text-decoration:none;font-weight:800;font-size:13px;text-align:center}
 .b-green{background:#0f6b4e;color:#fff}
 .b-grey{background:#e5e7eb;color:#0a1f17}
+.b-gold{background:#b07a1f;color:#fff}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:300;display:none;align-items:center;justify-content:center;padding:20px}
 .modal.show{display:flex}
 .m-box{background:#fff;border-radius:20px;padding:20px;width:100%;max-width:360px;text-align:left;max-height:80vh;overflow-y:auto}
@@ -268,6 +269,18 @@ if (typeof getSmartSuggestions !== 'function'){ function getSmartSuggestions(ids
 /* Codes promo réels : lus dans la table coupons (aucun code en dur) */
 var COUPONS = [];
 var PROMO = null, ZONE = 'Dakar', PAY = 'cash', INST = 1, PTS_USED = null;
+var PAY_ONLINE = { configured: false };
+function loadPayConfig(){
+  if (typeof supaRpc !== 'function') return Promise.resolve(PAY_ONLINE);
+  return supaRpc('sentew_pay_config_public', {}).then(function(r){
+    PAY_ONLINE = { configured: !!(r && r.configured) };
+    if (!PAY_ONLINE.configured && PAY === 'online') PAY = 'cash';
+    return PAY_ONLINE;
+  }).catch(function(){ PAY_ONLINE = { configured: false }; return PAY_ONLINE; });
+}
+function onlineReturnUrl(){
+  return location.origin + location.pathname.replace(/[^/]*$/, '') + 'paiement-retour.html';
+}
 function couponActive(c){
   if(!c || !c.code) return false;
   if(c.is_active === false) return false;
@@ -415,13 +428,22 @@ function render(){
 
   // Paiement
   html += '<div class="bloc"><h2><i data-lucide="wallet" style="width:14px"></i> MODE DE PAIEMENT <span class="h-info" onclick="showTip(\'payment\')"><i data-lucide="info" style="width:11px"></i></span></h2>' +
-    '<div class="pay-opt on">' +
+    '<div class="pay-opt' + (PAY === 'cash' ? ' on' : '') + '" onclick="setPay(\'cash\')">' +
       '<div class="pi" style="background:#fef3c7;color:#92400e"><i data-lucide="banknote"></i></div>' +
       '<div style="flex:1"><b>À la livraison</b><span>Cash à la réception du colis · garantie remboursable</span></div>' +
       '<span class="tag tag-fee">+' + fmtPrix(SHIP.cash_fee) + ' F</span>' +
+      '<div class="pay-radio"></div></div>';
+  if (PAY_ONLINE.configured) {
+    html += '<div class="pay-opt' + (PAY === 'online' ? ' on' : '') + '" onclick="setPay(\'online\')" style="margin-top:8px">' +
+      '<div class="pi" style="background:#e8f5ef;color:#0f6b4e"><i data-lucide="smartphone"></i></div>' +
+      '<div style="flex:1"><b>Paiement en ligne</b><span>Mobile money ou carte · page de paiement sécurisée</span></div>' +
+      (PAY === 'online' ? '<span class="tag" style="background:#e8f5ef;color:#0f6b4e">Livraison offerte Dakar</span>' : '') +
       '<div class="pay-radio"></div></div>' +
-    '<div class="tip" style="margin:10px 0 0"><i data-lucide="info"></i><span>📱 Mobile money et carte bancaire : <b>paiement en ligne bientôt disponible</b>. La commande se règle aujourd\'hui à la livraison.</span></div>' +
-  '</div>';
+      '<div class="tip" style="margin:10px 0 0"><i data-lucide="info"></i><span>🔒 Tu es redirigé vers une page de paiement sécurisée ; ta commande reste en attente tant que le paiement n\'est pas confirmé par le serveur. Aucune donnée bancaire n\'est saisie ni stockée dans SEN TEW.</span></div>';
+  } else {
+    html += '<div class="tip" style="margin:10px 0 0"><i data-lucide="info"></i><span>📱 Mobile money et carte bancaire : <b>paiement en ligne bientôt disponible</b>. La commande se règle aujourd\'hui à la livraison.</span></div>';
+  }
+  html += '</div>';
 
   // Suggestions
   html += '<div class="bloc"><h2><i data-lucide="sparkles" style="width:14px"></i> COMPLÈTE TA COMMANDE</h2>' +
@@ -518,8 +540,9 @@ function order(){
   if (addr && !addr.value.trim()) { toast('📍 Ajoute ton adresse de livraison'); addr.focus(); return; }
   if (addr) localStorage.setItem('sentew_addr', addr.value.trim());
 
-  PAY = 'cash';
-  var ship = calcShipping(items, ZONE, 'cash');
+  var payMethod = (PAY === 'online' && PAY_ONLINE.configured) ? 'online' : 'cash';
+  PAY = payMethod;
+  var ship = calcShipping(items, ZONE, payMethod);
   var subtotal = cartTotal();
   if(PROMO && !ship.free && couponFreeShipping(PROMO, subtotal)){ ship = Object.assign({}, ship, { free:true, fee:0 }); }
   var discount = PROMO ? couponDiscount(PROMO, subtotal) : 0;
@@ -537,7 +560,7 @@ function order(){
     promo_code: PROMO ? PROMO.code : (PTS_USED ? 'POINTS' : null),
     shipping_fee: ship.fee, cash_fee: ship.cashFee,
     total: total,
-    payment_method: 'cash',
+    payment_method: payMethod,
     payment_status: 'pending',
     carrier_id: 'sentew',
     status: 'confirmed',
@@ -554,21 +577,36 @@ function order(){
       return;
     }
     pointsEarn(pointsForOrder(total), 'Commande ' + (o.tracking_code || ''), o.id);
-    cartSave([]);
-    document.getElementById('page').innerHTML =
-      '<div class="success">' +
-        '<div class="ok"><i data-lucide="check" style="width:36px"></i></div>' +
-        '<h2>Commande confirmée ! 🎉</h2>' +
-        '<p>Merci pour ta confiance. Ton colis est en préparation.</p>' +
-        '<div class="code">' + (o.tracking_code || o.ref || o.id) + '</div>' +
-        '<p>⭐ <b>+' + fmtPrix(pointsForOrder(total)) + ' points</b> gagnés !<br><br>🏠 Ton <b>code de livraison</b> : <b style="font-size:16px;color:#0f6b4e">' + (o.delivery_code || '----') + '</b><br>Donne-le <b>uniquement</b> au livreur à la remise du colis.</p>' +
-        '<div class="btns">' +
-          '<a class="b-green" href="suivi-commande.html?t=' + encodeURIComponent(o.tracking_code || '') + '">Suivre ma commande</a>' +
-          '<a class="b-grey" href="commandes.html">Mes commandes</a>' +
-        '</div></div>';
-    lucide.createIcons();
-    cartBadge();
-    window.scrollTo(0, 0);
+    function showOrderDone(noteHtml, extraBtns){
+      cartSave([]);
+      document.getElementById('page').innerHTML =
+        '<div class="success">' +
+          '<div class="ok"><i data-lucide="check" style="width:36px"></i></div>' +
+          '<h2>' + (payMethod === 'online' ? 'Commande enregistrée' : 'Commande confirmée ! 🎉') + '</h2>' +
+          '<p>' + (payMethod === 'online' ? 'Ta commande est en attente de paiement.' : 'Merci pour ta confiance. Ton colis est en préparation.') + '</p>' +
+          '<div class="code">' + (o.tracking_code || o.ref || o.id) + '</div>' +
+          (noteHtml || '') +
+          '<p>⭐ <b>+' + fmtPrix(pointsForOrder(total)) + ' points</b> gagnés !<br><br>🏠 Ton <b>code de livraison</b> : <b style="font-size:16px;color:#0f6b4e">' + (o.delivery_code || '----') + '</b><br>Donne-le <b>uniquement</b> au livreur à la remise du colis.</p>' +
+          '<div class="btns">' +
+            (extraBtns || '') +
+            '<a class="b-green" href="suivi-commande.html?t=' + encodeURIComponent(o.tracking_code || '') + '">Suivre ma commande</a>' +
+            '<a class="b-grey" href="commandes.html">Mes commandes</a>' +
+          '</div></div>';
+      lucide.createIcons();
+      cartBadge();
+      window.scrollTo(0, 0);
+    }
+    if (payMethod === 'online') {
+      btn.innerHTML = 'Redirection vers le paiement sécurisé…';
+      supaRpc('sentew_pay_start', { p_token: currentSessionToken(), p_order_id: o.id, p_return_url: onlineReturnUrl(), p_cancel_url: onlineReturnUrl() }).then(function(pr){
+        if (pr && pr.ok && pr.url) { location.href = pr.url; return; }
+        showOrderDone('<p style="color:#b45309;font-weight:700">Le paiement en ligne n\'a pas pu démarrer : ' + String((pr && pr.message) || 'réessaie dans un instant.').replace(/</g,'&lt;') + '</p><p>Ta commande est bien enregistrée : tu peux réessayer le paiement en ligne depuis « Mes commandes » ou régler à la livraison.</p>', '<a class="b-gold" href="paiement-retour.html?commande=' + encodeURIComponent(o.id) + '">Réessayer le paiement en ligne</a>');
+      }).catch(function(){
+        showOrderDone('<p style="color:#b45309;font-weight:700">Le paiement en ligne n\'a pas pu démarrer (connexion interrompue).</p><p>Ta commande est enregistrée : tu peux réessayer depuis « Mes commandes » ou régler à la livraison.</p>', '<a class="b-gold" href="paiement-retour.html?commande=' + encodeURIComponent(o.id) + '">Réessayer le paiement en ligne</a>');
+      });
+      return;
+    }
+    showOrderDone('', '');
   }).catch(function(){
     btn.disabled = false;
     btn.innerHTML = 'Réessayer';
@@ -576,7 +614,7 @@ function order(){
   });
 }
 
-Promise.all([loadShippingRules(), loadCoupons()]).then(render);
+Promise.all([loadShippingRules(), loadCoupons(), loadPayConfig()]).then(render);
 function renderIcons(){ if (window.lucide) lucide.createIcons(); }
 renderIcons();
 window.addEventListener('load', renderIcons);

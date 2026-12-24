@@ -4,6 +4,7 @@
 <link rel="icon" type="image/png" href="assets/icon-192.png">
 <script src="js/auth-guard.js"></script>
 <script src="js/supabase.js"></script>
+<script src="js/live.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Studio Live — SEN TEW</title>
@@ -21,6 +22,7 @@
   .cam-ph{display:flex;flex-direction:column;align-items:center;gap:8px}
   .cam-ph i{width:34px;height:34px}
   .live-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(220,38,38,.12);color:#c0392b;font-weight:700;font-size:11.5px;padding:5px 12px;border-radius:999px;border:1px solid rgba(220,38,38,.25)}
+  .live-badge.off{background:var(--ui-surface-2);color:var(--ui-text-2);border-color:var(--ui-border)}
   .row-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--ui-sep);font-size:13.5px}
   .row-line:last-child{border-bottom:none}
   .prod-mini{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ui-sep);font-size:13px}
@@ -34,6 +36,11 @@
   .btn-row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
   .btn-row .btn{flex:1;min-width:140px;padding:14px;font-size:14px;text-align:center;text-decoration:none}
   .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ui-text);color:var(--ui-bg);padding:11px 18px;border-radius:999px;font-size:13px;font-weight:600;z-index:900;display:none;max-width:90vw;text-align:center}
+  .live-share{display:none;margin-top:12px;padding:14px;border-radius:16px;background:var(--ui-green-soft);border:1px solid #bfe8cf}
+  .live-share b{display:block;font-size:12.5px;color:#0f6b4e;margin-bottom:6px}
+  .live-share input{width:100%;padding:10px;border:1px solid #cfe5da;border-radius:10px;font-size:12px;background:#fff;color:#0a1f17}
+  .live-share .btn{margin-top:8px}
+  .btn-red{background:#c0392b;color:#fff}
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
@@ -45,13 +52,13 @@
 <header class="topbar">
   <a href="vendeur.html" class="icon-btn" aria-label="Retour" style="display:flex;align-items:center;justify-content:center;text-decoration:none"><i data-lucide="arrow-left"></i></a>
   <h1><i data-lucide="radio" style="width:18px;height:18px"></i> Studio Live</h1>
-  <span class="live-badge" id="liveBadge" style="margin-left:auto">● LIVE</span>
+  <span class="live-badge off" id="liveBadge" style="margin-left:auto">● HORS LIGNE</span>
 </header>
 
 <main class="wrap">
-  <div class="honest">
+  <div class="honest" id="honest">
     <i data-lucide="info"></i>
-    <div><b>La diffusion vidéo en direct n'est pas encore activée.</b><br>Tu peux tester ta caméra et préparer ton titre, mais aucun flux ne sera diffusé et aucun spectateur ne te verra pour l'instant.</div>
+    <div><b>Vérification du service de diffusion…</b></div>
   </div>
 
   <div class="card">
@@ -69,6 +76,13 @@
   <div class="btn-row" style="margin-bottom:14px">
     <button class="btn btn-primary" id="btnCam" onclick="startCam()">📷 Préparer ma caméra</button>
     <button class="btn btn-o" id="btnLive" onclick="goLive()">🔴 Passer EN DIRECT</button>
+  </div>
+
+  <div class="live-share" id="shareBox">
+    <b>Ton live est en ligne — partage ce lien à tes clients :</b>
+    <input id="shareLink" readonly>
+    <button class="btn btn-primary" id="btnShare" onclick="copyShare()">📋 Copier le lien</button>
+    <button class="btn btn-red" id="btnEnd" onclick="endLive()">⏹ Terminer le direct</button>
   </div>
 
   <div class="card">
@@ -89,21 +103,122 @@
 
 <script>
 lucide.createIcons();
+var LIVE_ON = false, CAM_STREAM = null, ROOM = null, SESSION_ID = null, LIVE_URL = null, STARTING = false;
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(function(){t.style.display='none';},3200);}
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(function(){t.style.display='none';},3600);}
+function badge(on){var b=document.getElementById('liveBadge');b.className='live-badge'+(on?'':' off');b.textContent=on?'● EN DIRECT':'● HORS LIGNE';}
+
+function loadLiveState(){
+  var h=document.getElementById('honest');
+  if(typeof supaRpc!=='function'){ h.innerHTML='<i data-lucide="info"></i><div><b>Service indisponible sur cette page.</b></div>'; lucide.createIcons(); return; }
+  supaRpc('sentew_live_config_public',{}).then(function(r){
+    LIVE_ON = !!(r && r.configured);
+    if (LIVE_ON) {
+      h.innerHTML='<i data-lucide="info"></i><div><b>La diffusion en direct est prête.</b><br>Prépare ta caméra, écris un titre, puis passe en direct : tes clients te verront en temps réel sur la page Live.</div>';
+    } else {
+      h.innerHTML='<i data-lucide="info"></i><div><b>La diffusion vidéo en direct n\'est pas encore activée.</b><br>Tu peux tester ta caméra et préparer ton titre, mais aucun flux ne sera diffusé tant que le service n\'est pas configuré par l\'équipe SEN TEW.</div>';
+    }
+    lucide.createIcons();
+  }).catch(function(){
+    h.innerHTML='<i data-lucide="info"></i><div><b>État du service indisponible pour le moment.</b></div>'; lucide.createIcons();
+  });
+}
+
+function stopCam(){
+  if (CAM_STREAM) { CAM_STREAM.getTracks().forEach(function(t){ t.stop(); }); CAM_STREAM = null; }
+  var v=document.getElementById('cam'); v.srcObject=null;
+  document.getElementById('camBox').classList.remove('on');
+  document.getElementById('btnCam').textContent='📷 Préparer ma caméra';
+}
+
 function startCam(){
+  if (CAM_STREAM && !ROOM) { stopCam(); return; }
+  if (ROOM) { toast('Tu es en direct : ta caméra est déjà active.'); return; }
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Cet appareil ne propose pas l\'accès caméra.');return;}
-  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}).then(function(st){
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:true}).then(function(st){
+    CAM_STREAM = st;
     var v=document.getElementById('cam');v.srcObject=st;v.play().catch(function(){});
     document.getElementById('camBox').classList.add('on');
     document.getElementById('btnCam').textContent='✓ Caméra prête';
     lucide.createIcons();
   }).catch(function(){toast('Caméra refusée — autorise l\'accès dans ton navigateur.');});
 }
+
 function goLive(){
-  if(!document.getElementById('liveTitle').value.trim()) toast('Ajoute un titre pour ton live.');
-  toast('La diffusion vidéo en direct n\'est pas encore activée : aucun flux n\'est envoyé.');
+  if (ROOM) { toast('Tu es déjà en direct.'); return; }
+  var title = document.getElementById('liveTitle').value.trim();
+  if (!title) { toast('Ajoute un titre pour ton live.'); document.getElementById('liveTitle').focus(); return; }
+  if (!LIVE_ON) { toast('La diffusion vidéo en direct n\'est pas encore activée : aucun flux n\'est envoyé.'); return; }
+  var t=(typeof currentSessionToken==='function')?currentSessionToken():'';
+  if (!t) { toast('Connecte-toi en tant que vendeur pour lancer un live.'); return; }
+  if (STARTING) return;
+  STARTING = true;
+  var btn=document.getElementById('btnLive');
+  btn.disabled=true; btn.textContent='⏳ Ouverture de la salle…';
+  supaRpc('sentew_live_start',{p_token:t,p_title:title}).then(function(r){
+    if (!r || !r.ok) {
+      STARTING=false; btn.disabled=false; btn.textContent='🔴 Passer EN DIRECT';
+      toast((r && r.message) ? r.message : 'Impossible de démarrer le direct pour le moment.');
+      return;
+    }
+    SESSION_ID = r.session_id; LIVE_URL = r.url;
+    return SEN_LIVE.connect(r.url, r.token).then(function(res){
+      ROOM = res.room;
+      return SEN_LIVE.publish(ROOM).catch(function(){ return null; }).then(function(){
+        // Retour local du flux dans la case caméra
+        try {
+          Array.prototype.forEach.call(document.querySelectorAll('#camBox .lk-attached'), function(v){ v.remove(); });
+          var box=document.getElementById('camBox');
+          box.classList.add('on');
+          SEN_LIVE.attachRemote(ROOM, box, function(n){
+            if (n === 0 && ROOM && ROOM.localParticipant) {
+              var lp = ROOM.localParticipant;
+              lp.trackPublications && lp.trackPublications.forEach && lp.trackPublications.forEach(function(pub){
+                if (pub.track && pub.kind === 'video' && !box.querySelector('video.lk-attached')) {
+                  var el=pub.track.attach(); el.muted=true; el.autoplay=true; el.playsInline=true; el.className='lk-attached';
+                  el.style.cssText='width:100%;height:100%;object-fit:cover;position:absolute;inset:0;';
+                  box.appendChild(el);
+                }
+              });
+            }
+          });
+        } catch(e){}
+        var link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'live.html?id=' + encodeURIComponent(SESSION_ID);
+        document.getElementById('shareLink').value = link;
+        document.getElementById('shareBox').style.display = 'block';
+        document.getElementById('btnShare').style.display = 'inline-flex';
+        document.getElementById('btnEnd').style.display = 'inline-flex';
+        document.getElementById('btnLive').style.display = 'none';
+        document.getElementById('btnCam').disabled = true;
+        badge(true);
+        toast('🔴 Tu es en direct ! Ton lien est prêt à partager.');
+        STARTING=false;
+        lucide.createIcons();
+      });
+    });
+  }).catch(function(e){
+    STARTING=false; btn.disabled=false; btn.textContent='🔴 Passer EN DIRECT';
+    toast(SEN_LIVE.errorText(e));
+  }).then(function(){ STARTING=false; });
 }
+
+function copyShare(){ var i=document.getElementById('shareLink'); if(!i.value) return; i.select(); i.setSelectionRange(0,99999); try{ document.execCommand('copy'); toast('Lien copié ✅'); }catch(e){ toast('Copie impossible — sélectionne le lien manuellement.'); } }
+
+function endLive(){
+  if (!SESSION_ID) return;
+  var t=(typeof currentSessionToken==='function')?currentSessionToken():'';
+  var id = SESSION_ID;
+  supaRpc('sentew_live_end',{p_token:t,p_session_id:id}).catch(function(){});
+  try { if (ROOM) { ROOM.disconnect(); ROOM = null; } } catch(e) {}
+  SESSION_ID = null;
+  stopCam();
+  document.getElementById('shareBox').style.display='none';
+  var btn=document.getElementById('btnLive'); btn.style.display='inline-flex'; btn.disabled=false; btn.textContent='🔴 Passer EN DIRECT';
+  document.getElementById('btnCam').disabled=false;
+  badge(false);
+  toast('Direct terminé.');
+}
+
 function loadVendor(){
   var t=(typeof currentSessionToken==='function')?currentSessionToken():'';
   if(!t||typeof supaRpc!=='function'){document.getElementById('shopLine').textContent='Session vendeur requise';return;}
@@ -120,6 +235,8 @@ function loadVendor(){
   }).catch(function(){document.getElementById('products').innerHTML='<div style="font-size:13px;color:var(--ui-text-2);padding:8px 0">Produits indisponibles.</div>';});
 }
 loadVendor();
+loadLiveState();
+window.addEventListener('beforeunload', function(){ try{ if (ROOM) ROOM.disconnect(); }catch(e){} });
 </script>
 <script src="js/i18n.js"></script>
 </body>

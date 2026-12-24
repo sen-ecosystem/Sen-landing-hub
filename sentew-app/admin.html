@@ -256,6 +256,7 @@ label.lb{display:block;font-size:11px;font-weight:800;color:#0a1f17;margin:10px 
   <button class="tab" onclick="showTab('budget',this)">Budget<span class="nb" id="nbB"></span></button>
   <button class="tab" onclick="showTab('messages',this)">Messages</button>
   <button class="tab" onclick="showTab('notifs',this)">Notifs<span class="nb" id="nbN"></span></button>
+  <button class="tab" onclick="showTab('integrations',this)">Intégrations</button>
   <button class="tab" onclick="showTab('archives',this)">🗄 Archives</button>
 </div>
 <div class="gsbar"><div class="search"><i data-lucide="search"></i><input id="gsInput" placeholder="🔍 Recherche globale : nom, code, téléphone, email…" oninput="gsInput(this.value)"></div></div>
@@ -1974,6 +1975,7 @@ function showTab(id,btn){
   if(id==='budget')renderBudget();
   if(id==='messages')renderMessages();
   if(id==='notifs')loadNotifs();
+  if(id==='integrations'&&typeof window.renderIntegrations==='function')window.renderIntegrations();
 }
 updateBudgetBadge();
 setInterval(updateBudgetBadge,60000);
@@ -2826,14 +2828,14 @@ document.getElementById('fpTabs').addEventListener('click',function(e){
 
 
 <div class="panel hidden" id="live">
-  <div class="sect"><i data-lucide="radio"></i>Diffusion en direct (api.video)</div>
+  <div class="sect"><i data-lucide="radio"></i>Diffusion en direct</div>
   <div class="card2">
     <div style="padding:12px 14px;background:#ECFDF5;border-left:4px solid #0f6b4e;border-radius:10px;font-size:12.5px;line-height:1.8;color:#052e16">
       <b>📡 Comment un vendeur passe en direct</b><br>
-      1. Copie le lien ci-dessous → envoie-le au vendeur (WhatsApp)<br>
-      2. Il l'ouvre → choisit sa boutique → écrit un titre → « Préparer la caméra » → <b>EN DIRECT</b><br>
-      ✅ Aucune appli — aucun réglage — abonnés notifiés automatiquement.<br>
-      <small style="color:#92400E;font-weight:700">Mode sandbox api.video (gratuit, filigrane) — production au lancement officiel.</small>
+      1. Le service vidéo doit être configuré dans l'onglet <b>Intégrations</b> (adresse, clé et secret).<br>
+      2. Le vendeur ouvre le lien ci-dessous → choisit sa boutique → écrit un titre → « Préparer la caméra » → <b>EN DIRECT</b><br>
+      3. Les clients voient le live sur la page Live et dans « Boutiques en direct ».<br>
+      <small style="color:#92400E;font-weight:700">Sans clés configurées, la diffusion reste en attente (état honnête affiché au vendeur).</small>
     </div>
     <div style="display:flex;gap:8px;margin-top:12px">
       <input class="sin" id="liveVendorLink" readonly value="https://sen-ecosystem.com/sentew-app/live-vendeur.html" style="flex:1;font-size:12px">
@@ -2850,25 +2852,33 @@ async function renderLives(){
   var el=document.getElementById('liveList'),hh=document.getElementById('liveHistory');
   if(!el)return;
   try{
-    var r=await fetch(SUPA+'/rest/v1/live_streams?select=*,vendors(shop_name)&order=started_at.desc&limit=30',{headers:H});
-    var j=await r.json(); j=Array.isArray(j)?j:[];
-    var on=j.filter(function(l){return l.status==='live';});
-    var off=j.filter(function(l){return l.status!=='live';});
-    el.innerHTML=on.map(function(l){
-      var v=(l.vendors&&l.vendors.shop_name)||'Boutique';
-      return '<div class="row"><span><b style="color:#dc2626">🔴 EN DIRECT</b> — <b>'+v+'</b><br><small>'+(l.title||'')+' · '+(l.viewers_count||0)+' spectateurs</small></span><span><a class="abtn" style="text-decoration:none" href="/sentew-app/live.html?id='+l.id+'" target="_blank">👁 Voir</a><button class="abtn danger" onclick="endLive(String(l.id))">⏹ Terminer</button></span></div>';
-    }).join('')||'<div class="empty">Aucun live en cours.</div>';
+    var r=await fetch(SUPA+'/rest/v1/rpc/sentew_live_list',{method:'POST',headers:Object.assign({},H,{'Content-Type':'application/json'}),body:'{}'});
+    var j=await r.json();
+    if(!j || j.code){ el.innerHTML='<div class="empty">SQL des intégrations non exécuté ou service indisponible.</div>'; if(hh)hh.innerHTML=''; return; }
+    var on=(j.live||[]),off=(j.recent||[]);
+    if(!j.configured){
+      el.innerHTML='<div class="empty">Service vidéo non configuré — renseigne les clés dans l\'onglet Intégrations.</div>';
+    } else {
+      el.innerHTML=on.map(function(l){
+        var v=l.shop_name||'Boutique';
+        return '<div class="row"><span><b style="color:#dc2626">🔴 EN DIRECT</b> — <b>'+esc(v)+'</b><br><small>'+esc(l.title||'')+'</small></span><span><a class="abtn" style="text-decoration:none" href="/sentew-app/live.html?id='+encodeURIComponent(l.id)+'" target="_blank">👁 Voir</a><button class="abtn danger" onclick="endLive(\''+esc(String(l.id))+'\')">⏹ Terminer</button></span></div>';
+      }).join('')||'<div class="empty">Aucun live en cours.</div>';
+    }
     hh.innerHTML=off.map(function(l){
-      var v=(l.vendors&&l.vendors.shop_name)||'Boutique';
+      var v=l.shop_name||'Boutique';
       var d=l.started_at?new Date(l.started_at).toLocaleDateString('fr-FR'):'';
-      return '<div class="row"><span><b>'+v+'</b> — '+(l.title||'')+'<br><small>'+d+'</small></span></div>';
+      return '<div class="row"><span><b>'+esc(v)+'</b> — '+esc(l.title||'')+'<br><small>'+d+'</small></span></div>';
     }).join('')||'<div class="empty">Aucun historique.</div>';
-  }catch(e){ el.innerHTML='<div class="empty">Table live_streams manquante — exécute le SQL.</div>'; }
+  }catch(e){ el.innerHTML='<div class="empty">Lives indisponibles pour le moment.</div>'; }
 }
 async function endLive(id){
   if(!confirm('Terminer ce live ?'))return;
-  await fetch(SUPA+'/rest/v1/live_streams?id=eq.'+id,{method:'PATCH',headers:H,body:JSON.stringify({status:'ended',ended_at:new Date().toISOString()})});
-  toast('Live terminé');renderLives();
+  try{
+    var r=await fetch(SUPA+'/rest/v1/rpc/sentew_live_end',{method:'POST',headers:Object.assign({},H,{'Content-Type':'application/json'}),body:JSON.stringify({p_token:adminToken(),p_session_id:id})});
+    var j=await r.json();
+    if(j && j.ok){ toast('Live terminé'); } else { toast((j && j.message)||'Impossible de terminer ce live'); }
+  }catch(e){ toast('Impossible de terminer ce live'); }
+  renderLives();
 }
 function copyLiveLink(){
   var i=document.getElementById('liveVendorLink');
@@ -2900,6 +2910,9 @@ function sbGet(q){
 }
 </script>
 <div id="finAuto" style="margin:6px 0"></div>
+<div id="integrations" class="panel hidden">
+  <div id="integrationsRoot"></div>
+</div>
 <div id="archives" class="panel hidden">
 <h3 style="margin:6px 0 10px">🗄 Archives</h3>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
@@ -2947,5 +2960,6 @@ el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px
 </script>
 <script src="js/admin-ledger.js"></script>
 <script src="js/admin-partners.js"></script>
-<script src="js/admin-finance.js"></script></body>
+<script src="js/admin-finance.js"></script>
+<script src="js/admin-integrations.js"></script></body>
 </html>

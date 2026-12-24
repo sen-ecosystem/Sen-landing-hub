@@ -7,20 +7,42 @@
 <title>Live — SEN TEW</title>
 <script src="https://unpkg.com/lucide@latest"></script>
 <script src="js/supabase.js"></script>
+<script src="js/live.js"></script>
 <style>
   header.topbar{display:flex;align-items:center;gap:12px}
   header.topbar h1{flex:1}
   header.topbar .icon-btn{width:38px;height:38px;flex-shrink:0}
-  .live-wrap{max-width:560px;margin:0 auto;padding:24px 16px calc(96px + env(safe-area-inset-bottom))}
+  .live-wrap{max-width:560px;margin:0 auto;padding:18px 16px calc(96px + env(safe-area-inset-bottom))}
   .live-hero{text-align:center;padding:36px 18px}
   .live-ico{width:84px;height:84px;border-radius:28px;margin:0 auto 18px;display:flex;align-items:center;justify-content:center;background:var(--ui-green-soft);color:var(--ui-green)}
   .live-ico svg{width:38px;height:38px}
-  .live-hero h1{font-size:24px;font-weight:800;margin:0 0 8px;color:var(--ui-text)}
+  .live-hero h1{font-size:22px;font-weight:800;margin:0 0 8px;color:var(--ui-text)}
   .live-hero p{font-size:14px;line-height:1.55;color:var(--ui-text-2);margin:0 auto 20px;max-width:400px}
-  .live-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:999px;background:var(--ui-green);color:#fff !important;font-weight:600;font-size:14px;text-decoration:none;margin:4px 6px}
-  .live-btn.alt{background:var(--ui-surface);color:var(--ui-text) !important;border:1px solid var(--ui-border)}
+  .live-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:999px;background:var(--ui-green);color:#fff !important;font-weight:600;font-size:14px;text-decoration:none;margin:4px 6px;border:none;cursor:pointer}
+  .live-btn.alt{background:var(--ui-surface-2);color:var(--ui-text) !important;border:1px solid var(--ui-border)}
   .live-note{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:14px;margin-top:22px;border-radius:18px;background:var(--ui-surface-2);color:var(--ui-text-2);font-size:12.5px;line-height:1.5}
   .live-note svg{width:17px;height:17px;flex-shrink:0;color:var(--ui-green)}
+  .live-card{display:flex;gap:12px;align-items:center;padding:12px;border-radius:18px;background:var(--ui-surface);border:1px solid var(--ui-border);text-decoration:none;color:inherit;margin-bottom:10px}
+  .live-card img{width:54px;height:54px;border-radius:50%;object-fit:cover;background:var(--ui-surface-2)}
+  .live-card .lt{flex:1;min-width:0}
+  .live-card .lt b{display:block;font-size:14px;color:var(--ui-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .live-card .lt span{font-size:12px;color:var(--ui-text-2)}
+  .live-pill{display:inline-flex;align-items:center;gap:5px;background:#fdecec;color:#c0392b;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;border:1px solid rgba(220,38,38,.25)}
+  .stage{position:relative;border-radius:22px;overflow:hidden;background:#050807;aspect-ratio:9/16;max-height:72vh;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;color:#9db8af;font-size:13px}
+  .stage .vids{position:absolute;inset:0}
+  .stage .vids video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+  .stage-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:12px;background:linear-gradient(180deg,rgba(0,0,0,.6),transparent);z-index:3;color:#fff}
+  .stage-top img{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#123}
+  .stage-top .st{flex:1;min-width:0}
+  .stage-top .st b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stage-top .st span{font-size:11px;opacity:.85}
+  .stage-live{display:inline-flex;align-items:center;gap:5px;background:#dc2626;color:#fff;font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:999px}
+  .stage-viewers{background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px}
+  .stage-ph{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px;text-align:center;z-index:2}
+  .sound-btn{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:4;background:rgba(0,0,0,.65);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:9px 16px;font-size:12.5px;font-weight:700;cursor:pointer;display:none}
+  .watch-info{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:18px;padding:14px 16px;font-size:13px;line-height:1.55;color:var(--ui-text-2)}
+  .watch-info b{color:var(--ui-text)}
+  .watch-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
@@ -34,19 +56,11 @@
   <h1><i data-lucide="radio" style="width:18px;height:18px"></i> Live SEN TEW</h1>
 </header>
 
-<main class="live-wrap">
+<main class="live-wrap" id="main">
   <div class="live-hero card">
-    <div class="live-ico"><i data-lucide="video-off"></i></div>
-    <h1>Les lives ne sont pas encore disponibles</h1>
-    <p id="liveMsg">La diffusion vidéo en direct n'est pas activée sur SEN TEW pour le moment. Aucun live n'est en cours.</p>
-    <div>
-      <a class="live-btn" href="boutiques-live.html"><i data-lucide="store" style="width:16px;height:16px"></i> Voir les boutiques</a>
-      <a class="live-btn alt" href="produits.html">Explorer les produits</a>
-    </div>
-    <div class="live-note">
-      <i data-lucide="info"></i>
-      <span>Cette page s'activera automatiquement quand la diffusion en direct sera branchée. En attendant, tu peux découvrir les boutiques vérifiées et leurs produits réels.</span>
-    </div>
+    <div class="live-ico"><i data-lucide="loader"></i></div>
+    <h1>Chargement des lives…</h1>
+    <p>Un instant, nous vérifions les directs en cours.</p>
   </div>
 </main>
 
@@ -57,16 +71,139 @@
   <a href="favoris.html"><i data-lucide="heart"></i><span>Favoris</span></a>
   <a href="profil.html"><i data-lucide="user"></i><span>Compte</span></a>
 </nav>
+
 <script>
 lucide.createIcons();
-/* Aucun live réel branché : état honnête, aucune donnée inventée. */
-(function(){
-  var id=new URLSearchParams(location.search).get('id');
-  if(id){
-    document.getElementById('liveMsg').textContent="Ce live est terminé ou indisponible : la diffusion vidéo en direct n'est pas encore activée sur SEN TEW.";
+try{ cartBadge(); }catch(e){}
+var LIVE_ROOM = null, LIVE_REFRESH = null;
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function main(){ return document.getElementById('main'); }
+
+function renderNotAvailable(){
+  main().innerHTML =
+    '<div class="live-hero card">' +
+      '<div class="live-ico"><i data-lucide="video-off"></i></div>' +
+      '<h1>Les lives ne sont pas encore disponibles</h1>' +
+      '<p id="liveMsg">La diffusion vidéo en direct n\'est pas activée sur SEN TEW pour le moment. Aucun live n\'est en cours.</p>' +
+      '<div><a class="live-btn" href="boutiques-live.html"><i data-lucide="store" style="width:16px;height:16px"></i> Voir les boutiques</a>' +
+      '<a class="live-btn alt" href="produits.html">Explorer les produits</a></div>' +
+      '<div class="live-note"><i data-lucide="info"></i><span>Cette page s\'active automatiquement quand la diffusion en direct est branchée. En attendant, tu peux découvrir les boutiques vérifiées et leurs produits réels.</span></div>' +
+    '</div>';
+  lucide.createIcons();
+}
+
+function renderEnded(reason){
+  main().innerHTML =
+    '<div class="live-hero card">' +
+      '<div class="live-ico"><i data-lucide="video-off"></i></div>' +
+      '<h1>Ce live est terminé</h1>' +
+      '<p>' + esc(reason || 'Le vendeur a terminé sa diffusion. Découvre sa boutique et ses produits.') + '</p>' +
+      '<div><a class="live-btn" href="boutiques-live.html"><i data-lucide="store" style="width:16px;height:16px"></i> Voir les boutiques</a>' +
+      '<a class="live-btn alt" href="index.html">Accueil</a></div>' +
+    '</div>';
+  lucide.createIcons();
+}
+
+function cardHtml(l){
+  var img = l.logo_url ? '<img src="'+esc(l.logo_url)+'" alt="">' : '<img src="assets/icon-192.png" alt="">';
+  return '<a class="live-card" href="live.html?id='+encodeURIComponent(l.id)+'">'+img+
+    '<div class="lt"><b>'+esc(l.shop_name||'Boutique SEN TEW')+'</b><span>'+esc(l.title||'Live en direct')+'</span></div>'+
+    '<span class="live-pill"><i data-lucide="radio" style="width:11px;height:11px"></i> EN DIRECT</span></a>';
+}
+
+function renderList(data){
+  var lives = (data && data.live) ? data.live : [];
+  if (!data || !data.configured) { renderNotAvailable(); return; }
+  var html = '<div class="card" style="padding:16px 16px 6px;margin-bottom:12px">' +
+    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">' +
+    '<b style="font-size:15px;color:var(--ui-text)">Lives en direct</b>' +
+    '<button class="live-btn alt" style="padding:8px 14px;font-size:12px;margin:0" onclick="loadList(true)"><i data-lucide="refresh-cw" style="width:13px;height:13px"></i> Actualiser</button></div>';
+  if (lives.length) {
+    html += lives.map(cardHtml).join('');
+  } else {
+    html += '<div style="padding:18px 6px 16px;text-align:center;color:var(--ui-text-2);font-size:13px;line-height:1.55"><i data-lucide="video-off" style="width:22px;height:22px;display:block;margin:0 auto 8px"></i>Aucun live en cours pour le moment.<br>Reviens un peu plus tard ou découvre les boutiques.</div>';
   }
-  try{ cartBadge(); }catch(e){}
+  html += '<div style="text-align:center;padding:4px 0 10px"><a class="live-btn alt" href="boutiques-live.html"><i data-lucide="store" style="width:15px;height:15px"></i> Voir les boutiques</a></div></div>';
+  main().innerHTML = html;
+  lucide.createIcons();
+}
+
+function loadList(manual){
+  if (manual) { main().innerHTML = '<div class="live-hero card"><div class="live-ico"><i data-lucide="loader"></i></div><h1>Actualisation…</h1></div>'; lucide.createIcons(); }
+  supaRpc('sentew_live_list', {}).then(function(data){ renderList(data || {configured:false}); }).catch(function(){ renderNotAvailable(); });
+  if (LIVE_REFRESH) clearInterval(LIVE_REFRESH);
+  LIVE_REFRESH = setInterval(function(){ supaRpc('sentew_live_list', {}).then(renderList).catch(function(){}); }, 45000);
+}
+
+function watch(id){
+  main().innerHTML =
+    '<div class="stage" id="stage">' +
+      '<div class="stage-top" id="stageTop" style="display:none"><img id="stLogo" src="assets/icon-192.png" alt=""><div class="st"><b id="stShop"></b><span id="stTitle"></span></div><span class="stage-live">● EN DIRECT</span><span class="stage-viewers" id="stView">👁 0</span></div>' +
+      '<div class="vids" id="vids"></div>' +
+      '<div class="stage-ph" id="stagePh"><i data-lucide="loader" style="width:28px;height:28px"></i><span>Connexion au direct…</span></div>' +
+      '<button class="sound-btn" id="soundBtn" onclick="enableSound()">🔊 Activer le son</button>' +
+    '</div>' +
+    '<div class="watch-info" id="watchInfo" style="display:none"><b id="wiShop"></b><div id="wiTitle"></div><div class="watch-actions"><a class="live-btn alt" id="wiShopLink" href="boutiques-live.html" style="padding:10px 16px;font-size:12.5px;margin:0"><i data-lucide="store" style="width:14px;height:14px"></i> Voir la boutique</a><a class="live-btn alt" href="live.html" style="padding:10px 16px;font-size:12.5px;margin:0">Autres lives</a></div></div>';
+  lucide.createIcons();
+  supaRpc('sentew_live_join', { p_session_id: id }).then(function(r){
+    if (!r || !r.ok) {
+      if (r && r.code === 'non_configure') renderNotAvailable();
+      else renderEnded(r && r.message ? r.message : 'Ce live est terminé ou indisponible.');
+      return;
+    }
+    document.getElementById('stShop').textContent = r.shop_name || 'Boutique SEN TEW';
+    document.getElementById('stTitle').textContent = r.title || 'Live en direct';
+    document.getElementById('stLogo').src = r.logo_url || 'assets/icon-192.png';
+    document.getElementById('stageTop').style.display = 'flex';
+    document.getElementById('wiShop').textContent = r.shop_name || 'Boutique SEN TEW';
+    document.getElementById('wiTitle').textContent = r.title || '';
+    if (r.slug) { document.getElementById('wiShopLink').href = 'boutique.html?slug=' + encodeURIComponent(r.slug); document.getElementById('wiShopLink').innerHTML = '<i data-lucide="store" style="width:14px;height:14px"></i> Voir la boutique'; }
+    document.getElementById('watchInfo').style.display = 'block';
+    lucide.createIcons();
+    return SEN_LIVE.connect(r.url, r.token).then(function(res){
+      LIVE_ROOM = res.room;
+      document.getElementById('stagePh').style.display = 'none';
+      var vids = document.getElementById('vids');
+      SEN_LIVE.attachRemote(LIVE_ROOM, vids, function(n){
+        document.getElementById('stView').textContent = '👁 ' + (n > 0 ? n : 0);
+        if (n === 0) { document.getElementById('stagePh').style.display = 'flex'; document.getElementById('stagePh').innerHTML = '<i data-lucide="wifi-off" style="width:28px;height:28px"></i><span>Le vendeur n\'est pas encore visible…</span>'; lucide.createIcons(); }
+        else { document.getElementById('stagePh').style.display = 'none'; }
+      });
+      var sb = document.getElementById('soundBtn');
+      sb.style.display = 'inline-block';
+      if (LIVE_ROOM.on && window.LivekitClient && window.LivekitClient.RoomEvent) {
+        LIVE_ROOM.on(window.LivekitClient.RoomEvent.Disconnected, function(){
+          renderEnded('La connexion au direct s\'est terminée.');
+        });
+        LIVE_ROOM.on(window.LivekitClient.RoomEvent.ParticipantDisconnected, function(){
+          setTimeout(function(){
+            var remaining = (LIVE_ROOM && LIVE_ROOM.remoteParticipants) ? LIVE_ROOM.remoteParticipants.size : 0;
+            if (remaining === 0) renderEnded('Le vendeur a terminé sa diffusion.');
+          }, 1200);
+        });
+      }
+    }).catch(function(e){
+      document.getElementById('stagePh').innerHTML = '<i data-lucide="alert-triangle" style="width:28px;height:28px"></i><span>' + esc(SEN_LIVE.errorText(e)) + '</span>';
+      lucide.createIcons();
+    });
+  }).catch(function(){
+    document.getElementById('stagePh').innerHTML = '<i data-lucide="alert-triangle" style="width:28px;height:28px"></i><span>Connexion impossible pour le moment. Réessaie dans un instant.</span>';
+    lucide.createIcons();
+  });
+}
+
+function enableSound(){
+  try {
+    if (LIVE_ROOM && LIVE_ROOM.startAudio) { LIVE_ROOM.startAudio().then(function(){ var b=document.getElementById('soundBtn'); if (b) b.style.display='none'; }).catch(function(){}); }
+    else { var b=document.getElementById('soundBtn'); if (b) b.style.display='none'; }
+  } catch(e) {}
+}
+
+(function(){
+  var id = new URLSearchParams(location.search).get('id');
+  if (id) watch(id); else loadList(false);
 })();
+window.addEventListener('beforeunload', function(){ try{ if (LIVE_ROOM) LIVE_ROOM.disconnect(); }catch(e){} });
 </script>
 <script src="js/i18n.js"></script>
 </body>

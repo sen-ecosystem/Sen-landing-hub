@@ -134,11 +134,13 @@ lucide.createIcons();
 function refreshAiState(){
   var el=document.getElementById('aiStateTxt'); if(!el) return;
   var has=(typeof stAiHasKey==='function')&&stAiHasKey();
+  var rem=(ST_AI && ST_AI.remaining!=null && has) ? (' Quota restant aujourd\'hui : <b>'+Number(ST_AI.remaining)+'</b>.') : '';
   el.innerHTML = has
-    ? 'Moteur IA <b>activé sur cet appareil</b> : la recherche comprend ta phrase et interroge le catalogue réel SEN TEW.'
-    : 'Aucun moteur IA n\'est configuré sur cet appareil : la <b>recherche réelle dans le catalogue</b> fonctionne (mots-clés, catégories, prix). <a href="config-ia.html" style="font-weight:700">Configurer le moteur IA</a>';
+    ? 'Moteur IA <b>activé</b> : la recherche comprend ta phrase et interroge le catalogue réel SEN TEW.'+rem
+    : 'Le moteur IA n\'est pas activé pour le moment : la <b>recherche réelle dans le catalogue</b> fonctionne (mots-clés, catégories, prix). <a href="config-ia.html" style="font-weight:700">En savoir plus</a>';
 }
 refreshAiState();
+if(typeof stAiRefreshStatus==='function') stAiRefreshStatus().then(refreshAiState);
 /* Lien depuis la barre de recherche de l'accueil : ?q=... relance la recherche */
 (function(){
   var q = new URLSearchParams(location.search).get('q');
@@ -262,7 +264,10 @@ async function smartSearch(){
 
   var parsed = {keywords:[q], category:'', maxPrice:null};
   try{
-    if(typeof stAiSearch==='function' && typeof stAiHasKey==='function' && stAiHasKey()) parsed = await stAiSearch(q);
+    if(typeof stAiSearch==='function'){
+      var _st=await stAiStatus();
+      if(_st && _st.configured) parsed = await stAiSearch(q);
+    }
   }catch(e){}
 
   var rows = (typeof supa==='function') ? await supa('products','is_active=eq.true&limit=100&select=*') : [];
@@ -334,14 +339,20 @@ async function photoSearch(file){
   document.getElementById('resultsGrid').innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#9aa5a0;font-size:13px;padding:30px 10px">📷 Analyse de la photo…</div>';
   window.scrollTo({top:0,behavior:'smooth'});
 
-  if(typeof stAiPhoto!=='function' || (typeof stAiHasKey==='function' && !stAiHasKey())){
-    document.getElementById('resultsGrid').innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--ui-text-2,#6b7280);font-size:13px;padding:30px 10px">📷 Le moteur IA n\'est pas configuré sur cet appareil : l\'analyse de photo est indisponible. <a href="config-ia.html" style="color:var(--ui-green,#0f6b4e);font-weight:700">Configurer le moteur IA</a> ou cherche par mots-clés.</div>';
+  var _stPh = (typeof stAiStatus==='function') ? await stAiStatus() : {configured:false};
+  if(typeof stAiPhotoInfo!=='function' || !_stPh.configured){
+    document.getElementById('resultsGrid').innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--ui-text-2,#6b7280);font-size:13px;padding:30px 10px">📷 Le moteur IA n\'est pas activé pour le moment : l\'analyse de photo est indisponible. <a href="config-ia.html" style="color:var(--ui-green,#0f6b4e);font-weight:700">En savoir plus</a> ou cherche par mots-clés.</div>';
     return;
   }
-  var info = await stAiPhoto(file);
+  var _phRes = await stAiPhotoInfo(file);
+  if(!_phRes.ok){
+    document.getElementById('resultsGrid').innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--ui-text-2,#6b7280);font-size:13px;padding:30px 10px">📷 '+String(_phRes.message||'Impossible d\'identifier cette photo, réessaie avec une image plus nette.').replace(/</g,'&lt;')+'</div>';
+    return;
+  }
+  var info = _phRes.data;
   var q = info ? [info.name, info.category].filter(Boolean).join(' ') : '';
   if(!q){
-    document.getElementById('resultsGrid').innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#9aa5a0;font-size:13px;padding:30px 10px">Impossible d\u2019identifier cette photo, réessaie avec une image plus nette.</div>';
+    document.getElementById('resultsGrid').innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#9aa5a0;font-size:13px;padding:30px 10px">Impossible d\'identifier cette photo, réessaie avec une image plus nette.</div>';
     return;
   }
   document.getElementById('searchInput').value = q;

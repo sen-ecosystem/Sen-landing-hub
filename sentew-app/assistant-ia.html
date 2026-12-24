@@ -149,7 +149,7 @@ async function sendIA(){
       bubble(esc(rep), false);
     } else {
       chat.removeChild(chat.lastChild);
-      bubble('ℹ️ Le moteur de l\'assistant n\'est pas disponible sur cet appareil.', false);
+      bubble('ℹ️ Le moteur de l\'assistant n\'est pas disponible pour le moment.', false);
     }
   }catch(e){
     chat.removeChild(chat.lastChild);
@@ -167,14 +167,16 @@ function refreshAiState(){
   var has=(typeof stAiHasKey==='function')&&stAiHasKey();
   var st=document.getElementById('statusLine');
   var tx=document.getElementById('aiStateTxt');
-  if(st) st.textContent = has ? '● Moteur IA connecté sur cet appareil' : '○ Moteur IA non activé';
+  var rem=(ST_AI && ST_AI.remaining!=null) ? (' · '+Number(ST_AI.remaining)+' demande(s) restante(s) aujourd\'hui') : '';
+  if(st) st.textContent = has ? ('● Moteur IA connecté'+rem) : '○ Moteur IA non activé';
   if(tx) tx.innerHTML = has
-    ? 'Moteur IA activé sur cet appareil : l\'assistant répond à partir du catalogue réel SEN TEW.'
-    : 'Le moteur IA n\'est pas configuré sur cet appareil : l\'assistant donne les informations officielles SEN TEW (livraison, paiement, retours, vendeurs) et cherche dans le catalogue réel, sans inventer de réponse. <a href="config-ia.html" style="font-weight:700;color:var(--ui-green)">Configurer le moteur IA</a>';
+    ? 'Moteur IA activé : l\'assistant répond à partir du catalogue réel SEN TEW.'+(rem?(' Quota restant aujourd\'hui : '+Number(ST_AI.remaining)+'.'):'')
+    : 'Le moteur IA n\'est pas activé pour le moment : l\'assistant donne les informations officielles SEN TEW (livraison, paiement, retours, vendeurs) et cherche dans le catalogue réel, sans inventer de réponse. <a href="config-ia.html" style="font-weight:700;color:var(--ui-green)">En savoir plus</a>';
 }
 document.addEventListener('DOMContentLoaded', function(){
   loadHistory();
   refreshAiState();
+  if(typeof stAiRefreshStatus==='function') stAiRefreshStatus().then(refreshAiState);
 });
 </script>
   <script src="js/i18n.js"></script>

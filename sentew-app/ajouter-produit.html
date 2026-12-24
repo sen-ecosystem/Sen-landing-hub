@@ -335,8 +335,9 @@ document.getElementById('aiBtn').onclick=async function(){
     alert('📸 Ajoute d\'abord une photo de ton produit (zone photos ci-dessus), puis l\'IA analysera la fiche.');
     return;
   }
-  if(typeof stAiHasKey==='function' && !stAiHasKey()){
-    alert('⚙️ L\'IA n\'est pas encore activée sur cet appareil.\n\nVa sur config-ia.html pour coller la clé Gemini (une seule fois).');
+  var _stPhAi = (typeof stAiStatus==='function') ? await stAiStatus() : {configured:false};
+  if(!_stPhAi || !_stPhAi.configured){
+    alert('⚙️ Le moteur IA n\'est pas activé pour le moment.\n\nLa configuration est gérée par l\'équipe SEN TEW dans l\'administration. Tu peux remplir la fiche manuellement.');
     return;
   }
   var btn=this, txtEl=document.getElementById('aiBtnTxt'), old=txtEl.textContent;

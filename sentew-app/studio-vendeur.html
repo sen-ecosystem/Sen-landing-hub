@@ -81,12 +81,21 @@ small.hint{color:#7d968b;font-size:11px;line-height:1.5;display:block;margin-top
 
 <!-- IA -->
 <div id="pIa" style="display:none">
-<div class="card"><h2>✨ STUDIO IA</h2>
-<input type="text" id="iaPrompt" placeholder="Ex : boubou wax doré sur mannequin, fond studio">
-<button class="btn btn-g" id="iaBtn" onclick="genIA()">✨ Générer une image produit</button>
-<small class="hint" id="iaHint">Génère une image produit à partir d'une description. Configure ta clé dans Réglages IA si besoin.</small>
+<div class="card"><h2>✨ FICHE PRODUIT PAR IA</h2>
+<small class="hint" id="iaEtat" style="margin:0 0 10px">Vérification du moteur IA…</small>
+<input type="text" id="iaPrompt" placeholder="Ex : boubou wax brodé pour femme, cérémonie">
+<button class="btn btn-g" id="iaBtn" onclick="genIA()">✨ Proposer titre, description et prix</button>
+<div id="iaMsg" class="msg"></div>
+<div id="iaOut" style="margin-top:12px;background:#0a1f17;border:1px solid #1f4a38;border-radius:12px;padding:12px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;display:none;color:#e8f2ee"></div>
+<button class="btn btn-o" id="iaCopy" style="display:none" onclick="copyIA()">📋 Copier la fiche</button>
+</div>
+<div class="card"><h2>🖼 IMAGE PRODUIT PAR IA</h2>
+<input type="text" id="iaImgPrompt" placeholder="Ex : boubou wax doré sur mannequin, fond studio">
+<button class="btn btn-g" id="iaImgBtn" onclick="genImageIA()">🖼 Générer une image produit</button>
+<small class="hint">La génération d'image consomme davantage de quota que le texte. Touche l'image pour l'enregistrer.</small>
 <div id="iaRes"></div>
-<div id="iaMsg" class="msg"></div></div>
+<div id="iaMsg2" class="msg"></div>
+</div>
 </div>
 <div id="msg" class="msg" style="text-align:center"></div>
 </main>
@@ -133,16 +142,65 @@ TIV=setInterval(function(){var s=Math.floor((Date.now()-T0)/1000);$('timer').tex
 function dlVideo(){if(!VURL)return;var a=document.createElement('a');a.href=VURL;a.download='sentew-video.mp4';a.click();}
 function shareVideo(){var p=selInfo('prodV');var txt=(p?p.name+' — '+Math.round(p.price).toLocaleString('fr-FR')+' F ':'')+'Vidéo SEN TEW : https://www.sen-ecosystem.com/sentew-app/';window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}
 
-/* IA */
-function iaKey(){try{return (typeof stAiKey==='function'?stAiKey():(localStorage.getItem('st_ai_key')||''));}catch(e){return '';}}
-function genIA(){var p=$('iaPrompt').value.trim();if(!p){toast('Décris l\'image à générer',1);return;}var k=iaKey();if(!k){var m=$('iaMsg');m.style.display='block';m.textContent='Moteur IA non configuré sur cet appareil : ouvre config-ia.html, ajoute une clé, puis reviens.';return;}
-var b=$('iaBtn');b.disabled=true;b.textContent='⏳ Génération…';
-fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-preview-image-generation:generateContent?key='+k,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'Professional product photo for e-commerce: '+p+', studio lighting, clean background'}]}],generationConfig:{responseModalities:['IMAGE','TEXT']}})})
-.then(function(r){return r.json();}).then(function(j){b.disabled=false;b.textContent='✨ Générer une image produit';
-var parts=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[];
-var found=false;parts.forEach(function(pt){if(pt.inlineData){found=true;var im=document.createElement('img');im.src='data:'+pt.inlineData.mimeType+';base64,'+pt.inlineData.data;im.onclick=function(){var a=document.createElement('a');a.href=im.src;a.download='sentew-ia.png';a.click();};$('iaRes').appendChild(im);}});
-if(!found){var m=$('iaMsg');m.style.display='block';m.textContent=(j.error&&j.error.message)?('Moteur IA : '+j.error.message):'Aucune image retournée — vérifie la clé ou réessaie plus tard.';}})
-.catch(function(e){b.disabled=false;b.textContent='✨ Générer une image produit';var m=$('iaMsg');m.style.display='block';m.textContent='Erreur réseau du moteur IA';});}
-document.addEventListener('DOMContentLoaded',function(){lucide.createIcons();loadProds();});
+/* IA — moteur géré côté serveur (aucune clé sur l'appareil) */
+function iaShow(id,m,err){var t=$(id);t.textContent=m;t.style.display=m?'block':'none';t.style.color=err?'#ff8a7a':'#f0b429';}
+function refreshIaEtat(){
+  var el=$('iaEtat'); if(!el) return;
+  if(typeof stAiRefreshStatus!=='function'){el.textContent='Moteur IA indisponible sur cette page.';return;}
+  el.textContent='Vérification du moteur IA…';
+  stAiRefreshStatus().then(function(r){
+    if(r && r.configured){
+      el.style.color='#4ade80';
+      el.textContent='✓ Moteur IA activé'+(r.remaining_user!=null?(' — il te reste '+Number(r.remaining_user)+' demande(s) aujourd\'hui.'):'.');
+    } else {
+      el.style.color='#f0b429';
+      el.textContent='Le moteur IA n\'est pas activé pour le moment : la fiche produit et l\'image par IA sont indisponibles.';
+    }
+  });
+}
+function genIA(){
+  var p=$('iaPrompt').value.trim();
+  if(!p){iaShow('iaMsg','Décris ton produit pour commencer.',true);return;}
+  if(typeof stAiStudio!=='function'){iaShow('iaMsg','Le moteur IA de cette page n\'est pas disponible.',true);return;}
+  var b=$('iaBtn'); b.disabled=true; b.textContent='⏳ Rédaction…'; iaShow('iaMsg','',true);
+  stAiStudio(p).then(function(r){
+    b.disabled=false; b.textContent='✨ Proposer titre, description et prix';
+    if(r && r.ok){
+      var out=$('iaOut'); out.textContent=r.text; out.style.display='block';
+      $('iaCopy').style.display='block';
+      iaShow('iaMsg','✓ Proposition prête. Tu peux la copier dans ta fiche produit.',true);
+      refreshIaEtat();
+    } else {
+      iaShow('iaMsg',(r && r.message) || 'Le moteur IA n\'a pas pu répondre. Réessaie dans un instant.',true);
+      refreshIaEtat();
+    }
+  }).catch(function(){ b.disabled=false; b.textContent='✨ Proposer titre, description et prix'; iaShow('iaMsg','Le moteur IA ne répond pas pour le moment.',true); });
+}
+function copyIA(){
+  var out=$('iaOut'); if(!out||!out.textContent) return;
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(out.textContent).then(function(){toast('Fiche copiée ✅');}).catch(function(){}); }
+  else { try{ var r=document.createRange();r.selectNodeContents(out);window.getSelection().removeAllRanges();window.getSelection().addRange(r);document.execCommand('copy');toast('Fiche copiée ✅'); }catch(e){} }
+}
+function genImageIA(){
+  var p=$('iaImgPrompt').value.trim();
+  if(!p){iaShow('iaMsg2','Décris l\'image à générer.',true);return;}
+  if(typeof stAiImage!=='function'){iaShow('iaMsg2','Le moteur IA de cette page n\'est pas disponible.',true);return;}
+  var b=$('iaImgBtn'); b.disabled=true; b.textContent='⏳ Génération…'; iaShow('iaMsg2','',true);
+  stAiImage(p).then(function(r){
+    b.disabled=false; b.textContent='🖼 Générer une image produit';
+    if(r && r.ok && r.image){
+      var im=document.createElement('img'); im.src=r.image; im.alt='Image produit générée';
+      im.style.cssText='width:100%;border-radius:12px;margin-top:10px;cursor:pointer';
+      im.onclick=function(){var a=document.createElement('a');a.href=im.src;a.download='sentew-image-produit.png';a.click();};
+      $('iaRes').appendChild(im);
+      iaShow('iaMsg2','✓ Image générée. Touche l\'image pour l\'enregistrer.',true);
+      refreshIaEtat();
+    } else {
+      iaShow('iaMsg2',(r && r.message) || 'La génération d\'image n\'a pas abouti. Réessaie ou décris autrement.',true);
+      refreshIaEtat();
+    }
+  }).catch(function(){ b.disabled=false; b.textContent='🖼 Générer une image produit'; iaShow('iaMsg2','Le moteur IA ne répond pas pour le moment.',true); });
+}
+document.addEventListener('DOMContentLoaded',function(){lucide.createIcons();loadProds();refreshIaEtat();});
 </script>  <script src="js/i18n.js"></script>
 </body></html>

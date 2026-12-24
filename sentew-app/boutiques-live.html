@@ -41,17 +41,18 @@
 </header>
 
 <main>
-  <div class="live-banner card">
+  <div class="live-banner card" id="liveBanner">
     <i data-lucide="video-off"></i>
     <div>
-      <b>Aucun live en cours pour le moment.</b><br>
-      La diffusion vidéo en direct n'est pas encore activée sur SEN TEW. Découvre ci-dessous les boutiques réelles de la plateforme et leurs produits.
+      <b>Vérification des lives en cours…</b>
     </div>
   </div>
 
+  <div id="liveSection" style="padding:0 16px;max-width:1024px;margin:0 auto"></div>
+
   <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 16px 0;max-width:1024px;margin:0 auto">
     <span class="section-title" style="padding:0;margin:0">Boutiques à découvrir</span>
-    <span class="live-pill"><i data-lucide="radio" style="width:12px;height:12px"></i> Live bientôt disponible</span>
+    <span class="live-pill" id="livePill"><i data-lucide="radio" style="width:12px;height:12px"></i> Live bientôt disponible</span>
   </div>
 
   <div class="shop-grid" id="grid"></div>
@@ -69,6 +70,31 @@
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function fmt(n){return Number(n||0).toLocaleString('fr-FR');}
 lucide.createIcons();
+(function(){
+  var b=document.getElementById('liveBanner'), sec=document.getElementById('liveSection'), pill=document.getElementById('livePill');
+  if (!b || typeof supaRpc!=='function') return;
+  supaRpc('sentew_live_list',{}).then(function(data){
+    var conf=!!(data && data.configured), lives=(data && data.live) ? data.live : [];
+    if (!conf) {
+      b.innerHTML='<i data-lucide="video-off"></i><div><b>Aucun live en cours pour le moment.</b><br>La diffusion vidéo en direct n\'est pas encore activée sur SEN TEW. Découvre ci-dessous les boutiques réelles de la plateforme et leurs produits.</div>';
+      if (pill) pill.innerHTML='<i data-lucide="radio" style="width:12px;height:12px"></i> Live bientôt disponible';
+      lucide.createIcons(); return;
+    }
+    if (pill) pill.innerHTML='<i data-lucide="radio" style="width:12px;height:12px"></i> ' + (lives.length ? (lives.length + ' live' + (lives.length>1?'s':'') + ' en direct') : 'Aucun live en cours');
+    if (lives.length) {
+      b.innerHTML='<i data-lucide="radio" style="color:#dc2626"></i><div><b>'+lives.length+' live'+(lives.length>1?'s':'')+' en direct maintenant.</b><br>Regarde et achète en direct chez les boutiques SEN TEW.</div>';
+      sec.innerHTML=lives.map(function(l){
+        return '<a href="live.html?id='+encodeURIComponent(l.id)+'" style="display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;background:#fff;border:1px solid #e5e7eb;text-decoration:none;color:inherit;margin-bottom:10px;box-shadow:0 2px 8px rgba(15,107,78,.06)">'+
+          '<img src="'+esc(l.logo_url||'assets/icon-192.png')+'" alt="" style="width:48px;height:48px;border-radius:50%;object-fit:cover">'+
+          '<div style="flex:1;min-width:0"><b style="display:block;font-size:13.5px;color:#0a1f17">'+esc(l.shop_name||'Boutique')+'</b><span style="font-size:12px;color:#5b7a70">'+esc(l.title||'Live en direct')+'</span></div>'+
+          '<span style="background:#fdecec;color:#c0392b;font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:999px;white-space:nowrap">● EN DIRECT</span></a>';
+      }).join('');
+    } else {
+      b.innerHTML='<i data-lucide="video-off"></i><div><b>Aucun live en cours pour le moment.</b><br>La diffusion est activée : dès qu\'un vendeur passe en direct, son live apparaît ici.</div>';
+    }
+    lucide.createIcons();
+  }).catch(function(){});
+})();
 getVendors().then(function(vendors){
   var grid=document.getElementById('grid');
   var list=Array.isArray(vendors)?vendors.slice():[];
