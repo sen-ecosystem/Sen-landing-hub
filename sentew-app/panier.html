@@ -254,20 +254,17 @@ body.dark-mode .bottom-nav a.active{color:#4ade80}
 
 <script>
 // ===== GARDE-FOUS (la page ne plante JAMAIS, même si une fonction manque) =====
-if (typeof SPEND_TIERS === 'undefined') { var SPEND_TIERS = [
-  { pts: 100,  label: '−500 F', value: 500 },
-  { pts: 250,  label: '−1 500 F', value: 1500 },
-  { pts: 500,  label: '−3 500 F ou livraison gratuite', value: 3500 },
-  { pts: 1000, label: '−8 000 F', value: 8000 }
-];}
-if (typeof pointsGet !== 'function')   { function pointsGet(){ return parseInt(localStorage.getItem('sentew_points')||'0'); } }
-if (typeof pointsSpend !== 'function') { function pointsSpend(pts,label,value){ var c=pointsGet(); if(c<pts) return null; localStorage.setItem('sentew_points',String(c-pts)); return {discount:value,label:label}; } }
-if (typeof pointsEarn !== 'function')  { function pointsEarn(n,reason){ var c=pointsGet()+n; localStorage.setItem('sentew_points',String(c)); if (typeof toast==='function') toast('+'+n+' points SEN TEW ⭐'); return n; } }
+var SPEND_TIERS = [
+  { pts: 100,  label: '−500 F',   discount: 500 },
+  { pts: 250,  label: '−1 500 F', discount: 1500 },
+  { pts: 500,  label: '−3 500 F', discount: 3500 },
+  { pts: 1000, label: '−8 000 F', discount: 8000 }
+];
 if (typeof pointsForOrder !== 'function'){ function pointsForOrder(t){ return Math.floor(t/1000)*10; } }
 if (typeof getSmartSuggestions !== 'function'){ function getSmartSuggestions(ids){ return getProducts().then(function(r){ return (r||[]).filter(function(x){ return ids.indexOf(x.id)===-1; }).slice(0,8); }); } }
 
-/* Codes promo réels : lus dans la table coupons (aucun code en dur) */
-var COUPONS = [];
+/* Codes promo et points : règles et calculs faits par le serveur (RPC sentew_promo_check et sentew_order_create) */
+var LOYALTY = null;
 var PROMO = null, ZONE = 'Dakar', PAY = 'cash', INST = 1, PTS_USED = null;
 var PAY_ONLINE = { configured: false };
 function loadPayConfig(){
@@ -281,49 +278,51 @@ function loadPayConfig(){
 function onlineReturnUrl(){
   return location.origin + location.pathname.replace(/[^/]*$/, '') + 'paiement-retour.html';
 }
-function couponActive(c){
-  if(!c || !c.code) return false;
-  if(c.is_active === false) return false;
-  if(c.valid_until && new Date(c.valid_until).getTime() < Date.now()) return false;
-  if(c.max_uses && (Number(c.used_count)||0) >= Number(c.max_uses)) return false;
-  return true;
+function itemsKey(){ return cartGet().map(function(i){ return i.id + ':' + i.qty; }).sort().join('|'); }
+function promoFromServer(r){
+  if(!r || r.valid !== true) return null;
+  return { code: r.code, label: r.label || r.code, kind: r.kind, value: r.value,
+           discount: Number(r.discount)||0, free_shipping: !!r.free_shipping,
+           min_order: Number(r.min_order)||0, subtotal: Number(r.subtotal)||0, itemsKey: itemsKey() };
 }
-function couponIsPct(c){
-  var t = String(c && c.type || '').toLowerCase();
-  return t==='pourcentage' || t==='percent' || t==='pct' || t==='%';
+function loadLoyalty(){
+  var tok=(typeof currentSessionToken==='function')?currentSessionToken():'';
+  if(!tok) return Promise.resolve(null);
+  return supaRpc('sentew_loyalty_summary',{p_token:tok}).then(function(r){
+    if(r && r.ok === true) LOYALTY = r;
+    return LOYALTY;
+  }).catch(function(){ return LOYALTY; });
 }
-function couponFreeShipping(c, subtotal){
-  if(!c) return false;
-  if(Number(c.min_order||0) > subtotal) return false;
-  var t = String(c.type||'').toLowerCase();
-  return t==='shipping' || t==='livraison' || t==='livraison_gratuite';
+function loyaltyTiers(){
+  if(LOYALTY && Array.isArray(LOYALTY.tiers) && LOYALTY.tiers.length){
+    return LOYALTY.tiers.map(function(t){ return { pts: Number(t.points), discount: Number(t.discount), label: t.label }; });
+  }
+  return SPEND_TIERS.filter(function(t){ return (LOYALTY ? Number(LOYALTY.points||0) : 0) >= t.pts; });
 }
-function couponDiscount(c, subtotal){
-  if(!c) return 0;
-  if(Number(c.min_order||0) > subtotal) return 0;
-  var v = Number(c.value||0);
-  if(couponIsPct(c)) return Math.min(subtotal, Math.round(subtotal * v / 100));
-  if(String(c.type||'').toLowerCase()==='shipping'||String(c.type||'').toLowerCase()==='livraison') return 0;
-  return Math.min(subtotal, v);
-}
-function couponLabel(c){
-  var t = String(c.type||'').toLowerCase();
-  if(t==='shipping' || t==='livraison' || t==='livraison_gratuite') return 'Livraison offerte';
-  if(couponIsPct(c)) return '-' + Number(c.value||0) + '%';
-  return '-' + fmtPrix(Number(c.value||0)) + ' F';
-}
-function loadCoupons(){
-  if(typeof supa !== 'function') return Promise.resolve([]);
-  return supa('coupons','is_active=eq.true&select=code,value,type,min_order,valid_until,max_uses,used_count,is_active&limit=200').then(function(rows){
-    COUPONS = Array.isArray(rows) ? rows : [];
-    var saved = null;
-    try { saved = localStorage.getItem('sentew_promo'); } catch(e) {}
-    if(saved && !PROMO){
-      var c = COUPONS.filter(function(x){ return String(x.code||'').toUpperCase() === String(saved).toUpperCase(); })[0];
-      if(c && couponActive(c)) PROMO = Object.assign({}, c, { code: c.code, label: couponLabel(c) });
+function loadSavedPromo(){
+  var saved=null; try{ saved=localStorage.getItem('sentew_promo'); }catch(e){}
+  if(!saved) return Promise.resolve();
+  var tok=(typeof currentSessionToken==='function')?currentSessionToken():null;
+  var items=cartGet().map(function(i){ return {id:i.id, qty:i.qty}; });
+  return supaRpc('sentew_promo_check',{p_token:tok,p_code:saved,p_items:items}).then(function(r){
+    var p=promoFromServer(r);
+    if(p){
+      PROMO=p;
+    } else {
+      try{ localStorage.removeItem('sentew_promo'); }catch(e){}
+      if(r && r.error && r.error !== 'session' && (r.message||'').length) toast('Code ' + saved + ' : ' + r.message);
     }
-    return COUPONS;
-  }).catch(function(){ COUPONS = []; return COUPONS; });
+  }).catch(function(){});
+}
+function refreshPromo(){
+  if(!PROMO) return;
+  var tok=(typeof currentSessionToken==='function')?currentSessionToken():null;
+  var items=cartGet().map(function(i){ return {id:i.id, qty:i.qty}; });
+  supaRpc('sentew_promo_check',{p_token:tok,p_code:PROMO.code,p_items:items}).then(function(r){
+    var p=promoFromServer(r);
+    if(p){ PROMO=p; } else { toast((r&&r.message)||'Code promo non applicable'); PROMO=null; try{ localStorage.removeItem('sentew_promo'); }catch(e){} }
+    render();
+  }).catch(function(){});
 }
 
 var TIPS = {
@@ -331,7 +330,7 @@ var TIPS = {
   payment: ['💳 Modes de paiement', '<b>À la livraison</b> — tu paies en espèces à la réception du colis, +1 500 F de garantie remboursable si le colis n\'est pas conforme.<br><br>📱 <b>Mobile money et carte bancaire</b> — le paiement en ligne sera activé prochainement.<br><br>🔒 SEN TEW ne demande et ne stocke aucune donnée bancaire.'],
   installments: ['📅 Payer en 2x ou 3x', '<b>Étale ton paiement !</b><br><br>• <b>2x</b> : moitié aujourd\'hui, reste à 30 jours<br>• <b>3x</b> : un tiers aujourd\'hui, puis 30 et 60 jours<br><br>✅ Sans frais jusqu\'à 100 000 F<br>💳 Carte bancaire obligatoire<br>📦 Expédition dès la 1ère tranche'],
   card: ['💳 Pourquoi la carte pour les tranches ?', 'Le 2x/3x nécessite une <b>carte bancaire</b> pour le prélèvement automatique des échéances.<br><br>🔒 3D Secure : ta banque te confirme par SMS.<br><br>Astuce : les cartes prépayées rechargeables par mobile money marchent parfaitement !'],
-  points: ['⭐ Points SEN TEW', '<b>Chaque 1 000 F dépensés = 10 points.</b><br><br>Échange-les ici même contre des réductions immédiates :<br>• 100 pts → −500 F<br>• 250 pts → −1 500 F<br>• 500 pts → −3 500 F ou livraison gratuite<br>• 1 000 pts → −8 000 F<br><br>🏆 Plus tu commandes, plus ton niveau monte (Teranga → Jaay → Xeweul) et plus tes points comptent double !']
+  points: ['⭐ Points SEN TEW', '<b>Chaque commande livrée donne 10 points par tranche de 1 000 F.</b><br><br>Échange-les ici même contre des réductions immédiates :<br>• 100 pts → −500 F<br>• 250 pts → −1 500 F<br>• 500 pts → −3 500 F<br>• 1 000 pts → −8 000 F<br><br>🏆 Plus tu commandes, plus ton niveau monte (Teranga → Jaay → Xeweul) et plus tes points comptent double ! Le serveur vérifie ton solde et déduit les points au moment de la commande.']
 };
 function showTip(key){
   document.getElementById('tipTitle').textContent = TIPS[key][0];
@@ -349,11 +348,12 @@ function render(){
     lucide.createIcons(); return;
   }
 
+  if (PROMO && PROMO.itemsKey && PROMO.itemsKey !== itemsKey()) { refreshPromo(); }
   var ship = calcShipping(items, ZONE, PAY === 'cash' ? 'cash' : 'online');
   var subtotal = cartTotal();
-  if(PROMO && !ship.free && couponFreeShipping(PROMO, subtotal)){ ship = Object.assign({}, ship, { free:true, fee:0, reason:'Code promo : livraison offerte' }); }
-  var discount = PROMO ? couponDiscount(PROMO, subtotal) : 0;
-  var ptsDiscount = PTS_USED ? PTS_USED.discount : 0;
+  if(PROMO && !ship.free && PROMO.free_shipping){ ship = Object.assign({}, ship, { free:true, fee:0, reason:'Code promo : livraison offerte' }); }
+  var discount = PROMO ? Math.min(Number(PROMO.discount)||0, subtotal) : 0;
+  var ptsDiscount = PTS_USED ? Math.min(Number(PTS_USED.discount)||0, Math.max(0, subtotal - discount)) : 0;
   var total = Math.max(0, subtotal - discount - ptsDiscount + ship.fee + ship.cashFee);
 
   var html = items.map(function(it, i){
@@ -395,23 +395,23 @@ function render(){
   }
   html += '<a class="promo-link" href="bons-promo.html">Voir les bons et codes disponibles ›</a></div>';
 
-  // ===== POINTS FIDÉLITÉ =====
-  var myPts = pointsGet();
-  if (myPts >= 100 || PTS_USED) {
+  // ===== POINTS FIDÉLITÉ (solde et paliers lus sur le serveur) =====
+  var myPts = LOYALTY ? Number(LOYALTY.points||0) : 0;
+  if (LOYALTY || PTS_USED) {
     html += '<div class="bloc"><h2><i data-lucide="coins" style="width:14px"></i> MES POINTS SEN TEW <span style="color:#0f6b4e;margin-left:auto">' + fmtPrix(myPts) + ' pts</span> <span class="h-info" style="margin-left:0" onclick="showTip(\'points\')"><i data-lucide="info" style="width:11px"></i></span></h2>';
     if (PTS_USED) {
-      html += '<div class="promo-ok"><i data-lucide="badge-check" style="width:15px"></i> <span><b>' + PTS_USED.label + '</b> · points utilisés</span><button onclick="PTS_USED=null;render()">Retirer</button></div>';
+      html += '<div class="promo-ok"><i data-lucide="badge-check" style="width:15px"></i> <span><b>' + PTS_USED.label + '</b> · ' + PTS_USED.pts + ' points (débités à la commande)</span><button onclick="PTS_USED=null;render()">Retirer</button></div>';
     } else {
-      var usable = SPEND_TIERS.filter(function(t){ return myPts >= t.pts; });
+      var usable = loyaltyTiers().filter(function(t){ return myPts >= t.pts; });
       if (usable.length) {
         html += usable.map(function(t){
-          return '<div class="pts-opt" onclick="usePoints(' + t.pts + ',' + t.value + ',\'' + t.label.replace(/'/g,"\\'") + '\')">' +
+          return '<div class="pts-opt" onclick="usePoints(' + t.pts + ')">' +
             '<div class="pi"><i data-lucide="coins" style="width:15px"></i></div>' +
             '<div style="flex:1"><b>' + t.label + '</b><span>' + t.pts + ' points</span></div>' +
             '<div class="pay-radio"></div></div>';
         }).join('');
       } else {
-        html += '<div style="font-size:11px;color:#6B7280">Encore ' + fmtPrix(100 - myPts) + ' pts avant ta première réduction (−500 F) 💪</div>';
+        html += '<div style="font-size:11px;color:#6B7280">Encore ' + fmtPrix(Math.max(0, 100 - myPts)) + ' pts avant ta première réduction (−500 F) 💪</div>';
       }
     }
     html += '</div>';
@@ -504,26 +504,31 @@ function setZone(z){ ZONE = z; render(); }
 function setPay(p){ PAY = p; if (p !== 'card') INST = 1; render(); }
 function setInst(n){ INST = n; render(); }
 function applyPromo(){
+  var errEl = document.getElementById('promoErr');
   var code = document.getElementById('promoInput').value.trim().toUpperCase();
   if (!code) return;
-  var c = COUPONS.filter(function(x){ return String(x.code||'').toUpperCase() === code; })[0];
-  if (c && couponActive(c)) {
-    if (Number(c.min_order||0) > cartTotal()) {
-      document.getElementById('promoErr').textContent = '❌ Code valable à partir de ' + fmtPrix(c.min_order) + ' F d\'achat';
-      return;
+  var tok=(typeof currentSessionToken==='function')?currentSessionToken():null;
+  var items=cartGet().map(function(i){ return {id:i.id, qty:i.qty}; });
+  if(errEl){ errEl.textContent='Vérification…'; }
+  supaRpc('sentew_promo_check',{p_token:tok,p_code:code,p_items:items}).then(function(r){
+    var p=promoFromServer(r);
+    if(p){
+      PROMO=p;
+      try{ localStorage.setItem('sentew_promo', p.code); }catch(e){}
+      toast('🎉 Code ' + p.code + ' appliqué !');
+      render();
+    } else if(errEl){
+      errEl.textContent='❌ ' + ((r && r.message) || 'Code invalide ou expiré');
     }
-    PROMO = Object.assign({}, c, { code: c.code, label: couponLabel(c) });
-    try { localStorage.setItem('sentew_promo', c.code); } catch(e) {}
-    toast('🎉 Code ' + c.code + ' appliqué !'); render();
-  } else {
-    document.getElementById('promoErr').textContent = '❌ Code invalide ou expiré';
-  }
+  }).catch(function(){ if(errEl) errEl.textContent='❌ Erreur réseau, réessaie'; });
 }
 function rmPromo(){ PROMO = null; try { localStorage.removeItem('sentew_promo'); } catch(e) {} render(); }
-function usePoints(pts, value, label){
+function usePoints(pts){
   if (PTS_USED) { toast('Un seul avantage points par commande'); return; }
-  var res = pointsSpend(pts, label, value);
-  if (res) { PTS_USED = res; toast('🎉 ' + label + ' appliqué !'); }
+  var t = loyaltyTiers().filter(function(x){ return Number(x.pts) === Number(pts); })[0];
+  if (!t || !LOYALTY || Number(LOYALTY.points||0) < Number(pts)) { toast('❌ Pas assez de points'); return; }
+  PTS_USED = { pts: Number(t.pts), discount: Number(t.discount), label: t.label };
+  toast('🎉 ' + t.label + ' sélectionné — le serveur débitera tes points à la commande');
   render();
 }
 
@@ -544,9 +549,9 @@ function order(){
   PAY = payMethod;
   var ship = calcShipping(items, ZONE, payMethod);
   var subtotal = cartTotal();
-  if(PROMO && !ship.free && couponFreeShipping(PROMO, subtotal)){ ship = Object.assign({}, ship, { free:true, fee:0 }); }
-  var discount = PROMO ? couponDiscount(PROMO, subtotal) : 0;
-  var ptsDiscount = PTS_USED ? PTS_USED.discount : 0;
+  if(PROMO && !ship.free && PROMO.free_shipping){ ship = Object.assign({}, ship, { free:true, fee:0 }); }
+  var discount = PROMO ? Math.min(Number(PROMO.discount)||0, subtotal) : 0;
+  var ptsDiscount = PTS_USED ? Math.min(Number(PTS_USED.discount)||0, Math.max(0, subtotal - discount)) : 0;
   var total = Math.max(0, subtotal - discount - ptsDiscount + ship.fee + ship.cashFee);
   var btn = document.getElementById('btnOrder');
   btn.disabled = true;
@@ -556,10 +561,9 @@ function order(){
     client_id: me.id,
     items: items.map(function(i){ return { id: i.id, name: i.name, price: i.price, qty: i.qty, vendor: i.vendor, slug: i.slug, vendor_id: i.vendor_id || null }; }),
     subtotal: subtotal,
-    discount: discount + ptsDiscount,
-    promo_code: PROMO ? PROMO.code : (PTS_USED ? 'POINTS' : null),
+    promo_code: PROMO ? PROMO.code : null,
+    points_used: PTS_USED ? PTS_USED.pts : 0,
     shipping_fee: ship.fee, cash_fee: ship.cashFee,
-    total: total,
     payment_method: payMethod,
     payment_status: 'pending',
     carrier_id: 'sentew',
@@ -571,12 +575,15 @@ function order(){
   supaRpc('sentew_order_create', { p_token: currentSessionToken(), p_payload: payload }).then(function(res){
     var o = res;
     if (!o || o.code || !o.id) {
+      var msg = (o && o.message) ? ' : ' + o.message : '. Réessaie.';
+      toast('❌ Commande non enregistrée' + msg);
+      if (o && o.error === 'promo') { PROMO = null; try { localStorage.removeItem('sentew_promo'); } catch(e) {} loadLoyalty().then(render); return; }
+      if (o && o.error === 'points') { PTS_USED = null; loadLoyalty().then(render); return; }
       btn.disabled = false;
       btn.innerHTML = 'Réessayer';
-      toast('❌ Commande non enregistrée' + (o && o.message ? ' : ' + o.message : '. Réessaie.'));
       return;
     }
-    pointsEarn(pointsForOrder(total), 'Commande ' + (o.tracking_code || ''), o.id);
+    if (typeof o.loyalty_points === 'number' && LOYALTY) { LOYALTY.points = o.loyalty_points; }
     function showOrderDone(noteHtml, extraBtns){
       cartSave([]);
       document.getElementById('page').innerHTML =
@@ -586,7 +593,7 @@ function order(){
           '<p>' + (payMethod === 'online' ? 'Ta commande est en attente de paiement.' : 'Merci pour ta confiance. Ton colis est en préparation.') + '</p>' +
           '<div class="code">' + (o.tracking_code || o.ref || o.id) + '</div>' +
           (noteHtml || '') +
-          '<p>⭐ <b>+' + fmtPrix(pointsForOrder(total)) + ' points</b> gagnés !<br><br>🏠 Ton <b>code de livraison</b> : <b style="font-size:16px;color:#0f6b4e">' + (o.delivery_code || '----') + '</b><br>Donne-le <b>uniquement</b> au livreur à la remise du colis.</p>' +
+          '<p>⭐ <b>+' + fmtPrix(pointsForOrder(total)) + ' points</b> crédités à la livraison (× ton niveau fidélité)<br><br>🏠 Ton <b>code de livraison</b> : <b style="font-size:16px;color:#0f6b4e">' + (o.delivery_code || '----') + '</b><br>Donne-le <b>uniquement</b> au livreur à la remise du colis.</p>' +
           '<div class="btns">' +
             (extraBtns || '') +
             '<a class="b-green" href="suivi-commande.html?t=' + encodeURIComponent(o.tracking_code || '') + '">Suivre ma commande</a>' +
@@ -614,7 +621,7 @@ function order(){
   });
 }
 
-Promise.all([loadShippingRules(), loadCoupons(), loadPayConfig()]).then(render);
+loadLoyalty().then(loadSavedPromo).then(function(){ return Promise.all([loadShippingRules(), loadPayConfig()]); }).then(render);
 function renderIcons(){ if (window.lucide) lucide.createIcons(); }
 renderIcons();
 window.addEventListener('load', renderIcons);

@@ -97,19 +97,20 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <header class="topbar">
   <button class="icon-btn" onclick="history.back()"><i data-lucide="arrow-left"></i></button>
   <h1><i data-lucide="award"></i> Programme fidélité</h1>
-  <button class="icon-btn" onclick="document.getElementById('tipModal').classList.add('show')"><i data-lucide="info"></i></button>
+  <button class="icon-btn" onclick="document.getElementById('tipModal').classList.add('show')" aria-label="Comment ça marche"><i data-lucide="info"></i></button>
 </header>
 
-<div id="page"></div>
+<div id="page"><div class="empty" style="padding:40px;text-align:center;color:#9aa5a0;font-size:12.5px">Chargement de tes points…</div></div>
 
 <div class="modal" id="tipModal">
   <div class="m-box">
     <h3>💡 Comment marchent les points</h3>
     <p>
-      <b>1. Tu gagnes</b> — Chaque 1 000 F dépensés = 10 points. Les avis, le parrainage et les lives donnent des bonus.<br><br>
-      <b>2. Tu montes de niveau</b> — Teranga 🥉 → Jaay 🥈 (500 pts) → Xeweul 🥇 (1 500 pts). Plus haut = tes points comptent ×1,5 puis ×2 !<br><br>
-      <b>3. Tu dépenses</b> — Au panier, échange tes points contre des réductions immédiates. 100 pts = −500 F.<br><br>
-      <b>⚠️ À savoir</b> — Les points n'expirent jamais tant que tu commandes au moins 1× tous les 6 mois.
+      <b>1. Tu gagnes</b> — À chaque commande <b>livrée</b> : 10 points par tranche de 1 000 F dépensés.<br><br>
+      <b>2. Tu montes de niveau</b> — Teranga 🥉 (0) → Jaay 🥈 (500 pts) → Xeweul 🥇 (1 500 pts). Le multiplicateur s'applique au moment où la commande est livrée : ×1, puis ×1,5, puis ×2.<br><br>
+      <b>3. Tu dépenses</b> — Au panier, échange tes points contre une réduction immédiate. La réduction est calculée et débitée par le serveur au moment de la commande.<br><br>
+      <b>4. Bonus parrainage</b> — 200 points + 500 F de portefeuille quand ton filleul reçoit sa première commande.<br><br>
+      <b>⚠️ À savoir</b> — Si une commande est annulée ou remboursée, les points gagnés sont retirés et les points utilisés te sont restitués.
     </p>
     <button onclick="document.getElementById('tipModal').classList.remove('show')">Compris</button>
   </div>
@@ -125,147 +126,124 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 
 <script>
 var LEVEL_DEFS = [
-  { key:'teranga', name:'Teranga', icon:'🥉', min:0,    mult:'×1',   bg:'#e8f5f0', fg:'#0f6b4e', desc:'Points sur chaque achat' },
-  { key:'jaay',    name:'Jaay',    icon:'🥈', min:500,  mult:'×1,5', bg:'#f1f5f9', fg:'#475569', desc:'Points ×1,5 · Ventes flash 1h avant' },
-  { key:'xeweul',  name:'Xeweul',  icon:'🥇', min:1500, mult:'×2',   bg:'#fef3c7', fg:'#92400e', desc:'Points ×2 · Livraison gratuite Dakar · Support prioritaire' }
+  { key:'teranga', name:'Teranga', icon:'🥉', min:0,    mult:'×1',   multN:1,   bg:'#e8f5f0', fg:'#0f6b4e', desc:'Points sur chaque achat' },
+  { key:'jaay',    name:'Jaay',    icon:'🥈', min:500,  mult:'×1,5', multN:1.5, bg:'#f1f5f9', fg:'#475569', desc:'Points ×1,5 sur chaque commande livrée' },
+  { key:'xeweul',  name:'Xeweul',  icon:'🥇', min:1500, mult:'×2',   multN:2,   bg:'#fef3c7', fg:'#92400e', desc:'Points ×2 sur chaque commande livrée' }
 ];
 var EARN = [
-  { icon:'shopping-bag', bg:'#e8f5f0', fg:'#0f6b4e', t:'Chaque commande',        d:'10 points par tranche de 1 000 F', p:'+10/1000F' },
-  { icon:'star',         bg:'#fef3c7', fg:'#b45309', t:'Laisser un avis',        d:'Après une livraison confirmée',    p:'+25 pts' },
-  { icon:'camera',       bg:'#fce7f3', fg:'#db2777', t:'Avis avec photo',        d:'La preuve visuelle aide tout le monde', p:'+50 pts' },
-  { icon:'users',        bg:'#ede9fe', fg:'#6d28d9', t:'Parrainer un ami',       d:'À sa 1ère commande livrée',        p:'+200 pts' },
-  { icon:'radio',        bg:'#fee2e2', fg:'#dc2626', t:'Commander pendant un live', d:'Bonus live shopping',           p:'+15 pts' }
+  { icon:'shopping-bag', bg:'#e8f5f0', fg:'#0f6b4e', t:'Chaque commande livrée', d:'10 points par tranche de 1 000 F, × multiplicateur de niveau', p:'+10/1000F' },
+  { icon:'users',        bg:'#ede9fe', fg:'#6d28d9', t:'Parrainer un ami',       d:'À la 1ère commande livrée de ton filleul : 200 pts + 500 F portefeuille', p:'+200 pts' },
+  { icon:'award',        bg:'#fef3c7', fg:'#b45309', t:'Monter de niveau',       d:'Jaay dès 500 pts (×1,5) · Xeweul dès 1 500 pts (×2)', p:'×1,5 / ×2' }
 ];
+var DATA = null;
+
+function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 
 function render(){
-  var pts = pointsGet();
-  var lvl = pointsLevel(pts);
-  var lvlKey = pts >= 1500 ? 'xeweul' : pts >= 500 ? 'jaay' : 'teranga';
-  var curDef = LEVEL_DEFS.find(function(l){ return l.key === lvlKey; });
-  var nextDef = LEVEL_DEFS[LEVEL_DEFS.indexOf(curDef) + 1];
+  var page=document.getElementById('page');
+  if(!DATA || DATA.ok!==true){
+    var msg=(DATA && DATA.message) ? DATA.message : 'Connecte-toi pour voir tes points fidélité.';
+    page.innerHTML='<div style="margin:20px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:16px;font-size:13px;color:#92400e;line-height:1.6">'+esc(msg)+
+      '<div style="margin-top:12px"><a href="login.html?next=fidelite.html" style="display:inline-block;background:#0f6b4e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:800;text-decoration:none;font-size:12.5px">Se connecter</a></div></div>';
+    if(window.lucide) lucide.createIcons();
+    return;
+  }
+  var pts=Number(DATA.points)||0;
+  var lvl=DATA.level||{key:'teranga',label:'Teranga',mult:1,next_min:500};
+  var lvlKey=lvl.key||'teranga';
+  var curDef=LEVEL_DEFS.filter(function(l){ return l.key===lvlKey; })[0]||LEVEL_DEFS[0];
+  var nextDef=LEVEL_DEFS[LEVEL_DEFS.indexOf(curDef)+1];
+  var tiers=Array.isArray(DATA.tiers)?DATA.tiers:[];
+  var events=Array.isArray(DATA.events)?DATA.events:[];
 
-  var html =
-  // ===== Carte membre =====
-  '<div class="member ' + lvlKey + '">' +
-    '<span class="lvl-badge">' + curDef.icon + ' Niveau ' + curDef.name + '</span>' +
-    '<div class="pts">' + fmtPrix(pts) + '</div>' +
-    '<div class="pts-lab">points SEN TEW · multiplicateur ' + curDef.mult + '</div>' +
-    '<div class="perks"><i data-lucide="sparkles" style="width:13px"></i> ' + curDef.desc + '</div>' +
+  var html=
+  '<div class="member '+lvlKey+'">'+
+    '<span class="lvl-badge">'+curDef.icon+' Niveau '+esc(curDef.name)+'</span>'+
+    '<div class="pts">'+fmtPrix(pts)+'</div>'+
+    '<div class="pts-lab">points SEN TEW · multiplicateur '+curDef.mult+'</div>'+
+    '<div class="perks"><i data-lucide="sparkles" style="width:13px"></i> '+curDef.desc+'</div>'+
     (nextDef ?
-      '<div class="next-box"><div class="nb-txt"><span>Encore <b>' + fmtPrix(nextDef.min - pts) + ' pts</b> pour ' + nextDef.icon + ' ' + nextDef.name + '</span><span>' + Math.round(pts / nextDef.min * 100) + '%</span></div>' +
-      '<div class="next-track"><div class="next-fill" style="width:' + Math.min(100, Math.round(pts / nextDef.min * 100)) + '%"></div></div></div>'
-    : '<div class="next-box"><div class="nb-txt">🏆 Niveau maximum atteint — bravo !</div></div>') +
-  '</div>' +
+      '<div class="next-box"><div class="nb-txt"><span>Encore <b>'+fmtPrix(Math.max(0,nextDef.min-pts))+' pts</b> pour '+nextDef.icon+' '+nextDef.name+'</span><span>'+Math.min(100,Math.round(pts/nextDef.min*100))+'%</span></div>'+
+      '<div class="next-track"><div class="next-fill" style="width:'+Math.min(100,Math.round(pts/nextDef.min*100))+'%"></div></div></div>'
+    : '<div class="next-box"><div class="nb-txt">🏆 Niveau maximum atteint — bravo !</div></div>')+
+  '</div>'+
 
-  // ===== Valeur =====
-  '<div class="value-strip">' +
-    '<div class="value-card"><b>' + fmtPrix(Math.floor(pts / 100) * 500) + ' F</b><span>Valeur de tes points</span></div>' +
-    '<div class="value-card"><b>100 pts</b><span>= −500 F</span></div>' +
-    '<div class="value-card"><b>10 pts</b><span>par 1 000 F</span></div>' +
-  '</div>' +
+  '<div class="value-strip">'+
+    '<div class="value-card"><b>'+fmtPrix(Number(DATA.value_fcfa)||0)+' F</b><span>Valeur de tes points</span></div>'+
+    '<div class="value-card"><b>100 pts</b><span>= −500 F</span></div>'+
+    '<div class="value-card"><b>10 pts</b><span>par 1 000 F livrés</span></div>'+
+  '</div>'+
 
-  // ===== Niveaux =====
-  '<div class="sec-title"><i data-lucide="layers" style="width:14px"></i> NIVEAUX DU PROGRAMME</div>' +
-  '<div class="levels">' +
+  '<div class="sec-title"><i data-lucide="layers" style="width:14px"></i> NIVEAUX DU PROGRAMME</div>'+
+  '<div class="levels">'+
     LEVEL_DEFS.map(function(l){
-      var isCur = l.key === lvlKey;
-      var locked = pts < l.min;
-      return '<div class="level' + (isCur ? ' current' : '') + (locked ? ' locked' : '') + '">' +
-        (isCur ? '<span class="cur-tag">ACTUEL</span>' : '') +
-        '<div class="li" style="background:' + l.bg + '">' + l.icon + '</div>' +
-        '<b>' + l.name + '</b>' +
-        '<div class="ln">' + (locked ? 'Dès ' + fmtPrix(l.min) + ' pts' : l.desc) + '</div>' +
-        '<span class="mult">' + l.mult + '</span></div>';
-    }).join('') +
-  '</div>' +
+      var isCur=l.key===lvlKey, locked=pts<l.min;
+      return '<div class="level'+(isCur?' current':'')+(locked?' locked':'')+'">'+
+        (isCur?'<span class="cur-tag">ACTUEL</span>':'')+
+        '<div class="li" style="background:'+l.bg+'">'+l.icon+'</div>'+
+        '<b>'+l.name+'</b>'+
+        '<div class="ln">'+(locked?'Dès '+fmtPrix(l.min)+' pts':l.desc)+'</div>'+
+        '<span class="mult">'+l.mult+'</span></div>';
+    }).join('')+
+  '</div>'+
 
-  // ===== Gagner =====
-  '<div class="sec-title"><i data-lucide="trending-up" style="width:14px"></i> COMMENT GAGNER DES POINTS</div>' +
+  '<div class="sec-title"><i data-lucide="trending-up" style="width:14px"></i> COMMENT GAGNER DES POINTS</div>'+
   EARN.map(function(e){
-    return '<div class="earn-item"><div class="ei" style="background:' + e.bg + ';color:' + e.fg + '"><i data-lucide="' + e.icon + '" style="width:18px"></i></div>' +
-      '<div style="flex:1;min-width:0"><b>' + e.t + '</b><small>' + e.d + '</small></div>' +
-      '<span class="ep">' + e.p + '</span></div>';
-  }).join('') +
+    return '<div class="earn-item"><div class="ei" style="background:'+e.bg+';color:'+e.fg+'"><i data-lucide="'+e.icon+'" style="width:18px"></i></div>'+
+      '<div style="flex:1;min-width:0"><b>'+e.t+'</b><small>'+e.d+'</small></div>'+
+      '<span class="ep">'+e.p+'</span></div>';
+  }).join('')+
 
-  // ===== Utiliser =====
-  '<div class="sec-title"><i data-lucide="coins" style="width:14px"></i> UTILISER MES POINTS</div>' +
-  SPEND_TIERS.map(function(t){
-    var ok = pts >= t.pts;
-    return '<div class="spend-item"><div class="si"><i data-lucide="ticket" style="width:17px"></i></div>' +
-      '<div style="flex:1;min-width:0"><b>' + t.label + '</b><small>' + t.pts + ' points</small></div>' +
+  '<div class="sec-title"><i data-lucide="coins" style="width:14px"></i> UTILISER MES POINTS AU PANIER</div>'+
+  tiers.map(function(t){
+    var ok=!!t.usable;
+    return '<div class="spend-item"><div class="si"><i data-lucide="ticket" style="width:17px"></i></div>'+
+      '<div style="flex:1;min-width:0"><b>'+esc(t.label)+'</b><small>'+fmtPrix(t.points)+' points</small></div>'+
       (ok
-        ? '<button class="btn-use" onclick="useTier(' + t.pts + ')">Utiliser</button>'
-        : '<button class="btn-lock" disabled>Il te manque ' + fmtPrix(t.pts - pts) + '</button>') +
+        ? '<button class="btn-use" onclick="useTier('+Number(t.points)+')">Utiliser</button>'
+        : '<button class="btn-lock" disabled>Il te manque '+fmtPrix(Number(t.points)-pts)+'</button>')+
     '</div>';
-  }).join('') +
+  }).join('')+
 
-  // ===== Historique =====
-  '<div class="sec-title"><i data-lucide="history" style="width:14px"></i> HISTORIQUE</div>' +
-  '<div id="hist"></div>' +
+  '<div class="sec-title"><i data-lucide="history" style="width:14px"></i> HISTORIQUE</div>'+
+  '<div id="hist">'+
+    (events.length ? events.map(function(e){
+      var gain=(Number(e.points)||0)>=0;
+      var d=e.created_at?new Date(e.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'';
+      return '<div class="hist-item"><div class="hi '+(gain?'gain':'spend')+'"><i data-lucide="'+(gain?'arrow-down-left':'arrow-up-right')+'" style="width:15px"></i></div>'+
+        '<div style="flex:1;min-width:0"><b>'+esc(e.reason||'Points')+'</b><small>'+d+'</small></div>'+
+        '<span class="hp '+(gain?'gain':'spend')+'">'+(gain?'+':'−')+fmtPrix(Math.abs(Number(e.points)||0))+' pts</span></div>';
+    }).join('') : '<div class="empty">Tes gains et dépenses de points apparaîtront ici.</div>')+
+  '</div>'+
 
-  // Astuce
-  '<div class="tip" onclick="document.getElementById(\'tipModal\').classList.add(\'show\')"><i data-lucide="info"></i><span><b>Le secret</b> — vise Jaay (500 pts) : tes points compteront ×1,5. Une commande de 20 000 F = 300 pts d\'un coup ! Touche pour tout comprendre.</span></div>';
+  '<div class="tip" onclick="document.getElementById(\'tipModal\').classList.add(\'show\')"><i data-lucide="info"></i><span><b>Le secret</b> — vise Jaay (500 pts) : tes points compteront ×1,5 à chaque commande livrée. Touche pour tout comprendre.</span></div>';
 
-  document.getElementById('page').innerHTML = html;
-
-  // Historique réel
-  var log = pointsLog();
-  document.getElementById('hist').innerHTML = log.length ? log.map(function(e){
-    var gain = e.type === 'gain';
-    var d = new Date(e.at).toLocaleDateString('fr-FR', {day:'numeric', month:'short'});
-    return '<div class="hist-item"><div class="hi ' + e.type + '"><i data-lucide="' + (gain ? 'arrow-down-left' : 'arrow-up-right') + '" style="width:15px"></i></div>' +
-      '<div style="flex:1;min-width:0"><b>' + e.reason + '</b><small>' + d + '</small></div>' +
-      '<span class="hp ' + e.type + '">' + (gain ? '+' : '−') + fmtPrix(e.points) + ' pts</span></div>';
-  }).join('') : '<div class="empty">Tes gains et dépenses de points apparaîtront ici.</div>';
-
-  lucide.createIcons();
+  page.innerHTML=html;
+  if(window.lucide) lucide.createIcons();
 }
 
 function useTier(pts){
-  toast('⭐ Tes points sont prêts ! Va au panier et choisis ta réduction dans « Mes points ».');
-  setTimeout(function(){ location.href = 'panier.html'; }, 900);
+  toast('⭐ Choisis ta réduction dans « Mes points » au panier : elle est calculée et débitée par le serveur.');
+  setTimeout(function(){ location.href='panier.html'; }, 900);
 }
 
-
-
-render();
+async function loadLoyalty(){
+  var tok=(typeof currentSessionToken==='function')?currentSessionToken():'';
+  if(!tok){ DATA={ok:false,message:'Connecte-toi pour voir tes points fidélité.'}; render(); return; }
+  try{
+    DATA=await supaRpc('sentew_loyalty_summary',{p_token:tok});
+  }catch(e){ DATA={ok:false,message:'Points indisponibles pour le moment.'}; }
+  render();
+}
+document.addEventListener('DOMContentLoaded', function(){
+  loadLoyalty();
+  if(typeof cartBadge==='function') cartBadge();
+});
 function renderIcons(){ if (window.lucide) lucide.createIcons(); }
-renderIcons();
 window.addEventListener('load', renderIcons);
 setTimeout(renderIcons, 600);
-cartBadge();
-</script>
-<script>
-// ===== Branchement solde réel Supabase (loyalty_points) =====
-(function(){
-  var SUPA_URL='https://tjqkruhwmjzgfvtouqza.supabase.co';
-  var SUPA_KEY='sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j';
-  var u=null;
-  try{u=JSON.parse(sessionStorage.getItem('sentew_user')||localStorage.getItem('sentew_user'));}catch(e){}
-  if(!u||!u.email) return; // visiteur non connecté : on garde l'affichage local
-
-  supaRpc('sentew_loyalty_balance',{p_token:currentSessionToken()})
-  .then(function(pts){
-    if(typeof pts!=='number') return;
-    var fmt=function(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');};
-    // Solde réel affiché sur la carte membre
-    var el=document.querySelector('.member .pts');
-    if(el) el.textContent=fmt(pts);
-    // Niveau recalculé selon le vrai solde (Teranga 0 / Jaay 500 / Xeweul 2000)
-    var card=document.querySelector('.member');
-    if(card){
-      card.classList.remove('teranga','jaay','xeweul');
-      if(pts>=2000) card.classList.add('xeweul');
-      else if(pts>=500) card.classList.add('jaay');
-      else card.classList.add('teranga');
-    }
-    var badge=document.querySelector('.member .lvl-badge');
-    if(badge) badge.textContent = pts>=2000 ? '🖤 Xeweul — points ×2' : pts>=500 ? '⚪ Jaay — points ×1,5' : '💚 Teranga — points ×1';
-  })
-  .catch(function(){ /* hors ligne : affichage local conservé */ });
-})();
 </script>
 <script src="js/dark-mode.js"></script>
-  <script src="js/i18n.js"></script> 
+<script src="js/i18n.js"></script>
 </body>
 </html>

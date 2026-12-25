@@ -132,67 +132,41 @@ html[data-theme="dark"] .promo-code-title .copy-btn{background:#232a33;color:#e8
 </header>
 
 <div class="tabs">
-  <button class="tab active" onclick="showTab('bons',this)"><i data-lucide="gift"></i>Bons cadeaux</button>
-  <button class="tab" onclick="showTab('promo',this)"><i data-lucide="tag"></i>Codes promo</button>
-  <button class="tab" onclick="showTab('coupons',this)"><i data-lucide="ticket"></i>Coupons</button>
-</div>
-
-<!-- BONS CADEAUX -->
-<div class="section" id="bons">
-  <div id="myGifts"></div>
-  <div class="section-title"><i data-lucide="gift"></i> <span id="giftTitle">VOS BONS CADEAUX</span></div>
-
-  
-
-  
-
-  <div class="offer-block">
-    <div class="offer-title"><i data-lucide="gift"></i> Offrir un bon cadeau</div>
-    <div class="amount-picker">
-      <div class="amount-btn"><span class="val">5 000</span><small>FCFA</small></div>
-      <div class="amount-btn"><span class="val">10 000</span><small>FCFA</small></div>
-      <div class="amount-btn"><span class="val">25 000</span><small>FCFA</small></div>
-      <div class="amount-btn active"><span class="val">50 000</span><small>FCFA</small></div>
-      <div class="amount-btn"><span class="val">100 000</span><small>FCFA</small></div>
-    </div>
-    <button class="buy-gift-btn" onclick="buyGift()"><i data-lucide="shopping-bag"></i> Acheter une carte cadeau →</button>
-  </div>
+  <button class="tab active" onclick="showTab('promo',this)"><i data-lucide="tag"></i>Codes promo</button>
+  <button class="tab" onclick="showTab('points',this)"><i data-lucide="award"></i>Mes points</button>
+  <button class="tab" onclick="showTab('bons',this)"><i data-lucide="gift"></i>Bons cadeaux</button>
 </div>
 
 <!-- CODES PROMO -->
-<div class="section" id="promo" style="display:none">
-  <div id="promoList"></div>
+<div class="section" id="promo">
+  <div id="promoList"><p style="color:#666;font-size:13px">Chargement des codes…</p></div>
   <div class="section-title"><i data-lucide="tag"></i> <span id="promoTitle">CODES ACTIFS</span></div>
-
-  
-
-  
-
-  
-
   <div class="add-code">
     <label><i data-lucide="plus-circle"></i> Ajouter un code promo</label>
     <div class="add-code-row">
-      <input placeholder="Entrez votre code..." id="newCode">
-      <button class="add-btn" onclick="addCode()"><i data-lucide="plus"></i> Ajouter</button>
+      <input placeholder="Entrez votre code..." id="newCode" maxlength="20" autocomplete="off">
+      <button class="add-btn" onclick="addCode()"><i data-lucide="plus"></i> Vérifier</button>
     </div>
+    <p id="codeMsg" style="font-size:12px;font-weight:700;margin:8px 0 0;min-height:16px"></p>
   </div>
 </div>
 
-<!-- COUPONS (cliquables vers la boutique) -->
-<div class="section" id="coupons" style="display:none">
-  <div class="section-title"><i data-lucide="ticket"></i> <span id="couponTitle">Vos coupons</span></div>
-  <div id="couponList"></div>
+<!-- MES POINTS -->
+<div class="section" id="points" style="display:none">
+  <div class="section-title"><i data-lucide="award"></i> <span>Mes points fidélité</span></div>
+  <div id="pointsBox"><p style="color:#666;font-size:13px">Chargement…</p></div>
+  <button class="parrain-btn" onclick="location.href='fidelite.html'"><i data-lucide="award"></i> Voir mon programme fidélité</button>
+</div>
 
-  
-
-  
-
-  
-
-  
-
-  <button class="parrain-btn" onclick="location.href='parrainage.html'"><i data-lucide="users"></i> Parrainer un ami (+2000 FCFA)</button>
+<!-- BONS CADEAUX -->
+<div class="section" id="bons" style="display:none">
+  <div class="section-title"><i data-lucide="gift"></i> <span id="giftTitle">BON CADEAU</span></div>
+  <div class="offer-block">
+    <div class="offer-title"><i data-lucide="gift"></i> Offrir un bon cadeau</div>
+    <p style="font-size:12px;color:#666;line-height:1.6;margin:0">L'achat de cartes cadeaux n'est pas encore ouvert. En attendant, tu peux utiliser ou créer des codes promo dans l'onglet « Codes promo ».</p>
+    <button class="buy-gift-btn" type="button" disabled style="opacity:.55;cursor:not-allowed"><i data-lucide="clock"></i> Bientôt disponible</button>
+  </div>
+  <button class="parrain-btn" onclick="location.href='parrainage.html'"><i data-lucide="users"></i> Parrainer un ami (500 F + 200 pts)</button>
 </div>
 
 <nav class="bottom-nav">
@@ -203,82 +177,98 @@ html[data-theme="dark"] .promo-code-title .copy-btn{background:#232a33;color:#e8
   <button class="nav-item active" onclick="location.href='profil.html'"><i data-lucide="user"></i>Compte</button>
 </nav>
 
+<script src="js/supabase.js"></script>
 <script src="js/dark-mode.js"></script>
 <script>
 lucide.createIcons();
-const SUPA_URL="https://tjqkruhwmjzgfvtouqza.supabase.co",SUPA_KEY="sb_publishable_XCdjFFvg7Wys68uFf4Bs5A_5XHpDz9j";
-const H={"apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY,"Content-Type":"application/json"};
-async function sbGet(t,q){const r=await fetch(SUPA_URL+"/rest/v1/"+t+"?"+q,{headers:H});return r.ok?await r.json():[];}
-function getEmail(){try{const u=JSON.parse(localStorage.getItem("sentew_user")||sessionStorage.getItem("sentew_user")||"{}");return u.email||"";}catch(e){return localStorage.getItem("sentew_email")||"";}}
-function showTab(id,btn){['bons','promo','coupons'].forEach(function(t){document.getElementById(t).style.display='none';});document.getElementById(id).style.display='block';document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active');});btn.classList.add('active');lucide.createIcons();}
-function toast(m){const t=document.createElement("div");t.textContent=m;t.style.cssText="position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#0f6b4e;color:#fff;padding:12px 20px;border-radius:12px;z-index:9999;font-weight:700;font-size:13px;max-width:88%";document.body.appendChild(t);setTimeout(()=>t.remove(),3000);}
-function copyCode(c){if(navigator.clipboard){navigator.clipboard.writeText(c);}toast('Code « '+c+' » copié');}
-function copyCodeSilent(c){if(navigator.clipboard){navigator.clipboard.writeText(c);}}
-
-async function loadGifts(){
-  const em=getEmail(),box=document.getElementById("myGifts");
-  if(!em){box.innerHTML='';return;}
-  const g=await sbGet("gift_cards","select=*&owner_email=eq."+encodeURIComponent(em)+"&status=eq.active&order=created_at.desc");
-  if(!g.length){box.innerHTML='';return;}
-  var gt=document.getElementById("giftTitle");if(gt)gt.textContent="VOS BONS CADEAUX ("+g.length+")";box.innerHTML='<div class="section-title"><i data-lucide="gift"></i> Mes cartes cadeaux</div>'+g.map(x=>
-   '<div class="gift-card" style="background:linear-gradient(135deg,#0f6b4e,#0a4d38);border-radius:16px;padding:18px;margin-bottom:12px;color:#fff"><div style="font-size:13px;opacity:.85">Carte cadeau</div><div class="gift-amount">'+(+x.amount).toLocaleString("fr-FR")+' FCFA</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><strong>'+x.code+'</strong><button class="copy-btn" onclick="copyCode(\''+x.code+'\')"><i data-lucide="copy"></i> Copier</button></div></div>').join("");
-  if(window.lucide)lucide.createIcons();
+function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function showTab(id,btn){
+  ['promo','points','bons'].forEach(function(t){ var el=document.getElementById(t); if(el) el.style.display=(t===id?'block':'none'); });
+  document.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
+  if(btn) btn.classList.add('active');
+  if(window.lucide) lucide.createIcons();
 }
-
+function toast(m){
+  var t=document.createElement('div'); t.textContent=m;
+  t.style.cssText='position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#0f6b4e;color:#fff;padding:12px 20px;border-radius:12px;z-index:9999;font-weight:700;font-size:13px;max-width:88%;text-align:center';
+  document.body.appendChild(t); setTimeout(function(){t.remove();},3000);
+}
+function copyCode(c){ if(navigator.clipboard){ navigator.clipboard.writeText(c).catch(function(){}); } toast('Code « '+c+' » copié'); }
+function kindLabel(kind, value){
+  if(kind==='pourcentage') return '-' + Number(value||0) + '%';
+  if(kind==='livraison') return 'LIVRAISON OFFERTE';
+  return '-' + Number(value||0).toLocaleString('fr-FR') + ' F';
+}
+function kindText(p){
+  if(p.kind==='pourcentage') return 'Réduction de ' + Number(p.value||0) + '% sur ta commande';
+  if(p.kind==='livraison') return 'Livraison offerte';
+  return 'Réduction de ' + Number(p.value||0).toLocaleString('fr-FR') + ' F';
+}
+function usePromo(code){
+  try{ localStorage.setItem('sentew_promo', code); }catch(e){}
+  toast('Code « '+code+' » prêt : applique-le au panier.');
+  setTimeout(function(){ location.href='panier.html'; }, 900);
+}
 async function loadPromos(){
-  const box=document.getElementById("promoList");
-  const p=await sbGet("promo_codes","select=*&active=eq.true&order=created_at.desc");
-  const now=Date.now();
-  const active=(p||[]).filter(function(x){return !x.expires_at || new Date(x.expires_at).getTime()>now;});
-  if(!active.length){box.innerHTML='<p style="color:#666;font-size:13px">Aucun code promo actif pour le moment. Revenez bientôt !</p>';return;}
-  var pt=document.getElementById("promoTitle");if(pt)pt.textContent="CODES ACTIFS ("+active.length+")";
+  var box=document.getElementById('promoList'), ti=document.getElementById('promoTitle');
+  var p=await supaRpc('sentew_promos_public',{});
+  var active=Array.isArray(p)?p:[];
+  if(!active.length){
+    box.innerHTML='<p style="color:#666;font-size:13px">Aucun code promo actif pour le moment. Reviens bientôt !</p>';
+    return;
+  }
+  ti.textContent='CODES ACTIFS ('+active.length+')';
   box.innerHTML=active.map(function(x){
-    const b=String(x.benefit||'');
-    const off=b.indexOf('premium')===0?'PREMIUM':(Number(x.value)>0?('-'+Number(x.value).toLocaleString("fr-FR")+' F'):'AVANTAGE');
-    const desc=b.indexOf('premium')===0?('Abonnement vendeur premium'+(b.replace('premium','')?' ('+b.replace('premium','').trim()+')':'')):('Avantage '+(b||'promo'));
-    const valid=x.expires_at?('Valable jusqu\'au '+new Date(x.expires_at).toLocaleDateString("fr-FR")):'Valable illimité';
-    return '<div class="promo-item"><div class="promo-info"><div class="promo-code-title">'+x.code+' <button class="copy-btn" onclick="copyCode(\''+x.code+'\')"><i data-lucide="copy"></i></button></div><div class="promo-desc">'+desc+'</div><div class="promo-valid"><i data-lucide="calendar"></i> '+valid+'</div></div><div class="promo-right"><div class="promo-reduc">'+off+'</div><button class="use-btn" onclick="usePromo(\''+x.code+'\')"><i data-lucide="check"></i> Utiliser</button></div></div>';
-  }).join("");
-  if(window.lucide)lucide.createIcons();
+    var valid=x.expires_at?('Valable jusqu\'au '+new Date(x.expires_at).toLocaleDateString('fr-FR')):'Valable illimité';
+    var scope=x.scope==='boutique'&&x.shop_name?(' · Boutique '+esc(x.shop_name)):'';
+    var min=Number(x.min_order||0)>0?(' · dès '+Number(x.min_order).toLocaleString('fr-FR')+' F d\'achat'):'';
+    var desc=esc(x.label||kindText(x));
+    if(x.label && x.label!==x.code) desc+=' — '+esc(kindText(x));
+    return '<div class="promo-item"><div class="promo-info"><div class="promo-code-title">'+esc(x.code)+' <button class="copy-btn" onclick="copyCode(\''+esc(x.code)+'\')"><i data-lucide="copy"></i></button></div>'+
+      '<div class="promo-desc">'+desc+'</div>'+
+      '<div class="promo-valid"><i data-lucide="calendar"></i> '+valid+min+scope+'</div></div>'+
+      '<div class="promo-right"><div class="promo-reduc">'+kindLabel(x.kind,x.value)+'</div>'+
+      '<button class="use-btn" onclick="usePromo(\''+esc(x.code)+'\')"><i data-lucide="check"></i> Utiliser</button></div></div>';
+  }).join('');
+  if(window.lucide) lucide.createIcons();
 }
-
-async function loadCoupons(){
-  const box=document.getElementById("couponList"),ti=document.getElementById("couponTitle");
-  const c=await sbGet("coupons","select=*&is_active=eq.true&order=created_at.desc");
-  const now=Date.now();
-  const active=(c||[]).filter(function(x){
-    if(x.valid_until && new Date(x.valid_until).getTime()<=now) return false;
-    if(x.max_uses && (Number(x.used_count)||0)>=Number(x.max_uses)) return false;
-    return true;
-  });
-  ti.textContent='Coupons disponibles ('+active.length+')';
-  if(!active.length){box.innerHTML='<p style="color:#666;font-size:13px">Aucun coupon disponible pour le moment.</p>';return;}
-  box.innerHTML=active.map(function(x){
-    const t=String(x.type||'').toLowerCase();
-    const val=(t==='shipping'||t==='livraison'||t==='livraison_gratuite')?'LIVRAISON':((t==='pourcentage'||t==='percent'||t==='pct'||t==='%')?('-'+Number(x.value||0)+'%'):('-'+Number(x.value||0).toLocaleString("fr-FR")+' FCFA'));
-    const valid=x.valid_until?('Valable jusqu\'au '+new Date(x.valid_until).toLocaleDateString("fr-FR")):'Valable illimité';
-    const min=Number(x.min_order||0)>0?(' · dès '+Number(x.min_order).toLocaleString("fr-FR")+' F d\'achat'):'';
-    return '<button class="coupon" onclick="usePromo(\''+x.code+'\')"><div class="coupon-avatar" style="background:linear-gradient(135deg,#0f6b4e,#0a4d38)">%</div><div class="coupon-body"><div class="coupon-type"><i data-lucide="ticket"></i> Coupon</div><div class="coupon-name">'+x.code+'</div><div class="coupon-valid">'+valid+min+'</div><div class="coupon-hint"><i data-lucide="mouse-pointer-click"></i> Toucher pour utiliser</div></div><div class="coupon-value"><div class="big">'+val+'</div></div></button>';
-  }).join("");
-  if(window.lucide)lucide.createIcons();
+async function loadPoints(){
+  var box=document.getElementById('pointsBox');
+  var tok=(typeof currentSessionToken==='function')?currentSessionToken():'';
+  if(!tok){ box.innerHTML='<p style="color:#666;font-size:13px">Connecte-toi pour voir tes points fidélité.</p>'; return; }
+  var r=await supaRpc('sentew_loyalty_summary',{p_token:tok});
+  if(!r || r.ok!==true){ box.innerHTML='<p style="color:#666;font-size:13px">'+esc((r&&r.message)||'Points indisponibles pour le moment.')+'</p>'; return; }
+  var tiers=Array.isArray(r.tiers)?r.tiers:[];
+  box.innerHTML='<div class="gift-card green" style="margin-bottom:12px"><div style="font-size:12px;opacity:.85">Solde fidélité</div>'+
+    '<div class="gift-amount">'+Number(r.points||0).toLocaleString('fr-FR')+' pts</div>'+
+    '<div style="font-size:12px;opacity:.9">Niveau '+esc((r.level&&r.level.label)||'Teranga')+' · ×'+(r.level?r.level.mult:1)+'</div></div>'+
+    tiers.map(function(t){
+      return '<div style="display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.05)">'+
+        '<strong style="flex:1;font-size:13px;color:#222">'+esc(t.label)+'</strong>'+
+        '<span style="font-size:12px;color:#666">'+Number(t.points).toLocaleString('fr-FR')+' pts</span>'+
+        '<span style="font-size:10.5px;font-weight:800;color:'+(t.usable?'#0f6b4e':'#999')+'">'+(t.usable?'Disponible au panier':'Pas encore assez')+'</span></div>';
+    }).join('');
 }
-
-function usePromo(code){copyCodeSilent(code);toast('Code « '+code+' » appliqué — il sera utilisé au paiement.');localStorage.setItem('sentew_promo',code);setTimeout(()=>location.href='panier.html',900);}
-function useCoupon(slug,code){usePromo(code);}
-function buyGift(){toast('Achat de carte cadeau : activation bientôt. Contact : contact@sen-ecosystem.com');}
-
 async function addCode(){
-  const inp=document.getElementById('newCode');const c=inp.value.trim().toUpperCase();
-  if(!c){toast('Entrez un code');return;}
-  const p=await sbGet("promo_codes","select=*&code=eq."+encodeURIComponent(c)+"&active=eq.true&limit=1");
-  if(!p.length){toast('Code « '+c+' » invalide ou expiré.');return;}
-  copyCodeSilent(c);localStorage.setItem('sentew_promo',c);
-  toast('Code « '+c+' » appliqué — valable au paiement.');
-  inp.value='';
+  var inp=document.getElementById('newCode'); var msg=document.getElementById('codeMsg');
+  var c=inp.value.trim().toUpperCase();
+  if(!c){ msg.style.color='#b91c1c'; msg.textContent='Entre un code.'; return; }
+  msg.style.color='#666'; msg.textContent='Vérification…';
+  var tok=(typeof currentSessionToken==='function')?currentSessionToken():null;
+  var r=await supaRpc('sentew_promo_check',{p_token:tok,p_code:c,p_items:null});
+  if(r && r.valid===true){
+    msg.style.color='#0f6b4e'; msg.textContent='✓ Code valide : '+esc(r.label||c)+' — il sera débité et appliqué par le serveur au panier.';
+    try{ localStorage.setItem('sentew_promo', c); }catch(e){}
+    inp.value='';
+  } else {
+    msg.style.color='#b91c1c'; msg.textContent='✕ '+((r&&r.message)||'Code invalide ou expiré.');
+  }
 }
-
-document.addEventListener("DOMContentLoaded",function(){loadGifts();loadPromos();loadCoupons();});
-document.querySelectorAll('.amount-btn').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.amount-btn').forEach(function(x){x.classList.remove('active');});b.classList.add('active');});});
+document.addEventListener('DOMContentLoaded', function(){
+  loadPromos(); loadPoints();
+  var inp=document.getElementById('newCode');
+  if(inp) inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ addCode(); } });
+});
 </script>
 <script src="js/buttons-audit.js?v=51"></script>
   <script src="js/i18n.js"></script>

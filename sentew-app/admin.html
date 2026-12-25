@@ -246,6 +246,8 @@ label.lb{display:block;font-size:11px;font-weight:800;color:#0a1f17;margin:10px 
   <button class="tab" onclick="showTab('livreurs',this)">Livreurs<span class="nb" id="nbL"></span></button>
   <button class="tab" onclick="showTab('commandes',this)">Commandes</button>
   <button class="tab" onclick="showTab('ads',this)">Ads<span class="nb" id="nbAds"></span></button>
+  <button class="tab" onclick="showTab('promos',this)">Bons promo<span class="nb" id="nbPromo"></span></button>
+  <button class="tab" onclick="showTab('portefeuille',this)">Portefeuille<span class="nb" id="nbWallet"></span></button>
   <button class="tab" onclick="showTab('campagnes',this)">Campagnes<span class="nb" id="nbCamp"></span></button>
   <button class="tab" onclick="showTab('partenaires',this)">Partenaires<span class="nb" id="nbPart"></span></button>
   <button class="tab" onclick="showTab('compta',this)">Comptabilité</button>
@@ -294,6 +296,8 @@ label.lb{display:block;font-size:11px;font-weight:800;color:#0a1f17;margin:10px 
   <div id="livreurs" class="panel hidden"></div>
   <div id="commandes" class="panel hidden"></div>
   <div id="ads" class="panel hidden"></div>
+  <div id="promos" class="panel hidden"></div>
+  <div id="portefeuille" class="panel hidden"></div>
   <div id="campagnes" class="panel hidden"></div>
   <div id="partenaires" class="panel hidden"></div>
   <div id="reversements" class="panel hidden"></div>
@@ -1964,6 +1968,8 @@ function showTab(id,btn){
   if(id==='livreurs')renderDrivers();
   if(id==='commandes')renderOrders();
   if(id==='ads')renderAds();
+  if(id==='promos'&&typeof window.renderAdminPromos==='function')window.renderAdminPromos();
+  if(id==='portefeuille'&&typeof window.renderAdminWallet==='function')window.renderAdminWallet();
   if(id==='campagnes')renderCampagnes();
   if(id==='partenaires'&&typeof renderPartners==='function')renderPartners();
   if(id==='reversements')renderPayouts();
@@ -2126,6 +2132,8 @@ async function renderAds(){
     return;
   }
   var subs = arr(res.subscriptions), boosts = arr(res.boosts), banners = arr(res.banners), flash = arr(res.flash), plans = arr(res.plans);
+  var resSubs = await rpc('sentew_admin_subscriptions_list',{});
+  if (resSubs && resSubs.ok && Array.isArray(resSubs.subscriptions)) subs = resSubs.subscriptions;
   var pend = subs.filter(function(s){return s.status==='pending';});
   setBadge('nbAds', pend.length);
   var bViews = banners.reduce(function(t,b){return t+Number(b.views||0);},0);
@@ -2144,7 +2152,8 @@ async function renderAds(){
   if (!subs.length) h += '<div class="empty">Aucune demande pour le moment.</div>';
   else h += subs.map(function(s){
     var pill = s.status==='pending'?'pending':(s.status==='active'?'active':'rejected');
-    var meta = fmtN(s.prix||0)+' F/mois · demandé le '+fmtDate(s.created_at);
+    var meta = fmtN(s.prix||0)+' F'+(Number(s.months||1)>1?(' pour '+Number(s.months)+' mois ['+fmtN(Math.round(Number(s.prix||0)/Number(s.months||1)))+' F/mois]'):'/mois')+' · demandé le '+fmtDate(s.created_at);
+    if (s.starts_at) meta += ' · du '+fmtDate(s.starts_at)+' au '+fmtDate(s.ends_at);
     if (s.current_plan) meta += ' · plan actuel : '+esc(s.current_plan)+(s.current_plan_expires_at?(' jusqu\'au '+fmtDate(s.current_plan_expires_at)):'');
     if (s.decided_by) meta += ' · traité par '+esc(s.decided_by)+' le '+fmtDate(s.decided_at);
     if (s.note) meta += ' · note : '+esc(s.note);
@@ -2197,18 +2206,28 @@ async function renderAds(){
   if (!plans.length) h += '<div class="empty">Aucune formule configurée.</div>';
   else h += plans.map(function(p){
     return '<div class="card2"><div class="row"><div style="flex:1;min-width:0"><div class="nm">'+esc(String(p.plan||'').charAt(0).toUpperCase()+String(p.plan||'').slice(1))+'</div>'+
-      '<div class="meta">'+fmtN(p.prix_mois||0)+' F/mois · '+(Number(p.quota_semaine)>0?(p.quota_semaine+' boost(s)/semaine'):(Number(p.quota_jour)>0?(p.quota_jour+' boost(s)/jour'):'aucun boost'))+' · '+fmtN(p.duree_heures||0)+'h par boost · bannière accueil : '+(p.banniere_accueil?'oui':'non')+' · live : '+(p.live_mis_en_avant?'oui':'non')+'</div></div></div></div>';
+      '<div class="meta">'+fmtN(p.prix_mois||0)+' F/mois · '+(Number(p.quota_semaine)>0?(p.quota_semaine+' boost(s)/semaine'):(Number(p.quota_jour)>0?(p.quota_jour+' boost(s)/jour'):'aucun boost'))+' · '+fmtN(p.duree_heures||0)+'h par boost · bannière accueil : '+(p.banniere_accueil?'oui':'non')+' · live : '+(p.live_mis_en_avant?'oui':'non')+'</div></div>'+
+      '<button class="abtn plain" onclick="adminPlanEdit(\''+esc(String(p.plan||''))+'\','+Number(p.prix_mois||0)+')"><i data-lucide="pencil"></i>Tarif</button></div></div>';
   }).join('');
 
   el.innerHTML = h;
   if (window.lucide) lucide.createIcons();
 }
 async function adsDecide(id, decision){
-  if (!confirm(decision==='approve' ? 'Activer cette formule pour 30 jours ?' : 'Refuser cette demande ?')) return;
-  var r = await rpc('sentew_admin_ads_decide',{p_subscription_id:id,p_decision:decision,p_note:null});
-  if (r && r.ok) toast(decision==='approve' ? '✅ Formule activée pour 30 jours' : 'Demande refusée');
-  else toast('❌ '+((r&&(r.error||r.__err))||'Erreur'));
+  if (!confirm(decision==='approve' ? 'Activer cette formule pour la durée demandée (renouvellement prolongé depuis l\'échéance en cours) ?' : 'Refuser cette demande ?')) return;
+  var r = await rpc('sentew_admin_subscription_decide',{p_subscription_id:id,p_decision:decision,p_note:null});
+  if (r && r.ok) toast(decision==='approve' ? ('✅ Formule '+(r.plan||'')+' activée'+(r.months?(' pour '+r.months+' mois'):'')) : 'Demande refusée');
+  else toast('❌ '+((r&&(r.message||r.error||r.__err))||'Erreur'));
   renderAds();
+}
+async function adminPlanEdit(plan, current){
+  var v = prompt('Nouveau tarif mensuel pour la formule « '+plan+' » (FCFA) :', String(current||0));
+  if (v === null) return;
+  var n = Number(String(v).replace(',', '.').replace(/\s/g, ''));
+  if (!(n >= 0)) { toast('❌ Tarif invalide'); return; }
+  var r = await rpc('sentew_admin_plan_save',{p_plan:plan,p_prix_mois:n});
+  if (r && r.ok) { toast('✅ Tarif '+plan+' mis à jour : '+fmtN(n)+' F/mois'); renderAds(); }
+  else toast('❌ '+((r&&(r.message||r.error||r.__err))||'Erreur'));
 }
 async function adsBannerDecide(id, status){
   var msg = status==='active' ? 'Valider et publier cette bannière ?' : (status==='paused' ? 'Suspendre cette bannière ?' : 'Refuser cette bannière ?');
@@ -2961,5 +2980,6 @@ el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px
 <script src="js/admin-ledger.js"></script>
 <script src="js/admin-partners.js"></script>
 <script src="js/admin-finance.js"></script>
-<script src="js/admin-integrations.js"></script></body>
+<script src="js/admin-integrations.js"></script>
+<script src="js/admin-ops.js"></script></body>
 </html>
