@@ -27,7 +27,7 @@
       meta.name = 'theme-color';
       document.head.appendChild(meta);
     }
-    meta.content = theme === 'dark' ? '#0a1f17' : '#ffffff';
+    meta.content = theme === 'dark' ? '#1c1c1e' : '#f5f5f7';
 
     // Mettre à jour l'icône du bouton toggle
     document.querySelectorAll('[data-theme-toggle], .btn-theme').forEach(btn => {
