@@ -117,6 +117,9 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
   <div class="plans-title"><i data-lucide="crown"></i>Formules SEN TEW Ads</div>
   <div id="plansBox"></div>
 
+  <div class="plans-title"><i data-lucide="ticket-percent"></i>Mes bons promo</div>
+  <div id="promoBox"><div class="empty">Chargement de tes codes promo…</div></div>
+
   <div class="plans-title"><i data-lucide="rocket"></i>Booster un produit</div>
   <div id="boostBox"><div class="empty">Chargement de tes produits…</div></div>
 
@@ -128,7 +131,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 </div>
 
 <script>
-var STATUS = null, PLANS = [], PRODUCTS = [], EDIT_BANNER = null;
+var STATUS = null, MYSUB = null, PLANS = [], PRODUCTS = [], PROMOS = [], EDIT_BANNER = null;
 
 function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function fmt(n){ return Number(n||0).toLocaleString('fr-FR')+' F'; }
@@ -171,15 +174,24 @@ function planAllowsBannerName(){
 function loadAll(){
   Promise.all([
     supaRpc('sentew_vendor_ads_status', { p_token: currentSessionToken() }),
-    supa('ads_plans', 'select=*&order=prix_mois.asc'),
-    supaRpc('sentew_vendor_products', { p_token: currentSessionToken() })
+    supaRpc('sentew_subscription_plans', {}),
+    supaRpc('sentew_vendor_products', { p_token: currentSessionToken() }),
+    supaRpc('sentew_my_subscription', { p_token: currentSessionToken() }),
+    supaRpc('sentew_vendor_promo_list', { p_token: currentSessionToken() })
   ]).then(function(res){
     STATUS = (res[0] && res[0].ok) ? res[0] : null;
     PLANS = Array.isArray(res[1]) ? res[1] : [];
     PRODUCTS = Array.isArray(res[2]) ? res[2] : [];
+    MYSUB = (res[3] && res[3].ok) ? res[3] : null;
+    PROMOS = (res[4] && res[4].ok && Array.isArray(res[4].promos)) ? res[4].promos : [];
+    if (!STATUS && MYSUB) {
+      STATUS = { ok:true, plan:MYSUB.plan, plan_expires_at:MYSUB.expires_at, plan_expired:!!MYSUB.expired,
+                 plan_info:{}, quota:{used:0,max:0,period:'jour'}, subscription:MYSUB.subscription };
+    }
     if (!STATUS) {
       document.getElementById('myPlan').innerHTML = '<div class="mp-tag">TON PLAN ACTUEL</div><h2>Session expirée</h2><div class="mp-sub">Reconnecte-toi pour gérer tes promotions.</div>';
       document.getElementById('plansBox').innerHTML = '<div class="notice err"><i data-lucide="alert-triangle"></i><span>Session vendeur requise. <a href="login.html?next=promotions-vendeur.html" style="color:inherit;font-weight:900">Se connecter</a></span></div>';
+      document.getElementById('promoBox').innerHTML = '<div class="empty">—</div>';
       document.getElementById('boostBox').innerHTML = '<div class="empty">—</div>';
       document.getElementById('flashBox').innerHTML = '<div class="empty">—</div>';
       document.getElementById('bannerBox').innerHTML = '<div class="empty">—</div>';
@@ -188,6 +200,7 @@ function loadAll(){
     }
     renderPlan();
     renderPlans();
+    renderPromos();
     renderBoosts();
     renderFlash();
     renderBanners();
@@ -198,26 +211,35 @@ function loadAll(){
 
 /* ===== Mon plan ===== */
 function renderPlan(){
-  var p = planLabel(statusPlan());
+  var plan = (MYSUB && MYSUB.plan) ? MYSUB.plan : statusPlan();
   var info = planInfo();
   var q = STATUS.quota || {used:0, max:0, period:'jour'};
-  var exp = STATUS.plan_expires_at ? fmtDate(STATUS.plan_expires_at, false) : null;
+  var exp = (MYSUB && MYSUB.expires_at) ? MYSUB.expires_at : STATUS.plan_expires_at;
+  var expired = (MYSUB && MYSUB.expired) || STATUS.plan_expired || false;
+  var days = (MYSUB && typeof MYSUB.days_left === 'number') ? MYSUB.days_left : null;
   var sub = STATUS.subscription;
   var subHtml = '';
-  if (sub && sub.status === 'pending') {
-    subHtml = '<div class="mp-sub" style="margin-top:8px">⏳ Demande <b>' + esc(planLabel(sub.plan)) + '</b>' + (sub.prix ? ' (' + fmt(sub.prix) + '/mois)' : '') + ' en attente d\'activation par l\'administration.</div>';
-  } else if (sub && sub.status === 'rejected') {
-    subHtml = '<div class="mp-sub" style="margin-top:8px">Demande <b>' + esc(planLabel(sub.plan)) + '</b> refusée' + (sub.note ? ' — ' + esc(sub.note) : '') + '.</div>';
+  if (MYSUB && MYSUB.pending) {
+    subHtml = '<div class="mp-sub" style="margin-top:8px">⏳ Une demande d\'abonnement est en attente d\'activation par l\'administration.</div>';
+  } else if (sub) {
+    if (sub.status === 'pending') subHtml = '<div class="mp-sub" style="margin-top:8px">⏳ Demande <b>' + esc(planLabel(sub.plan)) + '</b>' + (sub.prix ? ' (' + fmt(sub.prix) + ')' : '') + ' en attente d\'activation par l\'administration.</div>';
+    else if (sub.status === 'rejected') subHtml = '<div class="mp-sub" style="margin-top:8px">Demande <b>' + esc(planLabel(sub.plan)) + '</b> refusée' + (sub.note ? ' — ' + esc(sub.note) : '') + '.</div>';
   }
+  var hist = (MYSUB && Array.isArray(MYSUB.history)) ? MYSUB.history.filter(function(h){ return h.status === 'active'; }).slice(0, 3) : [];
+  var histHtml = hist.length ? '<div class="mp-sub" style="margin-top:6px;opacity:.85">Dernières activations : ' + hist.map(function(h){ return esc(planLabel(h.plan)) + ' (' + Number(h.months || 1) + ' mois' + (h.ends_at ? ', jusqu\'au ' + fmtDate(h.ends_at, false) : '') + ')'; }).join(' · ') + '</div>' : '';
+  var expTxt;
+  if (expired) expTxt = 'Formule expirée le ' + fmtDate(exp, false) + ' — la formule de base s\'applique';
+  else if (exp) expTxt = 'Actif jusqu\'au ' + fmtDate(exp, false) + (days !== null ? ' · encore ' + days + ' jour' + (days > 1 ? 's' : '') : '');
+  else expTxt = 'Formule de base';
   document.getElementById('myPlan').innerHTML =
     '<div class="mp-tag">TON PLAN ACTUEL</div>' +
-    '<h2>' + esc(p) + '</h2>' +
-    '<div class="mp-sub">' + (exp ? ('Actif jusqu\'au ' + exp + (STATUS.plan_expired ? ' (expiré)' : '')) : 'Formule de base') + '</div>' +
+    '<h2>' + esc(planLabel(plan)) + '</h2>' +
+    '<div class="mp-sub">' + expTxt + '</div>' +
     '<div class="mp-stats">' +
       '<div class="mp-stat"><b>' + (q.max > 0 ? (q.used + '/' + q.max) : '—') + '</b><span>Boosts ' + (q.period === 'semaine' ? 'cette semaine' : 'aujourd\'hui') + '</span></div>' +
       '<div class="mp-stat"><b>' + (info.duree_heures ? info.duree_heures + 'h' : '—') + '</b><span>Visibilité / boost</span></div>' +
       '<div class="mp-stat"><b>' + (info.banniere_accueil ? '✓' : '—') + '</b><span>Bannière accueil</span></div>' +
-    '</div>' + subHtml;
+    '</div>' + subHtml + histHtml;
   if (window.lucide) lucide.createIcons();
 }
 
@@ -232,10 +254,18 @@ function renderPlans(){
   var cur = statusPlan();
   var sub = STATUS.subscription;
   var pendingPlan = (sub && sub.status === 'pending') ? sub.plan : null;
-  box.innerHTML = '<div class="notice"><i data-lucide="credit-card"></i><span>Aucun paiement en ligne sur cette page : tu envoies une demande, l\'administration confirme le règlement puis active la formule pour 30 jours.</span></div>' +
+  var expiredNow = (MYSUB && MYSUB.expired) || STATUS.plan_expired || false;
+  var monthsSel = document.getElementById('subMonths');
+  var MONTHS = parseInt((monthsSel && monthsSel.value) || '1', 10) || 1;
+  box.innerHTML = '<div class="notice"><i data-lucide="credit-card"></i><span>Aucun paiement prélevé sur cette page : tu envoies une demande avec le tarif calculé par le serveur ; l\'administration confirme le règlement puis active la formule pour la durée choisie (renouvellement prolongé à partir de l\'échéance en cours).</span></div>' +
+    '<div class="card" style="display:flex;align-items:center;gap:10px"><label for="subMonths" style="font-size:12px;font-weight:900;color:#12312a">Durée souhaitée</label>' +
+      '<select id="subMonths" onchange="renderPlans()" style="flex:1;padding:9px 10px;border:1.5px solid #d4ddd8;border-radius:10px;font-family:inherit;font-size:12.5px;background:#fff">' +
+        [1, 3, 6, 12].map(function(n){ return '<option value="' + n + '"' + (n === MONTHS ? ' selected' : '') + '>' + n + ' mois</option>'; }).join('') +
+      '</select></div>' +
     PLANS.map(function(pl){
-      var isCur = (pl.plan === cur && !(sub && sub.status === 'pending' && sub.plan === pl.plan));
+      var isCur = (pl.plan === cur && !expiredNow && !(sub && sub.status === 'pending' && sub.plan === pl.plan));
       var isPending = (pendingPlan === pl.plan);
+      var total = Number(pl.prix_mois || 0) * MONTHS;
       var feats = [];
       if (Number(pl.quota_semaine) > 0) feats.push(['ok', Number(pl.quota_semaine) + (Number(pl.quota_semaine) > 1 ? ' boosts' : ' boost') + ' produit par semaine']);
       if (Number(pl.quota_jour) > 0) feats.push(['ok', Number(pl.quota_jour) + (Number(pl.quota_jour) > 1 ? ' boosts' : ' boost') + ' produit par jour']);
@@ -246,13 +276,14 @@ function renderPlans(){
       if (pl.live_mis_en_avant) feats.push(['ok', 'Mise en avant dans les lives']);
       var btn;
       if (isPending) btn = '<button class="plan-btn pb-line" disabled><i data-lucide="clock"></i>Demande en attente</button>';
-      else if (isCur) btn = '<button class="plan-btn pb-current" disabled><i data-lucide="check-circle"></i>Formule actuelle</button>';
-      else btn = '<button class="plan-btn pb-green" onclick="subscribe(\'' + esc(pl.plan) + '\',' + Number(pl.prix_mois || 0) + ')"><i data-lucide="zap"></i>Demander l\'activation</button>';
+      else if (isCur) btn = '<button class="plan-btn pb-current" onclick="subscribe(\'' + esc(pl.plan) + '\')"><i data-lucide="refresh-cw"></i>Prolonger (+' + MONTHS + ' mois) — ' + fmt(total) + '</button>';
+      else if (Number(pl.prix_mois) <= 0) btn = '<button class="plan-btn pb-line" disabled><i data-lucide="check-circle"></i>Formule de base</button>';
+      else btn = '<button class="plan-btn pb-green" onclick="subscribe(\'' + esc(pl.plan) + '\')"><i data-lucide="zap"></i>Demander l\'activation — ' + fmt(total) + '</button>';
       return '<div class="plan' + (isCur ? ' current' : '') + '">' +
         '<div class="plan-head">' +
           '<div class="plan-ico"><i data-lucide="crown"></i></div>' +
           '<div><b>' + esc(planLabel(pl.plan)) + '</b><span class="pd">' + (isCur ? 'Ta formule actuelle' : 'Formule SEN TEW Ads') + '</span></div>' +
-          '<div class="plan-price"><b>' + fmt(pl.prix_mois) + '</b><span>par mois</span></div>' +
+          '<div class="plan-price"><b>' + fmt(total) + '</b><span>' + (MONTHS > 1 ? 'total ' + MONTHS + ' mois' : 'par mois') + (MONTHS > 1 ? ' · ' + fmt(pl.prix_mois) + '/mois' : '') + '</span></div>' +
         '</div>' +
         '<ul class="plan-feats">' + feats.map(function(f){ return '<li class="' + f[0] + '"><i data-lucide="' + (f[0] === 'ok' ? 'check' : 'x') + '"></i>' + esc(f[1]) + '</li>'; }).join('') + '</ul>' +
         btn +
@@ -261,16 +292,99 @@ function renderPlans(){
   if (window.lucide) lucide.createIcons();
 }
 
-function subscribe(plan, price){
-  var ok = confirm('Demander l\'activation de la formule ' + planLabel(plan) + ' (' + fmt(price) + '/mois) ?\n\nAucun paiement n\'est prélevé ici : l\'administration te contacte pour le règlement puis active la formule pour 30 jours.');
+function subscribe(plan){
+  var monthsSel = document.getElementById('subMonths');
+  var months = parseInt((monthsSel && monthsSel.value) || '1', 10) || 1;
+  var pl = PLANS.filter(function(p){ return p.plan === plan; })[0] || {};
+  var total = Number(pl.prix_mois || 0) * months;
+  var ok = confirm('Demander l\'activation de la formule ' + planLabel(plan) + ' pour ' + months + ' mois (' + fmt(total) + ') ?\n\nAucun paiement n\'est prélevé ici : l\'administration te contacte pour le règlement puis active la formule.');
   if (!ok) return;
-  supaRpc('sentew_ads_subscribe', { p_token: currentSessionToken(), p_plan: plan, p_price: price }).then(function(res){
-    if (res === true) { toast('✅ Demande envoyée — en attente d\'activation par l\'administration'); setTimeout(loadAll, 600); }
-    else toast('❌ Demande non enregistrée. Réessaie.');
+  supaRpc('sentew_subscription_request', { p_token: currentSessionToken(), p_plan: plan, p_months: months }).then(function(res){
+    if (res && res.ok) { toast('✅ ' + (res.message || 'Demande envoyée — en attente d\'activation par l\'administration').replace(/^✅\s*/, '')); setTimeout(loadAll, 600); }
+    else toast('❌ ' + ((res && res.message) || 'Demande non enregistrée. Réessaie.'));
   }).catch(function(){ toast('❌ Erreur réseau, réessaie.'); });
 }
 
-/* ===== Boosts ===== */
+/* ===== Mes bons promo (vendeur) ===== */
+function renderPromos(){
+  var box = document.getElementById('promoBox');
+  if (!box) return;
+  var list = Array.isArray(PROMOS) ? PROMOS : [];
+  var form = '<div class="card"><b style="font-size:13px">Créer un code promo pour ma boutique</b>' +
+    '<div class="fgrid" style="margin-top:6px">' +
+      '<div><label>Code</label><input id="prCode" maxlength="20" placeholder="EX. BOUTIQUE10" style="text-transform:uppercase"></div>' +
+      '<div><label>Type</label><select id="prKind" style="width:100%;box-sizing:border-box;padding:10px 11px;border:1.5px solid #e5e7eb;border-radius:10px;font-size:12.5px;font-family:inherit;background:#fff"><option value="pourcentage">Pourcentage (%)</option><option value="montant">Montant (F)</option><option value="livraison">Livraison offerte</option></select></div>' +
+      '<div><label>Valeur</label><input id="prValue" type="number" min="0" inputmode="numeric" placeholder="10"></div>' +
+      '<div><label>Minimum d\'achat (F)</label><input id="prMin" type="number" min="0" inputmode="numeric" placeholder="0"></div>' +
+      '<div><label>Limite d\'utilisations (vide = illimité)</label><input id="prMax" type="number" min="1" inputmode="numeric" placeholder="100"></div>' +
+      '<div><label>Par client</label><input id="prPer" type="number" min="1" max="10" value="1"></div>' +
+      '<div class="full"><label>Échéance (optionnel)</label><input id="prExp" type="date"></div>' +
+    '</div>' +
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="mbtn" onclick="createPromo()">Créer le code</button></div>' +
+    '<div class="hint">La réduction est calculée par le serveur au panier et ne s\'applique qu\'aux articles de ta boutique. Un code déjà utilisé ne peut pas être supprimé : désactive-le.</div>' +
+  '</div>';
+  if (!list.length) {
+    box.innerHTML = form + '<div class="empty">Aucun code promo pour ta boutique pour le moment.</div>';
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
+  box.innerHTML = form + list.map(function(p){
+    var val = p.kind === 'pourcentage' ? (Number(p.value) || 0) + ' %' : (p.kind === 'livraison' ? 'Livraison offerte' : fmt(p.value));
+    var exp = p.expires_at ? (' · jusqu\'au ' + fmtDate(p.expires_at, false)) : '';
+    var lim = p.max_uses ? (' · ' + (Number(p.used_count) || 0) + '/' + p.max_uses + ' utilisations') : (' · ' + (Number(p.used_count) || 0) + ' utilisation(s)');
+    return '<div class="card"><div class="prod-card"><div class="pi"><b>' + esc(p.code) + ' · ' + esc(val) + '</b>' +
+      '<span>' + (Number(p.min_order) > 0 ? 'Dès ' + fmt(p.min_order) + ' d\'achat' : 'Sans minimum') + lim + exp + ' · max ' + Number(p.max_per_user || 1) + '/client</span></div>' +
+      '<span class="pill ' + (p.active ? 'active' : 'rejected') + '">' + (p.active ? 'actif' : 'désactivé') + '</span></div>' +
+      '<div style="display:flex;gap:7px;margin-top:9px;flex-wrap:wrap">' +
+        '<button class="mbtn mbtn-grey" onclick="togglePromo(\'' + esc(String(p.id)) + '\',' + (p.active ? 'false' : 'true') + ')">' + (p.active ? 'Désactiver' : 'Réactiver') + '</button>' +
+        ((Number(p.used_count) || 0) === 0 ? '<button class="mbtn mbtn-danger" onclick="deletePromo(\'' + esc(String(p.id)) + '\')">Supprimer</button>' : '') +
+      '</div></div>';
+  }).join('');
+  if (window.lucide) lucide.createIcons();
+}
+function reloadPromos(){
+  supaRpc('sentew_vendor_promo_list', { p_token: currentSessionToken() }).then(function(res){
+    PROMOS = (res && res.ok && Array.isArray(res.promos)) ? res.promos : [];
+    renderPromos();
+  });
+}
+function createPromo(){
+  var code = (document.getElementById('prCode').value || '').trim().toUpperCase();
+  var kind = document.getElementById('prKind').value;
+  var value = Number(document.getElementById('prValue').value || 0);
+  var minOrder = Number(document.getElementById('prMin').value || 0);
+  var maxUsesRaw = (document.getElementById('prMax').value || '').trim();
+  var maxUses = maxUsesRaw ? Number(maxUsesRaw) : null;
+  var perUser = Number(document.getElementById('prPer').value || 1);
+  var expRaw = (document.getElementById('prExp').value || '').trim();
+  var expIso = expRaw ? new Date(expRaw + 'T23:59:59').toISOString() : null;
+  if (!code || code.length < 4) { toast('❌ Code : 4 caractères minimum'); return; }
+  if (kind === 'livraison') { value = 0; }
+  else if (!(value > 0)) { toast('❌ Indique une valeur de réduction'); return; }
+  supaRpc('sentew_vendor_promo_create', {
+    p_token: currentSessionToken(), p_code: code, p_kind: kind, p_value: value,
+    p_min_order: minOrder, p_max_uses: maxUses, p_max_per_user: perUser,
+    p_expires_at: expIso, p_label: null
+  }).then(function(res){
+    if (res && res.ok) { toast('✅ ' + (res.message || 'Code créé')); reloadPromos(); }
+    else toast('❌ ' + ((res && res.message) || 'Création impossible'));
+  }).catch(function(){ toast('❌ Erreur réseau, réessaie.'); });
+}
+function togglePromo(id, active){
+  supaRpc('sentew_vendor_promo_set_active', { p_token: currentSessionToken(), p_id: id, p_active: !!active }).then(function(res){
+    if (res && res.ok) { toast(active ? '✅ Code activé' : 'Code désactivé'); reloadPromos(); }
+    else toast('❌ ' + ((res && res.message) || 'Action impossible'));
+  });
+}
+function deletePromo(id){
+  if (!confirm('Supprimer ce code promo ?')) return;
+  supaRpc('sentew_vendor_promo_delete', { p_token: currentSessionToken(), p_id: id }).then(function(res){
+    if (res && res.ok) { toast('✅ Code supprimé'); reloadPromos(); }
+    else toast('❌ ' + ((res && res.message) || 'Suppression impossible'));
+  });
+}
+
+/* ===== Boosts ===== *//* ===== Boosts ===== */
 function renderBoosts(){
   var box = document.getElementById('boostBox');
   var q = STATUS.quota || {used:0, max:0, period:'jour'};
