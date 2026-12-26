@@ -75,7 +75,7 @@ function stLocalFallback(q) {
   if (/paiement|payer|wave|orange|free money|carte/.test(q))
     return '💳 Tu peux payer en ligne (mobile money ou carte) quand l\'option est proposée au panier, ou payer à la livraison (espèces à la réception du colis, +1 500 F de garantie remboursable).';
   if (/retour|rembourse|remboursement|échanger|echanger/.test(q))
-    return '🔄 Retour possible sous 7 jours si le produit a un défaut. Remboursement sous 48h après validation.';
+    return '🔄 Rétractation : sept (7) jours ouvrables à compter de la réception du Produit, sans motif et sans pénalité (CGV, art. 19.1). Incident apparent : à signaler dans les 7 jours suivant la réception ou la confirmation de livraison (CGV, art. 21). Le vendeur contrôle le Produit retourné sous 48 heures et choisit entre l\'échange et le remboursement (art. 19.7). SEN TEW s\'efforce d\'émettre le remboursement sous 48 heures ouvrées après la décision (objectif opérationnel ; délai légal 15 jours), sans frais et dans les mêmes conditions de paiement que la Commande (art. 19.6).';
   if (/promo|code|réduction|reduction|coupon/.test(q))
     return '🏷️ Regarde la bannière promos en haut de l\'accueil et la page « Bons promo » — les codes actifs y sont affichés !';
   if (/vendeur|vendre|boutique/.test(q))

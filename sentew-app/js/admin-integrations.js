@@ -100,9 +100,26 @@
   function settingsHtml(svc, st) {
     st = st || {};
     if (svc === 'payment') {
+      var tpct = (st.tva_pct != null ? Number(st.tva_pct) : 18);
+      var fpct = (st.fee_pct != null ? Number(st.fee_pct) : 3.5);
+      /* Exemple sur une vente de 10 000 F payée en ligne : commission 8 % = 800 F ventilée en
+         TVA sur la commission TTC, frais du prestataire de paiement, commission nette SEN TEW. */
+      var exComm = 800;
+      var exTva = Math.round((exComm - Math.round(exComm / (1 + tpct / 100) * 100) / 100) * 100) / 100;
+      exTva = Math.max(0, Math.min(exComm, exTva));
+      var exFra = Math.min(Math.round(exComm - exTva), Math.round(10000 * fpct / 100));
+      var exNet = Math.round((exComm - exTva - exFra) * 100) / 100;
       return '<div class="intg-field"><label for="intg-payment-app_url">Adresse publique de l\'application</label>' +
         '<input type="text" id="intg-payment-app_url" data-setting="app_url" value="' + esc2(st.app_url || '') + '" placeholder="https://exemple.com/sentew-app"></div>' +
-        '<label class="intg-inline"><input type="checkbox" id="intg-payment-online_enabled"' + (st.online_enabled === false ? '' : ' checked') + '> Proposer le paiement en ligne au panier</label>';
+        '<label class="intg-inline"><input type="checkbox" id="intg-payment-online_enabled"' + (st.online_enabled === false ? '' : ' checked') + '> Proposer le paiement en ligne au panier</label>' +
+        '<div style="border-top:1px solid #e6ede9;margin:10px 0 8px"></div>' +
+        '<div style="font-size:12px;font-weight:900;color:#0a1f17;margin:0 0 4px">Ventilation de la commission 8 %</div>' +
+        '<div class="intg-desc" style="margin-bottom:8px">La commission SEN TEW (8 % TTC du prix des produits, hors livraison) est répartie automatiquement au grand livre en trois rôles : TVA sur la commission TTC, frais du prestataire de paiement (commandes payées en ligne uniquement, 0 en paiement à la livraison) et commission nette SEN TEW. Le client ne paie que le prix et la livraison.</div>' +
+        '<div class="intg-field"><label for="intg-payment-tva_pct">TVA sur la commission TTC (%)</label>' +
+        '<input type="number" step="0.01" min="0" max="30" id="intg-payment-tva_pct" data-setting="tva_pct" value="' + tpct + '"></div>' +
+        '<div class="intg-field"><label for="intg-payment-fee_pct">Frais du prestataire de paiement (% du produit payé en ligne)</label>' +
+        '<input type="number" step="0.01" min="0" max="20" id="intg-payment-fee_pct" data-setting="fee_pct" value="' + fpct + '"></div>' +
+        '<div class="hint" id="intg-payment-vent">Exemple sur 10 000 F payés en ligne — commission 800 F : TVA <b>' + exTva.toFixed(2).replace('.', ',') + ' F</b> · frais <b>' + exFra.toFixed(2).replace('.', ',') + ' F</b> · commission nette SEN TEW <b>' + exNet.toFixed(2).replace('.', ',') + ' F</b> (total 800 F).</div>';
     }
     if (svc === 'ai') {
       return '<div class="intg-field"><label for="intg-ai-daily_user">Quota par personne et par jour</label>' +
@@ -226,7 +243,10 @@
     if (svc === 'payment') {
       var app = q('intg-payment-app_url');
       var on = q('intg-payment-online_enabled');
+      var fp = q('intg-payment-fee_pct'), tv = q('intg-payment-tva_pct');
       settings = { app_url: app ? app.value.trim() : '', online_enabled: !!(on && on.checked) };
+      if (fp && fp.value !== '') settings.fee_pct = parseFloat(fp.value.replace(',', '.'));
+      if (tv && tv.value !== '') settings.tva_pct = parseFloat(tv.value.replace(',', '.'));
     } else if (svc === 'ai') {
       settings = {};
       ['daily_user', 'daily_global', 'max_output_tokens'].forEach(function (k) {
