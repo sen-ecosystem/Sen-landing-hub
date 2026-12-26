@@ -9,6 +9,7 @@
 <script src="js/security-shield.js"></script>
 <script src="https://unpkg.com/lucide@latest"></script>
 <script src="js/supabase.js"></script>
+<script src="js/contact-safe.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{overflow-x:hidden;max-width:100vw}
@@ -157,7 +158,7 @@ function render(){
       '<div class="' + (hasLive ? 'online' : '') + '"><img class="cv-img" src="' + (v.logo_url||'') + '" alt=""></div>' +
       '<div class="cv-main">' +
         '<div class="cv-name">' + v.shop_name + ' <i data-lucide="badge-check" style="width:13px;color:#0f6b4e"></i> <span class="role role-vendor">Vendeur</span></div>' +
-        '<div class="cv-last">' + (meta ? meta.text.replace(/</g,'&lt;') : 'Dis bonjour à ' + v.shop_name + ' 👋') + '</div>' +
+        '<div class="cv-last">' + (meta ? (window.SENTEW_SAFE?SENTEW_SAFE.filterText(meta.text):meta.text).replace(/</g,'&lt;') : 'Dis bonjour à ' + v.shop_name + ' 👋') + '</div>' +
       '</div>' +
       '<div class="cv-right">' +
         (meta ? '<div class="cv-time">' + timeAgo(meta.at) + '</div>' : '') +
@@ -178,7 +179,7 @@ function render(){
       '<div class="cv-av" style="background:' + s.avBg + '">' + s.av + '</div>' +
       '<div class="cv-main">' +
         '<div class="cv-name">' + s.name + ' <span class="role ' + s.roleCls + '">' + s.role + '</span></div>' +
-        '<div class="cv-last">' + (meta ? meta.text.replace(/</g,'&lt;') : s.init) + '</div>' +
+        '<div class="cv-last">' + (meta ? (window.SENTEW_SAFE?SENTEW_SAFE.filterText(meta.text):meta.text).replace(/</g,'&lt;') : s.init) + '</div>' +
       '</div>' +
       '<div class="cv-right">' +
         (meta ? '<div class="cv-time">' + timeAgo(meta.at) + '</div>' : '') +

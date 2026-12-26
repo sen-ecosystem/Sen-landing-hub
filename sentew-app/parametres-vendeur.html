@@ -66,6 +66,31 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 .bottom-nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:#9aa5a0;font-size:9.5px;font-weight:700;padding:4px 0;min-height:44px;justify-content:center}
 .bottom-nav a.on{color:#0f6b4e}
 .bottom-nav a i{width:20px;height:20px}
+/* Reversement : choix Mobile / IBAN */
+.pay-choice{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+@media(max-width:430px){.pay-choice{grid-template-columns:1fr}}
+.pay-opt{display:flex;align-items:center;gap:10px;padding:12px 11px;border:1.5px solid var(--ui-border,#e5e7eb);border-radius:13px;background:var(--ui-surface,#fff);cursor:pointer;position:relative;min-height:56px;transition:border .2s,box-shadow .2s}
+.pay-opt input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.pay-opt .po-ic{width:34px;height:34px;border-radius:10px;background:var(--ui-green-soft,#e8f5f0);color:var(--ui-green,#0f6b4e);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.pay-opt .po-ic i{width:17px;height:17px}
+.pay-opt .po-tx{flex:1;min-width:0}
+.pay-opt .po-tx b{display:block;font-size:12.5px;font-weight:800;color:var(--ui-text,#0a1f17);line-height:1.25}
+.pay-opt .po-tx span{display:block;font-size:10.5px;color:var(--ui-text-2,#6b7280);margin-top:2px}
+.pay-opt .po-ck{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--ui-border,#d1d5db);display:flex;align-items:center;justify-content:center;color:transparent;flex-shrink:0}
+.pay-opt .po-ck i{width:12px;height:12px}
+.pay-opt.on{border-color:var(--ui-green,#0f6b4e);box-shadow:0 0 0 2px var(--ui-green-soft,rgba(15,107,78,.12))}
+.pay-opt.on .po-ck{background:var(--ui-green,#0f6b4e);border-color:var(--ui-green,#0f6b4e);color:#fff}
+.pay-opt:focus-within{outline:2px solid var(--ui-green,#0f6b4e);outline-offset:2px}
+.pay-delay{margin-top:10px;border-radius:12px;padding:11px 13px;font-size:11.5px;font-weight:700;line-height:1.55;border:1.5px solid #a7f3d0;background:#f0fdf4;color:#065f46}
+.pay-delay.bank{border-color:#c7d2fe;background:#eef2ff;color:#3730a3}
+html[data-theme="dark"] .pay-delay{background:rgba(15,107,78,.16);border-color:rgba(79,209,160,.35);color:#b7f5dc}
+html[data-theme="dark"] .pay-delay.bank{background:rgba(99,102,241,.16);border-color:rgba(129,140,248,.4);color:#dbe2ff}
+.pay-msg{display:none;margin-top:10px;border-radius:11px;padding:10px 12px;font-size:11.5px;font-weight:700;line-height:1.5}
+.pay-msg.err{display:flex;gap:7px;align-items:flex-start;background:#fef2f2;border:1.5px solid #fecaca;color:#b91c1c}
+html[data-theme="dark"] .pay-msg.err{background:rgba(239,68,68,.14);border-color:rgba(248,113,113,.4);color:#fecaca}
+.pay-recap{display:none;margin-top:10px;border-radius:11px;padding:10px 12px;font-size:11px;background:var(--ui-surface-2,#f5f5f0);color:var(--ui-text-2,#374151);line-height:1.55;border:1px solid var(--ui-border,#e5e7eb)}
+.pay-recap.show{display:block}
+.pay-recap b{color:var(--ui-text,#0a1f17)}
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0F6B4E">
@@ -106,30 +131,39 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 </div>
 
 <!-- Reversement -->
-<div class="card">
+<div class="card" id="payoutCard">
   <h3><i data-lucide="banknote"></i>Mes reversements</h3>
-  <div class="fld">
-    <label>NUMÉRO PAIEMENT MOBILE *</label>
-    <input id="pPayPhone" type="tel" inputmode="numeric" placeholder="77 123 45 67">
-    <div class="hint">C'est sur ce numéro que tu reçois ta cagnotte chaque lundi. Vérifie-le bien — une erreur = argent envoyé à quelqu'un d'autre.</div>
+  <div class="fld" style="margin-bottom:8px">
+    <label>COMMENT VEUT-TU ÊTRE PAYÉ ? *</label>
+    <div class="pay-choice" role="radiogroup" aria-label="Mode de reversement">
+      <label class="pay-opt on" id="optMobile" for="pPayMethodMobile">
+        <input type="radio" name="pPayMethod" id="pPayMethodMobile" value="mobile_money" checked>
+        <span class="po-ic"><i data-lucide="smartphone"></i></span>
+        <span class="po-tx"><b>Mobile (paiement mobile)</b><span>Instantané, sans frais</span></span>
+        <span class="po-ck"><i data-lucide="check"></i></span>
+      </label>
+      <label class="pay-opt" id="optIban" for="pPayMethodIban">
+        <input type="radio" name="pPayMethod" id="pPayMethodIban" value="iban">
+        <span class="po-ic"><i data-lucide="landmark"></i></span>
+        <span class="po-tx"><b>IBAN (virement bancaire)</b><span>24 à 48 h ouvrées</span></span>
+        <span class="po-ck"><i data-lucide="check"></i></span>
+      </label>
+    </div>
   </div>
+
+  <!-- Champs paiement mobile -->
+  <div id="mobileFields">
     <div class="fld" style="margin-bottom:0">
-    <label>MÉTHODE PRÉFÉRÉE</label>
-    <select id="pPayMethod">
-      <option value="mobile_money">Paiement mobile (instantané, gratuit)</option>
-      <option value="bank">Virement bancaire (24-48h ouvrées)</option>
-    </select>
+      <label>NUMÉRO DE PAIEMENT MOBILE *</label>
+      <input id="pPayPhone" type="tel" inputmode="numeric" autocomplete="off" placeholder="77 123 45 67">
+      <div class="hint">C'est sur ce numéro que tu reçois ta cagnotte chaque lundi. Vérifie-le bien — une erreur = argent envoyé à quelqu'un d'autre.</div>
+    </div>
   </div>
 
-  <!-- Bandeau délai selon méthode -->
-  <div id="delayBanner" style="margin-top:10px;background:#f0fdf4;border:1.5px solid #a7f3d0;border-radius:12px;padding:11px 13px;font-size:11.5px;color:#065f46;font-weight:700;line-height:1.55">
-    ⚡ <b>Paiement mobile</b> : reversé chaque <b>lundi</b>, reçu en quelques secondes. Aucun frais.
-  </div>
-
-  <!-- Champs bancaires (cachés par défaut) -->
-  <div id="bankFields" style="display:none;margin-top:10px">
+  <!-- Champs IBAN / virement bancaire -->
+  <div id="bankFields" style="display:none">
     <div class="fld">
-      <label>BANQUE</label>
+      <label>BANQUE *</label>
       <select id="pBank">
         <option value="">Choisir ta banque…</option>
         <option>CBAO</option>
@@ -146,20 +180,29 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
     </div>
     <div class="fld">
       <label>TITULAIRE DU COMPTE *</label>
-      <input id="pBankName" placeholder="Nom exact comme sur ton compte">
+      <input id="pBankName" autocomplete="off" placeholder="Nom exact comme sur ton compte">
     </div>
     <div class="fld" style="margin-bottom:0">
       <label>IBAN / NUMÉRO DE COMPTE *</label>
-      <input id="pIban" placeholder="Ex : SN08 SN01 0012 3456 7890 1234 5678">
-      <div class="hint">Demande ton RIB à ta banque — l'IBAN commence par SN.</div>
+      <input id="pIban" autocomplete="off" placeholder="Ex : SN83 K001 0015 2000 0256 9000 5100">
+      <div class="hint">Ton IBAN figure sur ton RIB (il commence par SN et comporte 28 caractères). Un RIB ou numéro de compte local est aussi accepté.</div>
     </div>
   </div>
+
+  <!-- Bandeau délai selon méthode -->
+  <div id="delayBanner" class="pay-delay" role="status">
+    ⚡ <b>Paiement mobile</b> : reversé chaque <b>lundi</b>, reçu en quelques secondes. Aucun frais.
+  </div>
+
+  <!-- Message d'erreur ou de confirmation du choix -->
+  <div id="payoutMsg" class="pay-msg" role="alert"></div>
+  <div id="payoutRecap" class="pay-recap"></div>
 </div>
 
 <!-- Xeweul : RCCM/NINEA -->
 <div class="xeweul-card">
   <h3><i data-lucide="badge-check"></i>Passer au niveau Xeweul ✓</h3>
-  <p>Ajoute ton numéro RCCM ou NINEA → badge vert officiel, commission réduite à 5%, produits illimités, top des recherches. Vérification admin sous 24h.</p>
+  <p>Ajoute ton numéro RCCM ou NINEA → badge vert officiel, badge officiel de confiance, produits illimités, top des recherches. Vérification admin sous 24h. La commission SEN TEW reste de 8 % TTC (Conditions Vendeurs).</p>
   <div class="fld" style="margin:12px 0 0">
     <label>NUMÉRO RCCM OU NINEA</label>
     <input id="pRccm" placeholder="Ex : SN.DKR.2026.A.1234">
@@ -195,7 +238,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <button class="btn" id="saveBtn" style="margin:16px 14px 0;width:calc(100% - 28px)"><i data-lucide="save"></i>Enregistrer les modifications</button>
 <div class="saved" id="savedBox"><i data-lucide="check-circle" style="width:15px;height:15px"></i>Modifications enregistrées ✓</div>
 
-<div class="tip" onclick="alert('Paramètres bien réglés = plus de ventes\n\n• Logo pro = confiance immédiate du client\n• Description unique = tu te démarques des concurrents\n• RCCM ajouté = niveau Xeweul ✓ = -3% de commission = des milliers de F économisés chaque mois\n• Notifications activées = tu ne rates jamais une commande\n\nⓘ Vérifie ton numéro de reversement : une erreur = argent perdu.')"><span>ⓘ</span><span>Astuce : ajouter ton RCCM/NINEA te fait économiser <b>3% sur chaque vente</b> (commission 8% → 5%). Clique pour le calcul.</span></div>
+<div class="tip" onclick="alert('Paramètres bien réglés = plus de ventes\n\n• Logo pro = confiance immédiate du client\n• Description unique = tu te démarques des concurrents\n• RCCM ajouté = niveau Xeweul ✓ = badge officiel + produits illimités + top des recherches\n• Notifications activées = tu ne rates jamais une commande\n\nⓘ Vérifie ton numéro de reversement : une erreur = argent perdu.')"><span>ⓘ</span><span>Astuce : ajouter ton RCCM/NINEA débloque le niveau Xeweul ✓ (badge officiel, produits illimités, top des recherches). La commission reste de 8 % TTC (Conditions Vendeurs).</span></div>
 
 <nav class="bottom-nav">
   <a href="index.html"><i data-lucide="home"></i>Accueil</a>
@@ -218,6 +261,83 @@ if(!VENDOR_ID){location.replace('login.html?next='+encodeURIComponent(location.p
 
 var NEW_LOGO_URL=null;
 
+/* ===== Reversement : Mobile ou IBAN ===== */
+var PAYOUT={method:'mobile_money'};
+var PAYOUT_LABELS={iban:'IBAN (virement bancaire)',mobile_money:'Mobile (paiement mobile)'};
+function escHtml(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function payoutNormPhone(v){
+  var d=String(v||'').replace(/\D/g,'');
+  if(d.length===14&&d.slice(0,5)==='00221')d=d.slice(5);
+  else if(d.length===12&&d.slice(0,3)==='221')d=d.slice(3);
+  return /^7\d{8}$/.test(d)?d:'';
+}
+function payoutFmtPhone(v){
+  var d=payoutNormPhone(v)||String(v||'').replace(/\D/g,'');
+  return d.length===9?d.slice(0,2)+' '+d.slice(2,5)+' '+d.slice(5,7)+' '+d.slice(7,9):d;
+}
+function payoutNormIban(v){return String(v||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();}
+function payoutIbanLooksOk(v){
+  var n=payoutNormIban(v);
+  if(n.length<8||n.length>34||!/^[A-Z0-9]+$/.test(n))return false;
+  if(/^SN\d{2}[A-Z0-9]{24}$/.test(n))return true;
+  if(n.slice(0,2)==='SN'&&n.length>=24&&n.length<=30)return false;
+  return true;
+}
+function clearPayoutMsg(){
+  var m=$('payoutMsg'); if(!m)return;
+  m.className='pay-msg'; m.textContent=''; m.style.display='none';
+}
+function showPayoutMsg(msg){
+  var m=$('payoutMsg'); if(!m)return;
+  m.className='pay-msg err'; m.innerHTML='<i data-lucide="alert-circle" style="width:15px;height:15px;flex-shrink:0;margin-top:1px"></i><span>'+escHtml(msg)+'</span>';
+  m.style.display='flex';
+  if(window.lucide&&lucide.createIcons)lucide.createIcons();
+}
+function setPayMethod(m){
+  PAYOUT.method=(m==='iban')?'iban':'mobile_money';
+  var isBank=PAYOUT.method==='iban';
+  $('pPayMethodMobile').checked=!isBank;
+  $('pPayMethodIban').checked=isBank;
+  $('optMobile').classList.toggle('on',!isBank);
+  $('optIban').classList.toggle('on',isBank);
+  $('mobileFields').style.display=isBank?'none':'block';
+  $('bankFields').style.display=isBank?'block':'none';
+  var b=$('delayBanner');
+  if(b){
+    b.className=isBank?'pay-delay bank':'pay-delay';
+    b.innerHTML=isBank
+      ?'🏦 <b>Virement bancaire</b> : déclenché chaque <b>lundi</b>, reçu sous <b>24 à 48 h ouvrées</b>. Frais : 500 F par virement.'
+      :'⚡ <b>Paiement mobile</b> : reversé chaque <b>lundi</b>, reçu en quelques secondes. Aucun frais.';
+  }
+  clearPayoutMsg();
+}
+function renderPayoutRecap(v){
+  var box=$('payoutRecap'); if(!box)return;
+  if(!v||!v.payout_method){box.className='pay-recap';box.innerHTML='';return;}
+  var txt;
+  if(v.payout_method==='iban'){
+    txt='<b>IBAN (virement bancaire)</b> · '+escHtml(v.payout_bank||'—')+' · '+escHtml(v.payout_account_holder||'—')+' · '+escHtml(v.payout_iban_masked||'');
+  }else{
+    txt='<b>Mobile (paiement mobile)</b> · '+escHtml(v.payout_mobile_masked||'');
+  }
+  box.innerHTML='<i data-lucide="check-circle" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"></i>Coordonnées enregistrées : '+txt;
+  box.className='pay-recap show';
+  if(window.lucide&&lucide.createIcons)lucide.createIcons();
+}
+function payoutPayload(){
+  if(PAYOUT.method==='mobile_money'){
+    var ph=payoutNormPhone($('pPayPhone').value);
+    if(!ph)return {error:'Entre ton numéro de paiement mobile (9 chiffres, ex. 77 123 45 67).',focus:'pPayPhone'};
+    return {args:{p_method:'mobile_money',p_mobile_phone:ph,p_bank:null,p_account_holder:null,p_iban:null}};
+  }
+  var bank=$('pBank').value.trim(),holder=$('pBankName').value.trim(),iban=payoutNormIban($('pIban').value);
+  if(!bank)return {error:'Choisis ta banque pour le virement bancaire.',focus:'pBank'};
+  if(!holder)return {error:'Entre le titulaire du compte (nom exact comme sur ton compte).',focus:'pBankName'};
+  if(!iban)return {error:'Entre ton IBAN ou ton RIB (l\'IBAN commence par SN).',focus:'pIban'};
+  if(!payoutIbanLooksOk(iban))return {error:'IBAN ou RIB invalide : IBAN SN de 28 caractères (SN + 2 chiffres + 24 caractères) ou RIB local de 8 à 34 caractères.',focus:'pIban'};
+  return {args:{p_method:'iban',p_mobile_phone:null,p_bank:bank,p_account_holder:holder,p_iban:iban}};
+}
+
 /* Charger les données actuelles */
 supaRpc('sentew_vendor_me',{})
 .then(function(v){
@@ -226,7 +346,19 @@ supaRpc('sentew_vendor_me',{})
   $('pDesc').value=v.description||'';
   $('pCity').value=v.city||'';
   if(v.logo_url)$('logoPreview').src=v.logo_url;
-  if(v.phone)$('pPayPhone').value=v.phone;
+  /* Mode de reversement enregistré (nouveaux champs) ou ancien choix */
+  var hasSaved=!!v.payout_method;
+  var initial=v.payout_method||((v.default_carrier==='bank'||v.default_carrier==='iban')?'iban':'mobile_money');
+  if(v.payout_mobile_phone)$('pPayPhone').value=v.payout_mobile_display||payoutFmtPhone(v.payout_mobile_phone);
+  else if(!hasSaved&&v.phone)$('pPayPhone').value=payoutFmtPhone(v.phone);
+  if(v.payout_bank){
+    $('pBank').value=v.payout_bank;
+    if($('pBank').value!==v.payout_bank){var o=document.createElement('option');o.textContent=v.payout_bank;o.selected=true;$('pBank').appendChild(o);}
+  }
+  if(v.payout_account_holder)$('pBankName').value=v.payout_account_holder;
+  if(v.payout_iban)$('pIban').value=v.payout_iban_display||v.payout_iban;
+  setPayMethod(initial);
+  if(hasSaved)renderPayoutRecap(v);
 }).catch(function(){});
 
 /* Logo preview local */
@@ -247,15 +379,11 @@ document.querySelectorAll('.toggle-row').forEach(function(t){
   };
 });
 
-  /* ===== Bascule méthode de reversement ===== */
-document.getElementById('pPayMethod').addEventListener('change',function(){
-  var isBank=this.value==='bank';
-  document.getElementById('bankFields').style.display=isBank?'block':'none';
-  document.getElementById('delayBanner').innerHTML=isBank
-    ?'🏦 <b>Virement bancaire</b> : déclenché chaque <b>lundi</b>, reçu sous <b>24 à 48h ouvrées</b> (mardi/mercredi au plus tard). Frais : 500 F par virement.'
-    :'⚡ <b>Paiement mobile</b> : reversé chaque <b>lundi</b>, reçu en quelques secondes. Aucun frais.';
-  lucide.createIcons();
+  /* ===== Bascule méthode de reversement (Mobile / IBAN) ===== */
+document.querySelectorAll('input[name="pPayMethod"]').forEach(function(r){
+  r.addEventListener('change',function(){if(this.checked)setPayMethod(this.value);});
 });
+setPayMethod('mobile_money');
 
 /* Restaurer les toggles */
 (function(){
@@ -269,7 +397,7 @@ document.getElementById('pPayMethod').addEventListener('change',function(){
 $('rccmBtn').onclick=function(){
   var rccm=$('pRccm').value.trim();
   if(rccm.length<6){alert('Entre ton numéro RCCM ou NINEA complet.');return}
-  if(!confirm('Soumettre « '+rccm+' » pour vérification ?\n\nL\'admin vérifie sous 24h. Si valide :\n• Badge vert ✓ officiel\n• Commission 8% → 5%\n• Produits illimités\n• Top des recherches'))return;
+  if(!confirm('Soumettre « '+rccm+' » pour vérification ?\n\nL\'admin vérifie sous 24h. Si valide :\n• Badge vert ✓ officiel\n• Commission inchangée : 8 % TTC (Conditions Vendeurs)\n• Produits illimités\n• Top des recherches'))return;
   /* Enregistre la demande (en attente de validation admin) */
   fetch(SUPA_URL+'/rest/v1/rpc/sentew_vendor_update',{
     method:'POST',
@@ -283,32 +411,62 @@ $('rccmBtn').onclick=function(){
   });
 };
 
-/* Enregistrer */
+/* Enregistrer (boutique + mode de reversement) */
 $('saveBtn').onclick=function(){
   var name=$('pShopName').value.trim();
   if(name.length<3){alert('Nom de boutique trop court.');return}
+  var pl=payoutPayload();
+  if(pl.error){
+    showPayoutMsg(pl.error);
+    var fel=$(pl.focus); if(fel)fel.focus();
+    $('payoutCard').scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
   var btn=this;btn.disabled=true;btn.innerHTML='Enregistrement…';
+  function resetBtn(){btn.disabled=false;btn.innerHTML='<i data-lucide="save"></i>Enregistrer les modifications';lucide.createIcons();}
   fetch(SUPA_URL+'/rest/v1/rpc/sentew_vendor_update',{
     method:'POST',
     headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
     body:JSON.stringify({
-      p_token:currentSessionToken(),p_vendor:VENDOR_ID,p_shop_name:name,p_description:$('pDesc').value.trim(),p_city:$('pCity').value.trim(),
-      p_phone:$('pPayPhone').value.replace(/\s/g,''),p_default_carrier:document.getElementById('pPayMethod').value
+      p_token:currentSessionToken(),p_vendor:VENDOR_ID,p_shop_name:name,p_description:$('pDesc').value.trim(),p_city:$('pCity').value.trim()
     })
   })
   .then(function(r){
     return r.json().then(function(ok){
-    btn.disabled=false;btn.innerHTML='<i data-lucide="save"></i>Enregistrer les modifications';lucide.createIcons();
-    if(r.ok&&ok){
-      $('savedBox').classList.add('show');
-      setTimeout(function(){$('savedBox').classList.remove('show')},3000);
-    }else{
-      alert('Session expirée ou enregistrement refusé. Reconnecte-toi et réessaie.');
-    }
+      if(!(r.ok&&ok)){
+        resetBtn();
+        alert('Session expirée ou enregistrement refusé. Reconnecte-toi et réessaie.');
+        return;
+      }
+      var args={p_token:currentSessionToken()};
+      Object.keys(pl.args).forEach(function(k){args[k]=pl.args[k];});
+      fetch(SUPA_URL+'/rest/v1/rpc/sentew_vendor_payout_save',{
+        method:'POST',
+        headers:{apikey:SUPA_KEY,Authorization:'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
+        body:JSON.stringify(args)
+      }).then(function(r2){
+        return r2.json().then(function(res){
+          resetBtn();
+          if(r2.ok&&res&&res.ok){
+            clearPayoutMsg();
+            if(res.payout_mobile_display)$('pPayPhone').value=res.payout_mobile_display;
+            if(res.payout_iban_display)$('pIban').value=res.payout_iban_display;
+            renderPayoutRecap(res);
+            $('savedBox').classList.add('show');
+            setTimeout(function(){$('savedBox').classList.remove('show')},3000);
+          }else{
+            var msg=(res&&res.message)||'Enregistrement du mode de reversement refusé. Vérifie les champs et réessaie.';
+            showPayoutMsg(msg);
+            $('payoutCard').scrollIntoView({behavior:'smooth',block:'center'});
+          }
+        });
+      }).catch(function(){
+        resetBtn();showPayoutMsg('Erreur réseau. Réessaie.');
+      });
     });
   })
   .catch(function(){
-    btn.disabled=false;btn.innerHTML='<i data-lucide="save"></i>Enregistrer les modifications';lucide.createIcons();
+    resetBtn();
     alert('Erreur réseau. Réessaie.');
   });
 };

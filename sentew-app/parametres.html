@@ -36,10 +36,10 @@
   <!-- Notifications -->
   <h2 class="section-title" id="notifs"><i data-lucide="bell" class="icon icon-sm icon-or"></i> NOTIFICATIONS</h2>
   <div style="background:#fff;border:1px solid #e5e5e0;border-radius:14px;overflow:hidden;margin-bottom:14px;box-shadow:0 2px 8px rgba(15,107,78,0.05)">
-    <label style="padding:14px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #f5f5f0;cursor:pointer"><i data-lucide="package" class="icon icon-md icon-or"></i><span style="flex:1;font-size:14px;font-weight:600;color:#0a1f17">Commandes & livraisons</span><input type="checkbox" checked style="width:auto;padding:0"></label>
-    <label style="padding:14px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #f5f5f0;cursor:pointer"><i data-lucide="flame" class="icon icon-md icon-rouge"></i><span style="flex:1;font-size:14px;font-weight:600;color:#0a1f17">Promos & ventes flash</span><input type="checkbox" checked style="width:auto;padding:0"></label>
-    <label style="padding:14px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #f5f5f0;cursor:pointer"><i data-lucide="message-circle" class="icon icon-md icon-bleu"></i><span style="flex:1;font-size:14px;font-weight:600;color:#0a1f17">Messages vendeurs</span><input type="checkbox" checked style="width:auto;padding:0"></label>
-    <label style="padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer"><i data-lucide="mail" class="icon icon-md icon-vert"></i><span style="flex:1;font-size:14px;font-weight:600;color:#0a1f17">Newsletter hebdo</span><input type="checkbox" style="width:auto;padding:0"></label>
+    <label style="padding:14px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #f5f5f0;cursor:pointer"><i data-lucide="package" class="icon icon-md icon-or"></i><span style="flex:1;font-size:14px;font-weight:600;color:#0a1f17">Commandes & livraisons</span><input type="checkbox" id="notifOrders" data-notif="orders" checked style="width:auto;padding:0"></label>
+    <label style="padding:14px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #f5f5f0;cursor:pointer"><i data-lucide="flame" class="icon icon-md icon-rouge"></i><span style="flex:1;font-size:14px;font-weight:600;color:#0a1f17">Promos &amp; ventes flash</span><input type="checkbox" id="notifPromos" data-notif="promos" checked style="width:auto;padding:0"></label>
+    <label style="padding:14px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #f5f5f0;cursor:pointer"><i data-lucide="message-circle" class="icon icon-md icon-bleu"></i><span style="flex:1;font-size:14px;font-weight:600;color:#0a1f17">Messages vendeurs</span><input type="checkbox" id="notifMessages" data-notif="messages" checked style="width:auto;padding:0"></label>
+    <label style="padding:14px 16px;display:flex;align-items:center;gap:12px;cursor:pointer"><i data-lucide="mail" class="icon icon-md icon-vert"></i><span style="flex:1;font-size:14px;font-weight:600;color:#0a1f17">Newsletter hebdo</span><input type="checkbox" id="notifNews" data-notif="news" style="width:auto;padding:0"></label>
   </div>
 
   <!-- Confidentialité & sécurité -->
@@ -107,5 +107,20 @@ lucide.createIcons();
 })();
 </script>
 <script src="js/i18n.js"></script>
+<script>
+/* Préférences de notifications : enregistrées sur cet appareil et appliquées à la liste des notifications */
+(function(){
+  var KEY='sentew_notif_prefs';
+  var DEF={orders:true,promos:true,messages:true,news:false};
+  function read(){try{var p=JSON.parse(localStorage.getItem(KEY)||'null');return (p&&typeof p==='object')?Object.assign({},DEF,p):DEF;}catch(e){return DEF;}}
+  function save(p){try{localStorage.setItem(KEY,JSON.stringify(p));}catch(e){}}
+  var prefs=read();
+  document.querySelectorAll('input[data-notif]').forEach(function(el){
+    var k=el.getAttribute('data-notif');
+    el.checked=prefs[k]!==false;
+    el.addEventListener('change',function(){var p=read();p[k]=!!el.checked;save(p);});
+  });
+})();
+</script>
 </body>
 </html>

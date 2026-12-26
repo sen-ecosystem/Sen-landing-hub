@@ -107,7 +107,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <div class="topbar">
   <div class="tb-row">
     <img class="logo" id="shopLogo" src="assets/logo.png" onerror="this.style.background='#4ade80'">
-    <div class="sn"><b id="shopName">Ma boutique</b><span id="shopStats">Chargement…</span></div>
+    <div class="sn"><b id="shopName">Ma boutique</b><span id="founderBadge" style="display:none;width:auto;font-size:10px;font-weight:900;color:#b07a1f;margin-top:2px">🏅 Vendeur fondateur</span><span id="shopStats">Chargement…</span></div>
     <a class="tb-ico" href="messages.html"><i data-lucide="message-circle"></i></a>
     <a class="tb-ico" href="profil.html"><i data-lucide="settings"></i></a>
   </div>
@@ -118,6 +118,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
   </div>
   <div class="prog-bar"><div class="pb-fill" id="pbFill" style="width:0%"></div></div>
   <div class="prog-txt" id="pbTxt">—</div>
+  <div class="prog-txt" id="offerLine" style="display:none;color:#0f6b4e;font-weight:800"></div>
 </div>
 
 <div class="stats-grid" id="statsGrid"></div>
@@ -125,7 +126,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <div class="cagnotte">
   <div class="cg-lab">TA CAGNOTTE À REVERSER</div>
   <div class="cg-val" id="cgVal">— F</div>
-  <div class="cg-sub" id="cgSub">Reversement automatique chaque lundi sur ton numéro paiement mobile.</div>
+  <div class="cg-sub" id="cgSub">Reversement dans un délai maximal de sept (7) jours ouvrables à compter de la confirmation de livraison (Conditions Vendeurs, art. 13).</div>
   <a class="cg-btn" href="portefeuille.html">Voir mon portefeuille →</a>
 </div>
 
@@ -180,10 +181,12 @@ if(!VENDOR_ID){location.replace('login.html?next='+encodeURIComponent(location.p
 
 /* ===== Niveaux vendeur ===== */
 var LEVELS={
-  teranga:{med:'🥉',name:'Teranga',comm:8,next:'jaay',threshold:500,liveEnabled:false},
-  jaay:   {med:'🥈',name:'Jaay',   comm:6,next:'xeweul',threshold:1500,liveEnabled:true},
-  xeweul: {med:'🥇',name:'Xeweul ✓',comm:5,next:null,threshold:null,liveEnabled:true}
+  teranga:{med:'🥉',name:'Teranga',next:'jaay',threshold:500,liveEnabled:false},
+  jaay:   {med:'🥈',name:'Jaay',   next:'xeweul',threshold:1500,liveEnabled:true},
+  xeweul: {med:'🥇',name:'Xeweul ✓',next:null,threshold:null,liveEnabled:true}
 };
+var EFF_COMM=8, OFFER=null;
+function fmtRate(r){r=Number(r);return (Math.round(r*100)%100===0)?String(Math.round(r)):r.toFixed(1);}
 
 /* Calcul des points vendeur (basé sur commandes) */
 function calcPoints(orders){
@@ -206,11 +209,14 @@ function levelFromPoints(pts,hasDocs){
 Promise.all([
   supaRpc('sentew_vendor_me',{}),
   supaRpc('sentew_vendor_products',{}),
-  supaRpc('sentew_vendor_orders',{})
+  supaRpc('sentew_vendor_orders',{}),
+  supaRpc('sentew_vendor_launch_offer',{})
 ]).then(function(res){
   var vendor=(res[0]&&!res[0].error&&res[0].id)?res[0]:{shop_name:'Ma boutique',rating:5,followers:0,is_verified:false,commission_rate:8};
   var products=Array.isArray(res[1])?res[1]:[];
   var orders=Array.isArray(res[2])?res[2]:[];
+  OFFER=(res[3]&&res[3].ok)?res[3]:null;
+  EFF_COMM=(OFFER&&typeof OFFER.effective_rate==='number')?OFFER.effective_rate:(Number(vendor.commission_rate)||8);
   window.__vendorProducts=products;
 
   $('shopName').textContent=vendor.shop_name;
@@ -222,14 +228,24 @@ Promise.all([
   var L=LEVELS[levelKey];
   $('lbMed').textContent=L.med;
   $('lbName').textContent=L.name;
-  $('lbComm').textContent=L.comm+'%';
+  $('lbComm').textContent=fmtRate(EFF_COMM)+'%';
   $('lbPts').textContent=pts+' pts vendeur';
+  var fb=$('founderBadge');
+  if(OFFER&&OFFER.offer_applied&&OFFER.offer){
+    var ofr=OFFER.offer, parts=[];
+    if(ofr.founder_badge) parts.push('badge « vendeur fondateur »');
+    if(Number(ofr.ai_photos)>0) parts.push(ofr.ai_photos+' photo(s) IA offerte(s)');
+    if(Number(ofr.featured_days)>0) parts.push('mise en avant accueil '+ofr.featured_days+' j');
+    if(fb) fb.style.display=ofr.founder_badge?'block':'none';
+    var ol=$('offerLine');
+    if(ol&&parts.length){ol.style.display='block';ol.textContent='Offre de lancement ('+ofr.days_left+' j restants) : '+parts.join(' · ')+' — commission inchangée (8 % TTC)';}
+  } else if(fb){ fb.style.display='none'; }
 
   if(L.next){
     var next=LEVELS[L.next];
     var pct=Math.min(100,Math.round(pts/L.threshold*100));
     $('pbFill').style.width=pct+'%';
-    $('pbTxt').textContent='Plus que '+Math.max(0,L.threshold-pts)+' points pour passer '+next.name+' (commission '+next.comm+'%)';
+    $('pbTxt').textContent='Plus que '+Math.max(0,L.threshold-pts)+' points pour passer '+next.name+' (badge et outils en plus — commission identique : 8 % TTC)';
   }else{
     $('pbFill').style.width='100%';
     $('pbTxt').textContent='Niveau maximum atteint';
@@ -246,9 +262,9 @@ Promise.all([
   lucide.createIcons();
 
   var caTotal=orders.filter(function(o){return o.status==='delivered'}).reduce(function(s,o){return s+(o.total||0)},0);
-  var cagnotte=Math.round(caTotal*(100-L.comm)/100);
+  var cagnotte=Math.round(caTotal*(100-EFF_COMM)/100);
   $('cgVal').textContent=fmt(cagnotte);
-  $('cgSub').innerHTML='Après commission SEN TEW ('+L.comm+'%). Reversement chaque lundi sur ton numéro paiement mobile.';
+  $('cgSub').innerHTML='Après commission SEN TEW ('+fmtRate(EFF_COMM)+' %, taux unique Conditions Vendeurs). Reversement dans un délai maximal de sept (7) jours ouvrables à compter de la confirmation de livraison (Conditions Vendeurs, art. 13), sur ton mobile ou ton IBAN.';
   loadVendorLedger();
 
   var toDo=orders.filter(function(o){return o.status==='confirmed'||o.status==='preparing'}).slice(0,5);
@@ -276,7 +292,7 @@ Promise.all([
     };
   }
 
-  window._levelData={pts:pts,level:L,vendor:vendor,orders:orders};
+  window._levelData={pts:pts,level:L,vendor:vendor,orders:orders,offer:OFFER,effective_comm:EFF_COMM};
 });
 
 function fmtDateLedger(d){if(!d)return'';try{var x=new Date(d);return x.toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})+' '+x.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}catch(e){return''}}
@@ -309,10 +325,10 @@ function stat(cls,ico,val,lab){
 function showLevelUp(){
   var d=window._levelData||{};
   var L=d.level||LEVELS.teranga;
-  var msg='Ton niveau : '+L.med+' '+L.name+'\nCommission : '+L.comm+'%\nPoints vendeur : '+(d.pts||0);
+  var msg='Ton niveau : '+L.med+' '+L.name+'\nCommission SEN TEW : '+fmtRate(EFF_COMM)+' % TTC (taux unique, Conditions Vendeurs)'+(OFFER&&OFFER.offer_applied&&OFFER.offer?'\nOffre de lancement : '+(OFFER.offer.founder_badge?'badge « vendeur fondateur » ':'')+(Number(OFFER.offer.ai_photos)>0?OFFER.offer.ai_photos+' photo(s) IA offertes ':'')+(Number(OFFER.offer.featured_days)>0?'mise en avant accueil '+OFFER.offer.featured_days+' j ':'')+'('+OFFER.offer.days_left+' j restants) — commission inchangée, 8 % TTC':'')+'\nPoints vendeur : '+(d.pts||0);
   if(L.next){
     var next=LEVELS[L.next];
-    msg+='\n\nPour passer '+next.med+' '+next.name+' ('+next.comm+'% commission) :\n';
+    msg+='\n\nPour passer '+next.med+' '+next.name+' (badge et outils en plus, commission inchangée) :\n';
     msg+='• Encore '+Math.max(0,L.threshold-(d.pts||0))+' points\n\n';
     msg+='COMMENT GAGNER DES POINTS :\n';
     msg+='• Livraison réussie : +10 pts\n';

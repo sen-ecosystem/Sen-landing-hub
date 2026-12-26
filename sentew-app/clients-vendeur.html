@@ -63,6 +63,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <script src="js/supabase.js"></script>
+<script src="js/contact-safe.js"></script>
 
 <link rel="stylesheet" href="css/ui.css">
 <script src="js/ui.js"></script>
@@ -90,7 +91,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 
 <div class="search">
   <i data-lucide="search"></i>
-  <input id="searchInput" placeholder="Rechercher un client par nom ou téléphone…">
+  <input id="searchInput" placeholder="Rechercher un client par nom ou fin de téléphone…">
 </div>
 
 <div class="seg">
@@ -204,7 +205,7 @@ function renderList(){
     return '<div class="client">'+
       '<div class="cl-ava">'+(c.name.charAt(0).toUpperCase())+'</div>'+
       '<div class="cl-txt"><b>'+esc(c.name)+'</b> '+tags+
-      '<span class="cl-sub">'+esc(c.phone)+' · '+last+'</span></div>'+
+      '<span class="cl-sub">'+(c.phone?('Tél. masqué : '+esc(c.phone)+' · '):'')+'Contact sécurisé SEN TEW · '+last+'</span></div>'+
       '<div class="cl-right"><span class="ca">'+fmt(c.total)+'</span>'+
       '<span class="nb">'+c.orders+' commande(s)</span></div></div>';
   }).join('');

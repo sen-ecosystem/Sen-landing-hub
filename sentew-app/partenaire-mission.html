@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/ui.css">
 <script src="js/ui.js"></script>
 <script src="js/partenaire.js"></script>
+<script src="js/contact-safe.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -181,9 +182,11 @@
     pill.textContent = m.status_label || window.partnerStatusLabel(m.status);
     pill.className = 'pst ' + toneOf(m.status);
     el('mRecipient').textContent = emptyDash(m.recipient_name);
-    if (m.recipient_phone) {
-      el('mPhone').innerHTML = '<a class="plink" href="tel:' + window.partEsc(m.recipient_phone.replace(/[^+\d]/g, '')) + '">' + window.partEsc(m.recipient_phone) + '</a>';
-    } else { el('mPhone').textContent = '—'; }
+    /* Coordonnées du destinataire masquées : appel via le numéro SEN TEW */
+    el('mPhone').innerHTML = '<a class="plink" href="#" data-safe-call>Contact sécurisé SEN TEW</a>';
+    if (window.SENTEW_SAFE) {
+      if (window.SENTEW_SAFE.refresh) window.SENTEW_SAFE.refresh();
+    }
     el('mAddress').textContent = emptyDash(m.address);
     el('mCity').textContent = emptyDash(m.city);
     if (m.notes) { el('mNotesRow').hidden = false; el('mNotes').textContent = m.notes; } else { el('mNotesRow').hidden = true; }

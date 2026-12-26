@@ -11,6 +11,7 @@
 <script src="js/translate-live.js"></script>
 <script src="js/security-shield.js"></script>
 <script src="js/supabase.js"></script>
+<script src="js/contact-safe.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;color:#0a1f17;padding-bottom:90px}
@@ -91,6 +92,19 @@ async function load(){
   try{
     var rows=await supaRpc('sentew_my_notifications',{p_token:currentSessionToken()});
     if(!Array.isArray(rows)) rows=[];
+    /* Préférences de notifications de l'appareil (Paramètres → Notifications) */
+    try{
+      var _prefs=JSON.parse(localStorage.getItem('sentew_notif_prefs')||'null');
+      if(_prefs){
+        var _cat=function(t){t=String(t||'').toLowerCase();
+          if(/order|commande|livr|deliver|ship/.test(t))return 'orders';
+          if(/promo|flash|campaign|event|boost|^ad/.test(t))return 'promos';
+          if(/message|chat|admin_msg|^msg/.test(t))return 'messages';
+          if(/news/.test(t))return 'news';
+          return '';};
+        rows=rows.filter(function(n){var c=_cat(n.type);return !c||_prefs[c]!==false;});
+      }
+    }catch(e){}
     if(!rows.length){
       el.innerHTML='<div class="empty"><i data-lucide="inbox"></i><h3>Aucune notification</h3><p>Les messages de l\'équipe SEN TEW apparaîtront ici.</p></div>';
       lucide.createIcons();return;
@@ -98,7 +112,7 @@ async function load(){
     el.innerHTML=rows.map(function(n,idx){
       return '<div class="nitem '+(n.is_read?'read':'unread')+'" data-id="'+n.id+'">'
         +'<div class="ni"><i data-lucide="'+iconFor(n.type)+'"></i></div>'
-        +'<div class="nc"><b>'+esc(n.title)+'</b><p class="st-notif-text" data-idx="'+idx+'">'+esc(n.message)+'</p><span class="st-notif-slot" data-idx="'+idx+'"></span>'
+        +'<div class="nc"><b>'+esc(window.SENTEW_SAFE?SENTEW_SAFE.filterText(n.title):n.title)+'</b><p class="st-notif-text" data-idx="'+idx+'">'+esc(window.SENTEW_SAFE?SENTEW_SAFE.filterText(n.message):n.message)+'</p><span class="st-notif-slot" data-idx="'+idx+'"></span>'
         +'<small>'+new Date(n.created_at).toLocaleString('fr-FR')+'</small></div>'
         +'<div class="dot"></div></div>';
     }).join('');

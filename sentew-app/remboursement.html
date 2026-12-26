@@ -27,7 +27,8 @@
 <main class="container">
   <div class="section-card" style="background:linear-gradient(135deg,#0f6b4e,#0a4d38);color:#fff;">
     <h2 style="color:#fff;">Demande de remboursement</h2>
-    <p style="color:#d4a574;">Traitement sous 48h ouvrées</p>
+    <p style="color:#d4a574;">Rétractation : sept (7) jours ouvrables à compter de la réception du Produit · incident apparent à signaler dans les 7 jours suivant la réception (CGV, art. 19.1, 19.2 et 21)</p>
+    <p style="color:#e6f0ec;font-size:12px;line-height:1.5;margin-top:6px;">Remboursement effectué sans frais, dans les mêmes conditions de paiement que celles utilisées lors de la Commande. À titre d'objectif opérationnel, SEN TEW s'efforce d'émettre le remboursement dans un délai de 48 heures ouvrées à compter de la décision de rembourser — délai légal : 15 jours (CGV, art. 19.6).</p>
   </div>
 
   <div class="section-card">
@@ -77,6 +78,30 @@ function getEmail(){try{const u=JSON.parse(localStorage.getItem("sentew_user")||
 function fmt(n){return (Math.round(+n||0)).toLocaleString("fr-FR")+" FCFA";}
 function toast(m,ok){const t=document.createElement("div");t.textContent=m;t.style.cssText="position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:"+(ok===false?"#7f1d1d":"#0f6b4e")+";color:#fff;padding:12px 20px;border-radius:12px;z-index:9999;font-weight:700;font-size:13px;max-width:88%";document.body.appendChild(t);setTimeout(function(){t.remove();},3200);}
 let SEL=null;
+var RETOUR_JOURS=7;
+/* Sept (7) jours ouvrables à compter de la réception du Produit (CGV, art. 19.1 et 19.2) :
+   on décompte les jours écoulés hors dimanche, jour de repos hebdomadaire. */
+function joursOuvrablesEcoules(d){
+  var t = (d instanceof Date) ? d : new Date(d);
+  if(!t || isNaN(t.getTime())) return RETOUR_JOURS + 1;
+  var a = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  var n = new Date();
+  var b = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  var c = 0;
+  while(a.getTime() < b.getTime()){ if(a.getDay() !== 0) c++; a.setDate(a.getDate() + 1); }
+  return c;
+}
+function dansDelaiRetour(x){
+  if(!x||x.status!=='delivered')return false;
+  var d=x.delivered_at||x.updated_at||x.created_at;
+  if(!d)return false;
+  return joursOuvrablesEcoules(d) < RETOUR_JOURS;
+}
+function joursRestants(x){
+  var d=x.delivered_at||x.updated_at||x.created_at;
+  if(!d)return 0;
+  return Math.max(0, RETOUR_JOURS - joursOuvrablesEcoules(d));
+}
 async function loadOrders(){
   const em=getEmail(),box=document.getElementById("orderList");
   if(!em){box.innerHTML='<p style="color:#7f1d1d;font-size:13px">Connecte-toi d abord (Profil) pour voir tes commandes.</p>';return;}
@@ -84,9 +109,25 @@ async function loadOrders(){
   if(!u||!u.id){box.innerHTML='<p style="color:#7f1d1d;font-size:13px">Connecte-toi d abord (Profil) pour voir tes commandes.</p>';return;}
   let o=[];
   try{var _mo=await supaRpc('sentew_my_orders',{p_token:currentSessionToken()});o=(_mo&&Array.isArray(_mo.orders))?_mo.orders:[];}catch(e){}
-  if(!o.length){box.innerHTML='<p style="color:#4a5a52;font-size:13px">Aucune commande trouvée. Le remboursement concerne une commande livrée sous 48 h.</p>';return;}
-  box.innerHTML=o.map(function(x){const code=x.tracking_code||x.code||(""+x.id);const title=(x.items&&x.items[0]&&(x.items[0].name||x.items[0].title))||x.product_name||"Commande";const amt=x.total||x.amount||0;
-   return '<div class="setting-row" data-id="'+x.id+'" data-code="'+code+'" data-amt="'+(+amt)+'" onclick="selOrder(this)" style="cursor:pointer"><div><strong>Commande #'+code+'</strong><br><small>'+title+' — '+fmt(amt)+'</small></div><i data-lucide="chevron-right"></i></div>';}).join("");
+  if(!o.length){box.innerHTML='<p style="color:#4a5a52;font-size:13px">Aucune commande trouvée. Le remboursement concerne une commande livrée depuis moins de 7 jours.</p>';return;}
+  var eligibles=o.filter(dansDelaiRetour);
+  var autres=o.filter(function(x){return !dansDelaiRetour(x);});
+  var h='';
+  if(!eligibles.length){
+    h+='<p style="color:#4a5a52;font-size:13px">Aucune commande livrée depuis moins de 7 jours. La rétractation s\'exerce dans les sept (7) jours ouvrables à compter de la réception du Produit (CGV, art. 19.1 et 19.2).</p>';
+  }else{
+    h+='<p style="color:#0f6b4e;font-size:12px;font-weight:700;margin-bottom:8px">Commandes éligibles (livrées depuis moins de 7 jours) :</p>';
+    h+=eligibles.map(function(x){const code=x.tracking_code||x.code||(""+x.id);const title=(x.items&&x.items[0]&&(x.items[0].name||x.items[0].title))||x.product_name||"Commande";const amt=x.total||x.amount||0;
+     return '<div class="setting-row" data-id="'+x.id+'" data-code="'+code+'" data-amt="'+(+amt)+'" onclick="selOrder(this)" style="cursor:pointer"><div><strong>Commande #'+code+'</strong><br><small>'+title+' — '+fmt(amt)+' · livrée le '+new Date(x.delivered_at||x.created_at).toLocaleDateString('fr-FR')+' · '+joursRestants(x)+' jour(s) restant(s)</small></div><i data-lucide="chevron-right"></i></div>';}).join("");
+  }
+  if(autres.length){
+    h+='<div style="margin-top:12px;border-top:1px solid #f0f0ea;padding-top:10px"><p style="color:#7a5600;font-size:12px;font-weight:700;margin-bottom:6px">Commandes hors délai (plus de 7 jours après la livraison) ou non livrées :</p>';
+    h+=autres.slice(0,8).map(function(x){const code=x.tracking_code||x.code||(""+x.id);const amt=x.total||x.amount||0;
+     var why=(x.status!=='delivered')?'pas encore livrée — remboursement possible après livraison':'délai de 7 jours après la livraison dépassé';
+     return '<div style="opacity:.65;padding:9px 0;border-bottom:1px solid #f3f4f2"><strong style="font-size:12.5px">Commande #'+code+'</strong><br><small style="color:#4a5a52">'+fmt(amt)+' — '+why+'</small></div>';}).join("");
+    h+='</div>';
+  }
+  box.innerHTML=h;
   if(window.lucide)lucide.createIcons();
 }
 function selOrder(el){document.querySelectorAll("[data-code]").forEach(function(e){e.style.border="";});el.style.border="2px solid #0f6b4e";el.style.borderRadius="10px";SEL={id:el.dataset.id,code:el.dataset.code,amt:+el.dataset.amt};}
@@ -99,8 +140,8 @@ async function submitRefund(){
   const em=getEmail();if(!em){toast("Connecte-toi d abord.",false);return;}
   const code="RB-"+Date.now().toString(36).toUpperCase();
   const res=await supaRpc("sentew_dispute_create",{p_token:currentSessionToken(),p_payload:{code:code,order_id:/^[0-9a-f-]{36}$/i.test(SEL.id||'')?SEL.id:null,tracking_code:SEL.code,type:"remboursement",details:motif+" — "+desc,amount:SEL.amt,status:"ouvert"}});
-  if(!res||!res.ok){toast("Envoi impossible. Écris à contact@sen-ecosystem.com",false);return;}
-  toast("Demande "+(res.code||code)+" envoyée. Traitement sous 48 h ouvrées.");
+  if(!res||!res.ok){toast((res&&res.message)||"Envoi impossible. Écris à contact@sen-ecosystem.com",false);return;}
+  toast("Demande "+(res.code||code)+" envoyée. Le vendeur contrôle le Produit retourné sous 48 h ; SEN TEW s'efforce d'émettre le remboursement sous 48 h ouvrées après la décision (objectif opérationnel ; délai légal 15 jours).");
   setTimeout(function(){location.href="commandes.html";},1800);
 }
 document.addEventListener("DOMContentLoaded",loadOrders);

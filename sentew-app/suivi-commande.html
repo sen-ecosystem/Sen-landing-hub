@@ -97,6 +97,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <meta name="theme-color" content="#0F6B4E">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <script src="js/supabase.js"></script>
+<script src="js/contact-safe.js"></script>
 
 <link rel="stylesheet" href="css/ui.css">
 <script src="js/ui.js"></script>
@@ -205,9 +206,10 @@ function render(){
     +'<div class="dc-sub" id="dVehicle">Chargement…</div>'
     +'<div class="dc-plate">🏍️ <span id="dPlate">—</span></div>'
     +'<div class="dc-stars" id="dStars"></div>'
+    +'<div class="dc-sub" id="dSafe">Contact sécurisé SEN TEW</div>'
     +'</div>'
     +'<div class="dc-actions">'
-    +'<a class="dc-btn dc-call" id="dCall" href="#">📞</a>'
+    +'<a class="dc-btn dc-call" id="dCall" data-safe-call data-safe-icon href="#" aria-label="Appel masqué via SEN TEW">📞</a>'
     +'<a class="dc-btn dc-msg" id="dMsg" href="#">💬</a>'
     +'</div>'
     +'</div>'
@@ -254,6 +256,7 @@ function render(){
 
   $('main').innerHTML=html;
   lucide.createIcons();
+  if(window.SENTEW_SAFE && window.SENTEW_SAFE.refresh) window.SENTEW_SAFE.refresh();
 
   /* Œil du code secret */
   var eyeBtn=$('eyeCode');
@@ -305,10 +308,12 @@ async function loadDriver(driverId){
       else $('dStars').textContent=(d.total_deliveries||0)+' livraisons';
     }
     if(d.photo_url && $('dPhoto')) $('dPhoto').outerHTML='<img class="dc-photo" id="dPhoto" src="'+esc(d.photo_url)+'" alt="Livreur">';
-    if(d.phone){
-      if($('dCall')) $('dCall').href='tel:'+d.phone;
-      if($('dMsg')) $('dMsg').href='chat.html?to=driver-'+d.id;
+    /* Appel masqué : jamais le numéro personnel du livreur — le serveur ne le renvoie plus */
+    if($('dCall') && window.SENTEW_SAFE) window.SENTEW_SAFE.paintCall($('dCall'));
+    if($('dSafe') && window.SENTEW_SAFE){
+      $('dSafe').textContent=(window.SENTEW_SAFE.label||'Contact sécurisé SEN TEW')+(window.SENTEW_SAFE.relay?' · '+window.SENTEW_SAFE.relay:'');
     }
+    if($('dMsg')) $('dMsg').href='chat.html?to=driver-'+d.id;
     if(d.last_lat && d.last_lng && map){
       placeDriver(d.last_lat,d.last_lng,d.full_name||'Livreur');
     }else{

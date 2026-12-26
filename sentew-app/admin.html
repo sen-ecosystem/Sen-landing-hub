@@ -258,6 +258,7 @@ label.lb{display:block;font-size:11px;font-weight:800;color:#0a1f17;margin:10px 
   <button class="tab" onclick="showTab('budget',this)">Budget<span class="nb" id="nbB"></span></button>
   <button class="tab" onclick="showTab('messages',this)">Messages</button>
   <button class="tab" onclick="showTab('notifs',this)">Notifs<span class="nb" id="nbN"></span></button>
+  <button class="tab" onclick="showTab('comm',this)">Contacts<span class="nb" id="nbComm"></span></button>
   <button class="tab" onclick="showTab('integrations',this)">Intégrations</button>
   <button class="tab" onclick="showTab('archives',this)">🗄 Archives</button>
 </div>
@@ -896,7 +897,7 @@ function loadPilotage(){
   DATA.dels.filter(function(x){return x.status==='pending';}).forEach(function(x){html+='<div class="card2"><div class="row"><div><div class="nm">🗑️ '+esc(x.user_email||'')+'</div><div class="meta">Suppression de compte · '+(x.reason?esc(x.reason)+' · ':'')+fmtDate(x.created_at)+'</div></div><span class="pill rejected">Churn</span></div><div class="actions"><button class="abtn blue" onclick="setDel(\''+x.id+'\',\'contacted\')"><i data-lucide="phone"></i>Contacté</button><button class="abtn danger" onclick="setDel(\''+x.id+'\',\'deleted\')"><i data-lucide="trash-2"></i>Compte supprimé</button></div></div>';});
   $('priorityList').innerHTML=html||'<div class="empty">✅ Aucune demande en attente. Tout est à jour !</div>';
 }
-async function setDel(id,st){await rpc('admin_set_deletion_status',{p_id:id,p_status:st});toast('Demande mise à jour ✅');DATA.dels=DATA.dels=arr(await rpc('sentew_admin_list_deletion_requests',{p_limit:50}));loadPilotage();}
+async function setDel(id,st){var r=await rpc('sentew_admin_set_status',{p_table:'deletion_requests',p_id:id,p_status:st});if(r&&r.__err){toast('❌ Mise à jour refusée : '+String(r.__err).replace(/^[^:]+:\s*/,''));return;}toast('Demande mise à jour ✅');DATA.dels=arr(await rpc('sentew_admin_list_deletion_requests',{p_limit:50}));loadPilotage();}
 
 /* â•â•â•â•â•â•â•â•â•â• STATISTIQUES â•â•â•â•â•â•â•â•â•â• */
 function renderStats(){
@@ -1006,9 +1007,29 @@ async function openDetail(table,id){
   }
   h+='</div><div class="sect"><i data-lucide="globe"></i>Pays / Langue / Devise</div>';
   h+='<div class="card2" style="margin-bottom:10px"><label class="lb">Pays du compte (détermine langue + devise des notifications et bulletins)</label><select class="sin" id="ctrySel_'+x.id+'">'+countryOptions(x.country||'SN')+'</select><button class="abtn ok" style="margin-top:8px" onclick="saveCountry(\''+table+'\',\''+x.id+'\')"><i data-lucide="save"></i>Enregistrer le pays</button></div>';
+  if(table==='vendors')h+='<div class="sect"><i data-lucide="banknote"></i>Reversement</div><div class="card2" id="payoutDetail" style="margin-bottom:10px"><div class="loading">Chargement…</div></div>';
   h+='<div class="sect"><i data-lucide="file-check"></i>Documents d\u2019identité</div><div id="kycZone"><div class="loading">Recherche…</div></div>';
   h+='<div class="actions" style="margin-top:14px">'+actionBtns(table,x)+'</div>';
   $('sheet').innerHTML=h;$('modal').classList.add('on');lucide.createIcons();
+  if(table==='vendors'){
+    rpc('sentew_admin_vendor_payouts',{p_vendor_id:x.id}).then(function(pr){
+      var z=$('payoutDetail');if(!z)return;
+      if(!pr||!pr.ok){z.innerHTML='<div class="empty">Reversements indisponibles.</div>';return;}
+      if(!pr.payout_method){z.innerHTML='<div class="meta" style="color:#b07a1f;font-weight:700">Aucun mode de reversement enregistré par le vendeur (Paramètres boutique).</div>';return;}
+      var lines='';
+      if(pr.payout_method==='iban'){
+        lines='<div class="drow"><b>Mode</b><span>'+esc(pr.payout_method_label||'IBAN (virement bancaire)')+'</span></div>'+
+              '<div class="drow"><b>Banque</b><span>'+esc(pr.payout_bank||'—')+'</span></div>'+
+              '<div class="drow"><b>Titulaire du compte</b><span>'+esc(pr.payout_account_holder||'—')+'</span></div>'+
+              '<div class="drow"><b>IBAN / RIB</b><span>'+esc(pr.payout_iban_display||pr.payout_iban||'—')+'</span></div>';
+      }else{
+        lines='<div class="drow"><b>Mode</b><span>'+esc(pr.payout_method_label||'Mobile (paiement mobile)')+'</span></div>'+
+              '<div class="drow"><b>Numéro de paiement mobile</b><span>'+esc(pr.payout_mobile_display||pr.payout_mobile_phone||'—')+'</span></div>';
+      }
+      z.innerHTML=lines+'<div class="meta" style="margin-top:6px">'+esc(pr.delay_label||'')+'</div>';
+      lucide.createIcons();
+    }).catch(function(){});
+  }
   var docs=await api('kyc_documents','?select=*&order=created_at.desc&limit=100');
   docs=docs.filter(function(dc){return (x.id&&dc.subject_id&&String(dc.subject_id)===String(x.id))||(x.email&&(dc.user_email===x.email||dc.email===x.email||dc.vendor_email===x.email||dc.driver_email===x.email));});
   var z=$('kycZone');if(!z)return;
@@ -1697,18 +1718,20 @@ function dlAvoirPDF(o){
   doc.setTextColor(255,255,255);doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('MONTANT REMBOURSÉ',20,91);
   doc.setFontSize(16);doc.text('- '+fmt(o.total||0),190,91,{align:'right'});
   doc.setTextColor.apply(doc,GREY);doc.setFontSize(9);doc.setFont('helvetica','normal');
-  doc.text('Cet avoir annule la vente correspondante. Le montant est restitué au client sous 48 h.',15,112);
+  doc.text('Cet avoir annule la vente correspondante. Remboursement sans frais, dans les conditions de paiement de la Commande (CGV, art. 19.6) : objectif opérationnel 48 h ouvrées après la décision, délai légal 15 jours.',15,112);
   pdfSignDir(doc,130);
   doc.setFontSize(7);doc.text('SEN TEW SUARL - RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Sacre Coeur 3, Villa 9947, Dakar',105,281,{align:'center'});doc.text('Avoir genere par SEN TEW le '+new Date().toLocaleDateString('fr-FR'),105,285,{align:'center'});
   doc.save('avoir-commande-'+String(o.id).slice(0,8)+'.pdf');
 }
 async function orderRefund(id){
   var o=DATA.orders.find(function(x){return String(x.id)===String(id);});if(!o)return;
-  if(!confirm('Rembourser la commande #'+String(id).slice(0,8)+' de '+fmtN(o.total)+' F ?\nLe client sera notifié et un avoir PDF sera généré.'))return;
-  await api('orders','?id=eq.'+id,{method:'PATCH',body:JSON.stringify({status:'refunded'})});
+  var mode = confirm('Rembourser la commande #'+String(id).slice(0,8)+' de '+fmtN(o.total)+' F ?\n\nOK = créditer le Portefeuille SEN TEW du client\nAnnuler = remboursement sur le moyen de paiement d\'origine') ? 'wallet' : 'origine';
+  if(!confirm('Confirmer le remboursement ('+(mode==='wallet'?'Portefeuille SEN TEW':'moyen de paiement d\'origine')+') de '+fmtN(o.total)+' F ?'))return;
+  var r = await rpc('sentew_admin_order_refund_mode',{p_order_id:id,p_mode:mode,p_note:null});
+  if(!r || !r.ok){ toast('❌ '+((r&&(r.message||r.error||r.__err))||'Remboursement impossible')); return; }
   var mail=o.customer_email||o.user_email||'';
-  await notify(mail,'Remboursement effectué ↩️','Votre commande #'+String(id).slice(0,8)+' a été remboursée ('+fmtN(o.total)+' FCFA). Le montant vous revient sous 48 h.');
-  sendDocEmail(mail,'Votre avoir de remboursement SEN TEW','Commande #'+String(id).slice(0,8)+' remboursée : '+fmtN(o.total)+' FCFA.\nL\u2019avoir PDF signé par la direction fait office de justificatif.');
+  await notify(mail,'Remboursement effectué ↩️','Votre commande #'+String(id).slice(0,8)+' a été remboursée ('+fmtN(o.total)+' FCFA). '+(mode==='wallet'?'Le montant est crédité sur votre Portefeuille SEN TEW (remboursement sans frais — CGV, art. 19.6).':'Remboursement sans frais sur votre moyen de paiement d\'origine (CGV, art. 19.6) ; SEN TEW s\'efforce de l\'émettre sous 48 h ouvrées après la décision — délai légal 15 jours.'));
+  sendDocEmail(mail,'Votre avoir de remboursement SEN TEW','Commande #'+String(id).slice(0,8)+' remboursée : '+fmtN(o.total)+' FCFA.\nMode : '+(mode==='wallet'?'Portefeuille SEN TEW':'moyen de paiement d\'origine')+'.\nL\u2019avoir PDF signé par la direction fait office de justificatif.');
   dlAvoirPDF(o);
   toast('Commande remboursée ✅ avoir généré');
   await loadAll();renderOrders();
@@ -1981,6 +2004,7 @@ function showTab(id,btn){
   if(id==='budget')renderBudget();
   if(id==='messages')renderMessages();
   if(id==='notifs')loadNotifs();
+  if(id==='comm'&&typeof window.renderComm==='function')window.renderComm();
   if(id==='integrations'&&typeof window.renderIntegrations==='function')window.renderIntegrations();
 }
 updateBudgetBadge();
@@ -2134,6 +2158,7 @@ async function renderAds(){
   var subs = arr(res.subscriptions), boosts = arr(res.boosts), banners = arr(res.banners), flash = arr(res.flash), plans = arr(res.plans);
   var resSubs = await rpc('sentew_admin_subscriptions_list',{});
   if (resSubs && resSubs.ok && Array.isArray(resSubs.subscriptions)) subs = resSubs.subscriptions;
+  var offer = await rpc('sentew_launch_offer_get',{});
   var pend = subs.filter(function(s){return s.status==='pending';});
   setBadge('nbAds', pend.length);
   var bViews = banners.reduce(function(t,b){return t+Number(b.views||0);},0);
@@ -2202,6 +2227,7 @@ async function renderAds(){
       '</div>';
   }).join('');
 
+  h += launchOfferHtml(offer);
   h += '<div class="sect"><i data-lucide="credit-card"></i>Formules publicitaires</div>';
   if (!plans.length) h += '<div class="empty">Aucune formule configurée.</div>';
   else h += plans.map(function(p){
@@ -2219,6 +2245,35 @@ async function adsDecide(id, decision){
   if (r && r.ok) toast(decision==='approve' ? ('✅ Formule '+(r.plan||'')+' activée'+(r.months?(' pour '+r.months+' mois'):'')) : 'Demande refusée');
   else toast('❌ '+((r&&(r.message||r.error||r.__err))||'Erreur'));
   renderAds();
+}
+function launchOfferHtml(o){
+  if (!o || o.__err || !o.ok) {
+    return '<div class="sect"><i data-lucide="percent"></i>Offre de lancement vendeurs</div>'+
+      '<div class="card2"><div class="meta">Indisponible : le script SQL « ventilation commission TVA et frais de paiement et retrait des frais client » n\'est pas encore exécuté en base'+(o&&o.__err?' ('+esc(o.__err)+')':'')+'.</div></div>';
+  }
+  return '<div class="sect"><i data-lucide="percent"></i>Offre de lancement vendeurs</div>'+
+    '<div class="card2">'+
+      '<div class="meta" style="line-height:1.55"><b>Aucune réduction sur la commission</b> : elle reste de 8 % TTC (une remise de 50 % rendait la vente en perte après TVA et frais de paiement). L\'offre de lancement accorde des <b>avantages non-cash</b> aux premiers vendeurs : badge « vendeur fondateur », mise en avant à l\'accueil et photos IA offertes.</div>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">'+
+        '<div><label class="lb">Durée (jours)</label><input class="sin" type="number" min="1" max="3650" step="1" id="loDays" value="'+Number(o.duration_days||90)+'"></div>'+
+        '<div><label class="lb">Plafond vendeurs (0 = sans limite)</label><input class="sin" type="number" min="0" step="1" id="loMax" value="'+(o.max_vendors==null?0:Number(o.max_vendors))+'"></div>'+
+        '<div><label class="lb">Badge « vendeur fondateur »</label><select class="sin" id="loBadge"><option value="1"'+(o.founder_badge!==false?' selected':'')+'>Oui</option><option value="0"'+(o.founder_badge===false?' selected':'')+'>Non</option></select></div>'+
+        '<div><label class="lb">Photos IA offertes (0 à 20)</label><input class="sin" type="number" min="0" max="20" step="1" id="loAi" value="'+Number(o.ai_photos||0)+'"></div>'+
+        '<div><label class="lb">Mise en avant accueil (jours, 0 à 30)</label><input class="sin" type="number" min="0" max="30" step="1" id="loFeat" value="'+Number(o.featured_days||0)+'"></div>'+
+        '<div><label class="lb">Offre active</label><select class="sin" id="loEnabled"><option value="1"'+(o.enabled?' selected':'')+'>Oui</option><option value="0"'+(!o.enabled?' selected':'')+'>Non</option></select></div>'+
+      '</div>'+
+      '<div class="meta" style="margin-top:8px">Début : '+fmtDate(o.starts_at)+' · boutiques éligibles : <b>'+Number(o.vendors_eligible||0)+'</b> / '+Number(o.vendors_total||0)+' · réduction de commission : <b>aucune</b> (taux unique 8 % TTC).</div>'+
+      '<div class="actions"><button class="abtn ok" onclick="saveLaunchOffer()"><i data-lucide="save"></i>Enregistrer l\'offre</button></div>'+
+    '</div>';
+}
+async function saveLaunchOffer(){
+  var days=Number($('loDays').value), max=Number($('loMax').value)||0, feat=Number($('loFeat').value)||0, ai=Number($('loAi').value)||0;
+  if(!(days>=1&&days<=3650)){toast('❌ Durée entre 1 et 3650 jours');return;}
+  if(!(feat>=0&&feat<=30)){toast('❌ Mise en avant : 0 à 30 jours');return;}
+  if(!(ai>=0&&ai<=20)){toast('❌ Photos IA : 0 à 20');return;}
+  var r=await rpc('sentew_launch_offer_save',{p_enabled:$('loEnabled').value==='1',p_duration_days:days,p_max_vendors:(max>0?max:null),p_badge:$('loBadge').value==='1',p_featured_days:feat,p_ai_photos:ai,p_starts_at:null});
+  if(r&&r.ok){toast('✅ Offre de lancement enregistrée (avantages non-cash, aucune réduction de commission)');renderAds();}
+  else toast('❌ '+((r&&(r.message||r.error||r.__err))||'Erreur'));
 }
 async function adminPlanEdit(plan, current){
   var v = prompt('Nouveau tarif mensuel pour la formule « '+plan+' » (FCFA) :', String(current||0));
@@ -2929,6 +2984,9 @@ function sbGet(q){
 }
 </script>
 <div id="finAuto" style="margin:6px 0"></div>
+<div id="comm" class="panel hidden">
+  <div id="commRoot"></div>
+</div>
 <div id="integrations" class="panel hidden">
   <div id="integrationsRoot"></div>
 </div>
@@ -2981,5 +3039,6 @@ el.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px
 <script src="js/admin-partners.js"></script>
 <script src="js/admin-finance.js"></script>
 <script src="js/admin-integrations.js"></script>
+<script src="js/admin-comm.js"></script>
 <script src="js/admin-ops.js"></script></body>
 </html>

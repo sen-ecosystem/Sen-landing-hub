@@ -11,6 +11,7 @@
 <script src="js/ai.js"></script>
 <script src="js/translate-live.js"></script>
 <script src="js/supabase.js"></script>
+<script src="js/contact-safe.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
@@ -88,10 +89,10 @@ var SERVICES = {
     hello:'Bonjour ! 👋 Je suis le support SEN TEW. Comment puis-je t\'aider aujourd\'hui ?',
     replies: [
       ['commande', 'Pour suivre ta commande, va dans « Mes commandes » puis touche « Suivre » — tu verras le livreur sur la carte en direct. Tu as un code de suivi STW-… ?'],
-      ['retour', 'Pas de souci ! Tu as 7 jours après réception pour un retour gratuit si le produit est défectueux ou non conforme. Donne-moi ton code de commande STW-… et je lance la procédure.'],
+      ['retour', 'Pas de souci ! Rétractation : sept (7) jours ouvrables à compter de la réception du Produit ; un incident apparent se signale dans les 7 jours suivant la réception (CGV, art. 19.1 et 21). Donne-moi ton code de commande STW-… et je lance la procédure.'],
       ['paiement', 'Pour un souci de paiement : vérifie d\'abord que la transaction apparaît dans ton portefeuille. Sinon envoie-moi la référence et l\'heure, je vérifie immédiatement.'],
       ['humain', 'Bien sûr ! Un conseiller humain te répondra sous 15 minutes aux heures ouvrées (9h-20h). Laisse-moi ta question, il la verra.'],
-      ['default', 'Bien noté ! Je transmets ta demande. Tu peux aussi consulter l\'aide : livraison 24-48h à Dakar, retours 7 jours, paiement sécurisé. Autre chose ?']
+      ['default', 'Bien noté ! Je transmets ta demande. Tu peux aussi consulter l\'aide : livraison 24-48h à Dakar, rétractation 7 jours ouvrables, paiement sécurisé. Autre chose ?']
     ]
   },
   'driver_omar': { key:'driver_omar', name:'Omar Ndiaye', av:'ON', bg:'#6d28d9', status:'Livreur · En course',
@@ -163,7 +164,7 @@ function renderMsgs(){
     var sep = '';
     if (day !== lastDay) { lastDay = day; sep = '<div class="msg-day">' + day + '</div>'; }
     var time = new Date(m.at).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
-    var safeText = m.text.replace(/</g,'&lt;');
+    var safeText = (window.SENTEW_SAFE ? window.SENTEW_SAFE.filterText(m.text) : m.text).replace(/</g,'&lt;');
     var trSlot = (m.from !== 'me') ? ('<span class="st-msg-slot" data-idx="'+idx+'"></span>') : '';
     return sep + '<div class="msg ' + (m.from === 'me' ? 'me' : 'them') + '">' +
       '<span class="st-msg-text" data-idx="'+idx+'">' + safeText + '</span>' + trSlot +
@@ -186,17 +187,27 @@ function renderQuick(){
   }).join('');
 }
 
+function safeGuard(text){
+  /* Filtre automatique des numéros et e-mails personnels (côté client + journal serveur) */
+  if (!window.SENTEW_SAFE) return { filtered: false, text: text, notice: null };
+  return window.SENTEW_SAFE.guardText(text, 'chat', params.get('order'));
+}
 function send(){
   var input = document.getElementById('msgInput');
   var text = input.value.trim();
   if (!text) return;
-  pushMsg('me', text);
+  var chk = safeGuard(text);
+  pushMsg('me', chk.text);
   input.value = '';
   renderMsgs();
-  replyWithTyping(text);
+  if (chk.filtered) pushMsg('them', chk.notice || 'Coordonnées personnelles masquées : la communication passe par SEN TEW.');
+  replyWithTyping(chk.filtered ? 'question' : text);
+  if (chk.filtered) renderMsgs();
 }
 function quickSend(q){
-  pushMsg('me', q);
+  var chk = safeGuard(q);
+  pushMsg('me', chk.text);
+  if (chk.filtered) pushMsg('them', chk.notice || 'Coordonnées personnelles masquées : la communication passe par SEN TEW.');
   renderMsgs();
   replyWithTyping(q);
 }

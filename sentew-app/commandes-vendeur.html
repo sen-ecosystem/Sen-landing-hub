@@ -8,6 +8,7 @@
 <title>Commandes - Espace Vendeur</title>
 <script src="https://unpkg.com/lucide@latest"></script>
 <script src="js/supabase.js"></script>
+<script src="js/contact-safe.js"></script>
 <script src="js/qrcode.min.js"></script>
 <script src="js/code-label.js"></script>
 <style>
@@ -187,7 +188,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
       <b>3. Colis prêt</b> — Touche « Colis prêt » → le <b>QR code</b> s'affiche. Quand le livreur arrive, il le scanne → la commande passe « Récupérée » <b>automatiquement</b>, le client est notifié.<br><br>
       <b>4. Pas de caméra ?</b> — Le livreur tape le <b>code retrait à 4 chiffres</b> affiché sous le QR.<br><br>
       <b>⚠️ Jamais sans scan</b> — Ne remets JAMAIS un colis sans que le livreur ait validé le code : c'est ta preuve de remise. Sans ça, aucun litige possible contre toi.<br><br>
-      <b>💰 Paiement</b> — Ta part (prix − commission 5%) arrive dans ta cagnotte dès la livraison confirmée, reversée chaque vendredi.
+      <b>💰 Paiement</b> — Ta part (prix − commission SEN TEW 8 % TTC) arrive dans ta cagnotte dès la livraison confirmée, reversée dans un délai maximal de sept (7) jours ouvrables à compter de la confirmation de livraison (Conditions Vendeurs, art. 13).
     </p>
     <div class="m-btns"><button class="b-green" onclick="document.getElementById('tipModal').classList.remove('show')">Compris</button></div>
   </div>
@@ -204,7 +205,7 @@ body{background:#f5f5f0;font-family:'Segoe UI',-apple-system,sans-serif;padding-
 <script>
 var VENDOR_SLUG = new URLSearchParams(location.search).get('v') || null;
 var ME = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
-var VENDOR = null, ORDERS = [], TAB = 'todo';
+var VENDOR = null, ORDERS = [], TAB = 'todo', COMM_RATE = 8;
 
 var LABELS = {
   confirmed:  ['st-confirmed',  'À préparer'],
@@ -228,7 +229,12 @@ function load(manual){
   pv.then(function(v){
     if (!v) { document.getElementById('list').innerHTML = '<div class="empty">Vendeur introuvable</div>'; return; }
     VENDOR = v;
-    supaRpc('sentew_vendor_orders', { p_token: currentSessionToken() }).then(function(rows){
+    Promise.all([
+      supaRpc('sentew_vendor_orders', { p_token: currentSessionToken() }),
+      supaRpc('sentew_vendor_launch_offer', { p_token: currentSessionToken() })
+    ]).then(function(res){
+      var rows = res[0], off = res[1];
+      if (off && off.ok && typeof off.effective_rate === 'number') COMM_RATE = off.effective_rate;
       ORDERS = Array.isArray(rows) ? rows : [];
       document.getElementById('msNew').textContent  = ORDERS.filter(function(o){ return o.status==='confirmed'; }).length;
       document.getElementById('msPrep').textContent = ORDERS.filter(function(o){ return o.status==='preparing'; }).length;
@@ -258,7 +264,7 @@ function render(){
     var date = new Date(o.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) + ' ' + new Date(o.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
     // Articles de CE vendeur seulement + sa part
     var myItems = (o.items || []).filter(function(i){ return (i.slug && i.slug === VENDOR.slug) || (i.vendor_id && i.vendor_id === VENDOR.id) || (i.vendor && i.vendor === VENDOR.shop_name); });
-    var myShare = Math.round(myItems.reduce(function(s,i){ return s + i.price * i.qty; }, 0) * 0.95);
+    var myShare = Math.round(myItems.reduce(function(s,i){ return s + i.price * i.qty; }, 0) * (100 - COMM_RATE) / 100);
     var itemsHtml = myItems.map(function(i){ return '<b>' + i.qty + '×</b> ' + i.name; }).join('<br>');
 
     var actions = '<a class="btn btn-line" href="etiquette.html?order=' + encodeURIComponent(o.id) + '"><i data-lucide="tag" style="width:13px"></i> Étiquette</a>';
@@ -287,7 +293,7 @@ function render(){
       '<div class="o-client"><i data-lucide="map-pin"></i> ' + (o.address || '') + ', ' + (o.city || 'Dakar') + '</div>' +
       '<div class="o-client"><i data-lucide="' + (o.payment_method === 'cash' ? 'banknote' : 'shield-check') + '"></i> ' +
         (o.payment_method === 'cash' ? '<b style="color:#b45309">Paiement cash à la livraison</b>' : (o.payment_status === 'paid' ? '<b style="color:#0f6b4e">Payé en ligne ✓ — rien à encaisser</b>' : '<b style="color:#b45309">Paiement en ligne en attente — attends la confirmation avant d\'expédier</b>')) + '</div>' +
-      '<div class="o-total"><span>Ta part (−5%)<div class="o-earn">reversée vendredi</div></span><b>' + fmtPrix(myShare) + ' F</b></div>' +
+      '<div class="o-total"><span>Ta part (commission ' + COMM_RATE + ' %)<div class="o-earn">reversée dans les 7 jours ouvrables après livraison confirmée</div></span><b>' + fmtPrix(myShare) + ' F</b></div>' +
       '<div class="o-actions">' + actions + '</div>' + shipActions +
     '</div>';
   }).join('');
@@ -374,7 +380,8 @@ function renderShip(){
     var d = cur.accepted_driver;
     h += '<div class="sm-box" style="background:#effaf4;border-color:#bfe8d5"><b>🛵 Livreur autonome trouvé : ' + hx(d.full_name || 'Livreur') + '</b><br>' +
       hx(d.vehicle || '') + (d.vehicle_model ? ' ' + hx(d.vehicle_model) : '') + (d.plate ? ' · ' + hx(d.plate) : '') +
-      (d.rating ? ' · note ' + hx(d.rating) : '') + (d.phone ? ' · <a href="tel:' + hx(String(d.phone).replace(/[^+\d]/g, '')) + '" style="color:#0f6b4e;font-weight:800">' + hx(d.phone) + '</a>' : '') +
+      (d.rating ? ' · note ' + hx(d.rating) : '') +
+      ' · <a href="#" data-safe-call style="color:#0f6b4e;font-weight:800;text-decoration:underline">Contact sécurisé SEN TEW</a>' +
       '<br>Course acceptée ' + (d.accepted_at ? new Date(d.accepted_at).toLocaleString('fr-FR', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '') +
       (d.fee_fcfa ? ' · ' + fmtPrix(d.fee_fcfa) + ' F de livraison' : '') + '</div>';
   } else if (cur.mission) {
@@ -459,6 +466,7 @@ function renderShip(){
   h += '<div class="m-btns"><button class="b-grey" type="button" onclick="closeShip()">Fermer</button></div>';
   box.innerHTML = h;
   if (window.lucide) lucide.createIcons();
+  if (window.SENTEW_SAFE && window.SENTEW_SAFE.refresh) window.SENTEW_SAFE.refresh();
 }
 function setShipSort(s){ SHIP_SORT = s; renderShip(); }
 function choosePartner(pid){
