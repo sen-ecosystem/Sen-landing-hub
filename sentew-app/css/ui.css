@@ -90,8 +90,11 @@ img { max-width: 100%; }
 }
 
 /* ============ 2. EN-TÊTES TRANSLUCIDES FIXES ============ */
-header:not(.site-header) { background: var(--ui-header-bg) !important; -webkit-backdrop-filter: var(--ui-blur) !important; backdrop-filter: var(--ui-blur) !important; border-bottom: 1px solid var(--ui-sep) !important; }
-header:not(.site-header) h1 { color: var(--ui-text) !important; }
+/* En-têtes translucides : uniquement les barres d'application (.topbar, .app-header…),
+   jamais les en-têtes colorés personnalisés (connexion admin, consultations, assistance…). */
+header.topbar, header.app-header, header.header, header.chat-head, header.cat-sheet-head, header.no-print,
+.topbar, .app-header { background: var(--ui-header-bg) !important; -webkit-backdrop-filter: var(--ui-blur) !important; backdrop-filter: var(--ui-blur) !important; border-bottom: 1px solid var(--ui-sep) !important; }
+header.topbar h1, header.app-header h1, header.header h1, header.chat-head h1 { color: var(--ui-text) !important; }
 header.topbar, .topbar, header.site-header, .site-header, header.app-header,
 header.header, .header, header.chat-head, header.hero-emerald-gold, header.topbar#topbar {
   position: sticky !important;
@@ -537,6 +540,30 @@ html[data-theme="dark"] .tab, html[data-theme="dark"] .court {
 }
 
 /* ============ 12. MODE SOMBRE — CORRECTIFS DE LISIBILITÉ (toutes pages) ============ */
+/* Fonds dégradés clairs des pages du site (dégradés vert très pâle → blanc) :
+   en sombre ils passent en surface sombre, sinon titres blancs sur fond clair. */
+html[data-theme="dark"] .security-section,
+html[data-theme="dark"] .quiz-section,
+html[data-theme="dark"] .fraud-alerts-section,
+html[data-theme="dark"] .pricing-card.featured,
+html[data-theme="dark"] .quiz-card.featured {
+  background: var(--ui-surface) !important;
+  background-image: none !important;
+  color: var(--ui-text) !important;
+}
+html[data-theme="dark"] .quiz-note {
+  background: rgba(217, 174, 106, .16) !important;
+  background-image: none !important;
+  border-left-color: var(--ui-gold) !important;
+  color: #f0d9b5 !important;
+}
+html[data-theme="dark"] .quiz-note p,
+html[data-theme="dark"] .quiz-note strong { color: #f0d9b5 !important; }
+html[data-theme="dark"] .security-icon,
+html[data-theme="dark"] .cookie-icon {
+  background: var(--ui-surface-2) !important;
+  background-image: none !important;
+}
 /* Surfaces claires de pages (cartes, encadrés, feuilles, boutons secondaires) */
 html[data-theme="dark"] .mission,
 html[data-theme="dark"] .commitment,
@@ -815,3 +842,85 @@ html[data-theme="dark"] .gally img,
 html[data-theme="dark"] .photo-zone .pi,
 html[data-theme="dark"] .banner-item img,
 html[data-theme="dark"] .rayon-btn img { background: var(--ui-surface-2) !important; }
+
+/* ============ 13. BARRES D'ICÔNES, ONGLETS ET ZONES TACTILES ============ */
+/* Toute barre d'icônes / d'onglets / de filtres : cible tactile >= 44 x 44 px,
+   contenu centré, jamais écrasé ni superposé. */
+.icon-btn, .header-btn, .btn-back, .icobtn, .tb-ico, .btn-square, .btn-fav, .g-fav, .g-share,
+.abtn, .itab, .tab-btn, .tab, .tabs button, .seg-btn, .segmented button, .tabbar button, .tabbar a,
+.filter-chip, .f-opt, .chip, .sub-chip, .period button, .method-tabs button, .opt, .sort-opt {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1.15 !important;
+  white-space: nowrap;
+}
+.icon-btn, .header-btn, .btn-back, .icobtn, .tb-ico, .btn-square, .btn-fav, .g-fav, .g-share {
+  width: 44px !important;
+  height: 44px !important;
+  padding: 0 !important;
+  flex: 0 0 44px;
+}
+.tab, .tabs button, .seg-btn, .segmented button, .itab, .tab-btn, .tabbar button, .tabbar a {
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+.chip, .sub-chip, .filter-chip, .f-opt, .opt, .sort-opt { padding-left: 14px !important; padding-right: 14px !important; }
+/* Barre d'onglets horizontale : défilement fluide, pas de coupure */
+.tabs, .segmented, .tabbar, .filters-tabs, .pill-tabs {
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scroll-padding: 4px;
+}
+.tabs > *, .segmented > *, .tabbar > *, .filters-tabs > *, .pill-tabs > * { scroll-snap-align: start; }
+/* Barre de navigation du bas : 5 onglets de largeur égale, libellé sur une ligne */
+.bottom-nav { min-height: 59px; }
+.bottom-nav > a, .bottom-nav > button, .bottom-nav > .nav-item { min-width: 0 !important; overflow: hidden; }
+.bottom-nav > a > span, .bottom-nav > button > span, .bottom-nav > .nav-item > span {
+  display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Sur grand écran : barre centrée façon dock, au lieu de 5 onglets étirés sur toute la largeur */
+@media (min-width: 768px) {
+  .bottom-nav {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%);
+    width: min(600px, calc(100vw - 40px)) !important;
+    bottom: 14px !important;
+    border: 1px solid var(--ui-border) !important;
+    border-radius: 24px !important;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, .22) !important;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom)) !important;
+  }
+  .bottom-nav > a, .bottom-nav > button, .bottom-nav > .nav-item { border-radius: 18px !important; }
+}
+/* Compteurs de tuiles (statistiques, commandes) : chiffres lisibles, jamais tronqués */
+.mini-stat, .stat-box, .stat, .kpi, .stat-item, .tile-stat {
+  min-height: 56px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.mini-stat b, .stat-box strong, .kpi strong, .stat-item h3 { line-height: 1.2; }
+/* En-têtes d'application sur petit écran : titre sur une ligne malgré les boutons 44 px */
+@media (max-width: 480px) {
+  header.topbar, .topbar, header.app-header, .app-header { gap: 8px !important; }
+  header.topbar h1, .topbar h1, header.app-header h1 { font-size: 16px !important; }
+  header.topbar h1 i[data-lucide], .topbar h1 i[data-lucide] { flex: 0 0 auto; }
+}
+
+/* ============ 14. TITRES SUR BLOCS COLORÉS (contraste) ============ */
+/* Les sections déjà colorées par la page gardent leurs titres blancs (le filet JS
+   de lisibilité prend le relais pour tout cas non listé). */
+html body .cta-final h2, html body .cta-final h3, html body .cta-final p,
+html body .newsletter-box h2, html body .newsletter-box h3, html body .newsletter-box > p, html body .newsletter-note,
+html body .role-card h2, html body .role-card h3, html body .role-card h4,
+html body .help h2, html body .help h3,
+html body .ai-card h2, html body .ai-card h3, html body .ai-card h4,
+html body .hero-profil h1, html body .hero-profil h2, html body .hero-profil h3,
+html body .hero-emerald-gold h1, html body .hero-emerald-gold h2, html body .hero-emerald-gold h3 {
+  color: #ffffff !important;
+}
+/* Bandeau d'alerte rouge « Action irréversible » : rouge assombri pour un texte blanc lisible */
+html body .warning h2, html body .warning p, html body .warning strong { color: #ffffff !important; }
+html body .warning { background-color: #b91c1c !important; }
