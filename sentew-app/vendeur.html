@@ -240,6 +240,16 @@ Promise.all([
     var ol=$('offerLine');
     if(ol&&parts.length){ol.style.display='block';ol.textContent='Offre de lancement ('+ofr.days_left+' j restants) : '+parts.join(' · ')+' — commission inchangée (8 % TTC)';}
   } else if(fb){ fb.style.display='none'; }
+  if(OFFER&&OFFER.scale&&OFFER.scale.enabled){
+    var sc=OFFER.scale, ol2=$('offerLine');
+    var dt=sc.intro_ends_at?new Date(sc.intro_ends_at).toLocaleDateString('fr-FR'):'';
+    if(sc.after_intro){
+      if(ol2){ol2.style.display='block';ol2.textContent='Commission : '+fmtRate(EFF_COMM)+' % TTC ('+(sc.verified?'NINEA/RCCM vérifié':'sans NINEA/RCCM vérifié')+')';}
+    } else if(ol2 && !OFFER.offer_applied){
+      ol2.style.display='block';
+      ol2.textContent='À partir du '+dt+' : '+(sc.verified?('commission '+sc.verified_rate+' % TTC (NINEA/RCCM vérifié)'):('commission '+sc.verified_rate+' % TTC si ton NINEA/RCCM est vérifié, '+sc.unverified_rate+' % sinon'))+'.';
+    }
+  }
 
   if(L.next){
     var next=LEVELS[L.next];

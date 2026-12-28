@@ -1008,6 +1008,7 @@ async function openDetail(table,id){
   h+='</div><div class="sect"><i data-lucide="globe"></i>Pays / Langue / Devise</div>';
   h+='<div class="card2" style="margin-bottom:10px"><label class="lb">Pays du compte (détermine langue + devise des notifications et bulletins)</label><select class="sin" id="ctrySel_'+x.id+'">'+countryOptions(x.country||'SN')+'</select><button class="abtn ok" style="margin-top:8px" onclick="saveCountry(\''+table+'\',\''+x.id+'\')"><i data-lucide="save"></i>Enregistrer le pays</button></div>';
   if(table==='vendors')h+='<div class="sect"><i data-lucide="banknote"></i>Reversement</div><div class="card2" id="payoutDetail" style="margin-bottom:10px"><div class="loading">Chargement…</div></div>';
+  if(table==='vendors')h+='<div class="sect"><i data-lucide="badge-check"></i>NINEA / RCCM</div><div class="card2" style="margin-bottom:10px">'+(x.rccm_number?'<div class="drow"><b>Numéro</b><span>'+esc(x.rccm_number)+'</span></div><div class="drow"><b>Statut</b><span>'+(x.rccm_verified_at?'Vérifié le '+fmtDate(x.rccm_verified_at):'Non vérifié')+'</span></div><div class="actions">'+(x.rccm_verified_at?'<button class="abtn warn" onclick="verifyRccm(\''+x.id+'\',false)"><i data-lucide="x"></i>Retirer la vérification</button>':'<button class="abtn ok" onclick="verifyRccm(\''+x.id+'\',true)"><i data-lucide="check"></i>Vérifier le NINEA/RCCM</button>')+'</div>':'<div class="meta">Aucun numéro NINEA/RCCM renseigné par le vendeur.</div>')+'</div>';
   h+='<div class="sect"><i data-lucide="file-check"></i>Documents d\u2019identité</div><div id="kycZone"><div class="loading">Recherche…</div></div>';
   h+='<div class="actions" style="margin-top:14px">'+actionBtns(table,x)+'</div>';
   $('sheet').innerHTML=h;$('modal').classList.add('on');lucide.createIcons();
@@ -1047,6 +1048,12 @@ async function saveCountry(table,id){
   closeModal();
 }
 function closeModal(){$('modal').classList.remove('on');}
+async function verifyRccm(id,ok){
+  if(!confirm(ok?'Marquer le NINEA/RCCM de ce vendeur comme vérifié ?':'Retirer la vérification du NINEA/RCCM ?'))return;
+  var r=await rpc('sentew_admin_vendor_rccm_verify',{p_vendor:id,p_verified:!!ok});
+  if(r&&r.ok){toast(ok?'✅ NINEA/RCCM vérifié':'Vérification retirée');closeModal();await loadAll();if(CUR==='vendeurs')renderVendors();}
+  else toast('❌ '+((r&&(r.message||r.error||r.__err))||'Erreur'));
+}
 
 /* â•â•â•â•â•â•â•â•â•â• ACTIONS + NOTIF AUTO â•â•â•â•â•â•â•â•â•â• */
 var MSGS={
@@ -2227,7 +2234,9 @@ async function renderAds(){
       '</div>';
   }).join('');
 
+  var scale = await rpc('sentew_commission_scale_get',{});
   h += launchOfferHtml(offer);
+  h += scaleHtml(scale);
   h += '<div class="sect"><i data-lucide="credit-card"></i>Formules publicitaires</div>';
   if (!plans.length) h += '<div class="empty">Aucune formule configurée.</div>';
   else h += plans.map(function(p){
@@ -2273,6 +2282,31 @@ async function saveLaunchOffer(){
   if(!(ai>=0&&ai<=20)){toast('❌ Photos IA : 0 à 20');return;}
   var r=await rpc('sentew_launch_offer_save',{p_enabled:$('loEnabled').value==='1',p_duration_days:days,p_max_vendors:(max>0?max:null),p_badge:$('loBadge').value==='1',p_featured_days:feat,p_ai_photos:ai,p_starts_at:null});
   if(r&&r.ok){toast('✅ Offre de lancement enregistrée (avantages non-cash, aucune réduction de commission)');renderAds();}
+  else toast('❌ '+((r&&(r.message||r.error||r.__err))||'Erreur'));
+}
+function scaleHtml(s){
+  if (!s || s.__err || !s.ok) {
+    return '<div class="sect"><i data-lucide="scale"></i>Barème après les 90 jours</div>'+
+      '<div class="card2"><div class="meta">Indisponible : le script SQL « 07 - bareme commission 14-18 et preavis automatique » n\'est pas encore exécuté en base.</div></div>';
+  }
+  var d = s.intro_ends_at ? String(s.intro_ends_at).slice(0,10) : '';
+  return '<div class="sect"><i data-lucide="scale"></i>Barème après les 90 jours</div>'+
+    '<div class="card2">'+
+      '<div class="meta" style="line-height:1.55"><b>Fin de la période à 8 % : '+fmtDate(s.intro_ends_at)+'</b>. Ensuite : <b>'+Number(s.verified_rate)+' % TTC</b> pour un vendeur dont le NINEA/RCCM est vérifié, <b>'+Number(s.unverified_rate)+' % TTC</b> sinon. '+(s.after_intro?'<b>Le barème est appliqué.</b>':'Le préavis part automatiquement (notification + e-mail) à J-90, J-30 et J-15.')+' Numéro vérifié : <b>'+Number(s.vendors_verified||0)+'</b> / '+Number(s.vendors_total||0)+' vendeurs.</div>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px">'+
+        '<div><label class="lb">Taux NINEA/RCCM vérifié (%)</label><input class="sin" type="number" min="0" max="50" step="0.5" id="scVer" value="'+Number(s.verified_rate)+'"></div>'+
+        '<div><label class="lb">Taux sans numéro vérifié (%)</label><input class="sin" type="number" min="0" max="50" step="0.5" id="scUnv" value="'+Number(s.unverified_rate)+'"></div>'+
+        '<div><label class="lb">Fin de la période (date)</label><input class="sin" type="date" id="scEnd" value="'+d+'"></div>'+
+      '</div>'+
+      '<div class="actions"><button class="abtn ok" onclick="saveCommissionScale()"><i data-lucide="save"></i>Enregistrer le barème</button></div>'+
+    '</div>';
+}
+async function saveCommissionScale(){
+  var vv=Number($('scVer').value), uu=Number($('scUnv').value), d=$('scEnd').value;
+  if(!(vv>=0&&vv<=50)||!(uu>=0&&uu<=50)){toast('❌ Taux entre 0 et 50 %');return;}
+  if(!d){toast('❌ Date de fin manquante');return;}
+  var r=await rpc('sentew_commission_scale_save',{p_enabled:true,p_verified_rate:vv,p_unverified_rate:uu,p_intro_ends_at:d+'T23:59:59+00:00'});
+  if(r&&r.ok){toast('✅ Barème enregistré ('+vv+' % / '+uu+' %)');renderAds();}
   else toast('❌ '+((r&&(r.message||r.error||r.__err))||'Erreur'));
 }
 async function adminPlanEdit(plan, current){
