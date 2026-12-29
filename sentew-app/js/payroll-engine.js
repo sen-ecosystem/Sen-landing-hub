@@ -1,5 +1,5 @@
 /* ================================================================
-   SEN TEW — PAYROLL ENGINE v1.0 (multi-pays / panafricain)
+   SEN TEW — PAYROLL ENGINE v1.1 (multi-pays / panafricain)
    Moteur générique de calcul de bulletin de paie.
    Les taux par pays sont stockés dans Supabase (table payroll_configs)
    et modifiables depuis l'admin (Paramètres > Pays) sans toucher au code.
@@ -62,6 +62,41 @@ var DEFAULT_COUNTRY_CONFIGS = {
     notes:'Configure librement ce pays depuis Paramètres > Pays (aucun taux pré-rempli).'
   }
 };
+
+/* ================= HEURES, MAJORATIONS, CONGÉS (réglables par pays) =================
+   Stockés dans payroll_configs.config_json.hours. Mêmes valeurs et mêmes règles que
+   les fonctions SQL sentew_payroll_hours_config / sentew_payroll_calc.
+   Sénégal : loi n° 2026-18 (art. 241, 244, 245, 249, 254) et CCNI du 30/12/2019
+   (art. 26, 49, 72). Autres pays : taux vides, à saisir dans Admin > Pays. */
+var PAYROLL_HOUR_LINES = [
+  ['hs1','Heures sup. 1re tranche'],['hs2','Heures sup. 2e tranche'],['night','Heures sup. de nuit'],
+  ['sunday','Heures sup. dimanche / repos, de jour'],['sunday_night','Heures sup. dimanche / repos, de nuit'],
+  ['holiday','Heures sup. jour férié, de jour'],['holiday_night','Heures sup. jour férié, de nuit'],
+  ['holiday_normal','Jour férié travaillé, durée normale']
+];
+var DEFAULT_HOURS_SN = {
+  monthly_hours:173.33, leave_days_per_month:2, working_days_month:26,
+  lines:[
+    {code:'hs1',label:'Heures sup. 41e à 48e heure',rate:15},
+    {code:'hs2',label:'Heures sup. au-delà de la 48e heure',rate:40},
+    {code:'night',label:'Heures sup. de nuit (22 h - 5 h)',rate:60},
+    {code:'sunday',label:'Heures sup. dimanche / repos, de jour',rate:60},
+    {code:'sunday_night',label:'Heures sup. dimanche / repos, de nuit',rate:100},
+    {code:'holiday',label:'Heures sup. jour férié, de jour',rate:60},
+    {code:'holiday_night',label:'Heures sup. jour férié, de nuit',rate:100},
+    {code:'holiday_normal',label:'Jour férié travaillé dans les 40 h',rate:0}
+  ],
+  source:'Loi n° 2026-18 (art. 241, 244, 245, 249, 254) ; CCNI du 30/12/2019 (art. 26, 49, 72). Base 26 jours ouvrables par mois : à valider par un comptable.'
+};
+function payrollHoursConfig(cfg){
+  if(cfg && cfg.hours && typeof cfg.hours==='object' && !Array.isArray(cfg.hours)) return cfg.hours;
+  if(!cfg || String(cfg.code||'').toUpperCase()==='SN') return DEFAULT_HOURS_SN;
+  return {monthly_hours:null, leave_days_per_month:null, working_days_month:null,
+    lines:PAYROLL_HOUR_LINES.map(function(l){return {code:l[0],label:l[1],rate:null};}),
+    source:'À renseigner et à valider par un comptable local.'};
+}
+/* Arrondi au plus proche, identique au round() de PostgreSQL pour des montants positifs. */
+function _payRound(x,d){ var f=Math.pow(10,d||0); return Math.floor(x*f+0.5+1e-7)/f; }
 
 function _payrollSupaUrl(){
   if (typeof SUPA !== 'undefined' && SUPA) return SUPA;
@@ -167,7 +202,7 @@ function calcIR(taxable, brackets){
     var top = (hi===null || hi===undefined) ? taxable : Math.min(taxable, hi);
     if(top>lo) ir += (top-lo)*rate/100;
   }
-  return Math.max(0, Math.round(ir));
+  return Math.max(0, _payRound(ir));
 }
 
 function calcTRIMF(brut){
@@ -182,39 +217,144 @@ function calcTRIMF(brut){
   return 4000;
 }
 
-function calcBulletinPan(countryCode, base, bonus, ded){
-  var cfg = (PAYROLL.configs && PAYROLL.configs[countryCode]) || DEFAULT_COUNTRY_CONFIGS.SN;
-  var brut = (base||0) + (bonus||0);
+/* hours (facultatif) : {hs1:8, hs2:0, night:0, sunday:0, sunday_night:0, holiday:0, holiday_night:0,
+   holiday_normal:0, absence_hours:0, leave_days:0, leave_reference:0}
+   b.errors liste ce qui empêche un calcul complet (le serveur refuse alors la création). */
+function calcBulletinPan(countryCode, base, bonus, ded, hours){
+  var cfg = (PAYROLL.configs && PAYROLL.configs[countryCode]) || DEFAULT_COUNTRY_CONFIGS[countryCode] || DEFAULT_COUNTRY_CONFIGS.SN;
+  var pos = function(x){ return Math.max(0, Number(x)||0); };
+  base = _payRound(pos(base)); bonus = _payRound(pos(bonus)); ded = _payRound(pos(ded));
+  var hin = (hours && typeof hours==='object') ? hours : {};
+  var hc = payrollHoursConfig(cfg), mh = Number(hc.monthly_hours)||0, errors = [];
+  var hourly = mh>0 ? _payRound(base/mh, 2) : 0;
+
+  var hoursLines = [], overtime = 0;
+  (Array.isArray(hc.lines)?hc.lines:[]).forEach(function(l){
+    var h = _payRound(pos(hin[l.code]), 2);
+    if(!(h>0)) return;
+    if(!(mh>0)){ errors.push('Heures mensuelles non renseignées pour ce pays (Admin > Pays).'); return; }
+    if(l.rate==null || l.rate===''){ errors.push('Taux de majoration non renseigné : '+l.label+' (Admin > Pays).'); return; }
+    var amt = _payRound(h*hourly*(100+Number(l.rate))/100);
+    overtime += amt;
+    hoursLines.push({code:l.code, label:l.label, hours:h, rate:Number(l.rate), amount:amt});
+  });
+
+  var absH = _payRound(pos(hin.absence_hours), 2), absAmt = 0;
+  if(absH>0){
+    if(!(mh>0)) errors.push('Heures mensuelles non renseignées pour ce pays (Admin > Pays).');
+    else if(absH>mh) errors.push('Les heures d\'absence dépassent les heures mensuelles.');
+    else absAmt = Math.min(_payRound(absH*hourly), base);
+  }
+
+  var days = _payRound(pos(hin.leave_days), 2), ref = _payRound(pos(hin.leave_reference)), refEst = false;
+  var dpm = Number(hc.leave_days_per_month)||0, wdm = Number(hc.working_days_month)||0, leaveDed = 0, leaveAll = 0;
+  if(days>31) errors.push('Nombre de jours de congé invalide.');
+  else if(days>0){
+    if(!(dpm>0) || !(wdm>0)) errors.push('Réglages des congés non renseignés pour ce pays (Admin > Pays).');
+    else{
+      if(!ref){ ref = base*12; refEst = true; }
+      leaveDed = Math.min(_payRound(days*base/wdm), base-absAmt);
+      leaveAll = _payRound(ref*days/(12*12*dpm));
+    }
+  }
+
+  var brut = base - absAmt - leaveDed + overtime + leaveAll + bonus;
 
   var pensionBase = cfg.pension_ceiling>0 ? Math.min(brut, cfg.pension_ceiling) : brut;
-  var pensionEmp   = Math.round(pensionBase * (cfg.pension_employee||0) / 100);
-  var pensionPatr  = Math.round(pensionBase * (cfg.pension_employer||0) / 100);
+  var pensionEmp   = _payRound(pensionBase * (cfg.pension_employee||0) / 100);
+  var pensionPatr  = _payRound(pensionBase * (cfg.pension_employer||0) / 100);
 
-  var familyPatr = Math.round(brut * (cfg.family_employer||0) / 100);
-  var atmpPatr    = Math.round(brut * (cfg.at_mp_employer||0) / 100);
+  var familyPatr = _payRound(brut * (cfg.family_employer||0) / 100);
+  var atmpPatr    = _payRound(brut * (cfg.at_mp_employer||0) / 100);
 
   var otherPatr = 0, otherLines = [];
   (cfg.other_employer||[]).forEach(function(o){
-    var amt = o.flat!=null ? o.flat : Math.round(brut*(o.rate||0)/100);
+    var isFlat = Number(o.flat)>0;
+    var amt = isFlat ? _payRound(Number(o.flat)) : _payRound(brut*(o.rate||0)/100);
     otherPatr += amt;
-    otherLines.push({name:o.name, amount:amt});
+    otherLines.push({name:o.name, amount:amt, rate:isFlat?null:(o.rate||0)});
   });
 
   var trimf = cfg.trimf ? calcTRIMF(brut) : 0;
   var taxable = brut - pensionEmp;
   var ir = calcIR(taxable, cfg.ir_brackets||[[0,null,0]]);
-  var net = brut - pensionEmp - ir - trimf - (ded||0);
+  var net = brut - pensionEmp - ir - trimf - ded;
   var coutEmployeur = brut + pensionPatr + familyPatr + atmpPatr + otherPatr;
 
   return {
     country:cfg.name, currency:cfg.currency, pension_name:cfg.pension_name,
     family_name:cfg.family_name, at_mp_name:cfg.at_mp_name, fiable:cfg.fiable,
+    base:base, bonus:bonus, monthlyHours:mh, hourlyRate:hourly, hoursLines:hoursLines, overtime:overtime,
+    absenceHours:absH, absenceAmount:absAmt,
+    leaveDays:days, leaveReference:days>0?ref:0, leaveReferenceEstimated:refEst, leaveDaysPerMonth:dpm,
+    leaveDeduction:leaveDed, leaveAllowance:leaveAll, errors:errors,
+    pensionBase:pensionBase, pensionEmpRate:cfg.pension_employee||0, pensionPatrRate:cfg.pension_employer||0,
+    familyRate:cfg.family_employer||0, atmpRate:cfg.at_mp_employer||0, taxable:taxable,
     brut:brut, pensionEmp:pensionEmp, pensionPatr:pensionPatr,
     familyPatr:familyPatr, atmpPatr:atmpPatr,
     otherLines:otherLines, otherPatr:otherPatr,
-    trimf:trimf, ir:ir, ded:ded||0,
-    net:Math.round(net), coutEmployeur:Math.round(coutEmployeur)
+    trimf:trimf, ir:ir, ded:ded,
+    net:Math.max(0, Math.round(net)), coutEmployeur:Math.round(coutEmployeur)
   };
+}
+
+/* Bulletin enregistré : on relit les montants figés par le serveur à la création.
+   Modifier un taux ensuite ne change donc pas un bulletin déjà établi. */
+function payrollBulletin(s){
+  var d = s && s.payroll_details;
+  if(typeof d==='string'){ try{ d=JSON.parse(d); }catch(e){ d=null; } }
+  if(!d || d.brut==null || d.net==null){
+    return calcBulletinPan((s&&s.country)||'SN', s.base_salary, s.bonuses, s.deductions, s.hours_input);
+  }
+  var k = d.config_snapshot||{}, N = function(x){ return Number(x)||0; }, h = k.hours||{};
+  var ceil = N(k.pension_ceiling), brut = N(d.brut);
+  return {
+    country:d.country, currency:d.currency||'XOF', pension_name:d.pension_name||'Retraite',
+    family_name:d.family_name||'Prestations familiales', at_mp_name:d.at_mp_name||'Accident du travail', fiable:d.fiable!==false,
+    base:N(d.base_salary), bonus:N(d.bonuses), monthlyHours:N(d.monthly_hours), hourlyRate:N(d.hourly_rate),
+    hoursLines:(d.hours_lines||[]).map(function(l){return {code:l.code,label:l.label,hours:N(l.hours),rate:N(l.rate),amount:N(l.amount)};}),
+    overtime:N(d.overtime_total), absenceHours:N(d.absence_hours), absenceAmount:N(d.absence_amount),
+    leaveDays:N(d.leave_days), leaveReference:N(d.leave_reference), leaveReferenceEstimated:!!d.leave_reference_estimated,
+    leaveDaysPerMonth:N(h.leave_days_per_month), leaveDeduction:N(d.leave_deduction), leaveAllowance:N(d.leave_allowance), errors:[],
+    pensionBase:d.pension_base!=null?N(d.pension_base):(ceil>0?Math.min(brut,ceil):brut),
+    pensionEmpRate:N(k.pension_employee), pensionPatrRate:N(k.pension_employer),
+    familyRate:N(k.family_employer), atmpRate:N(k.at_mp_employer), taxable:N(d.taxable),
+    brut:brut, pensionEmp:N(d.pension_employee), pensionPatr:N(d.pension_employer),
+    familyPatr:N(d.family_employer), atmpPatr:N(d.at_mp_employer),
+    otherLines:(d.other_employer||[]).map(function(o){return {name:o.name,amount:N(o.amount),rate:o.rate==null?null:N(o.rate)};}),
+    otherPatr:N(d.other_employer_total), trimf:N(d.trimf), ir:N(d.income_tax), ded:N(d.deductions),
+    net:N(d.net), coutEmployeur:N(d.employer_cost)
+  };
+}
+
+/* Champs du formulaire Salaires (communs à admin.html et js/admin-finance.js). */
+function _payEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function payrollHoursFieldsHtml(countryCode, handler, cls){
+  var cfg = (PAYROLL.configs && PAYROLL.configs[countryCode]) || DEFAULT_COUNTRY_CONFIGS[countryCode] || DEFAULT_COUNTRY_CONFIGS.SN;
+  var hc = payrollHoursConfig(cfg), mh = Number(hc.monthly_hours)>0, missing = !mh;
+  function field(id, lbl, off, step, ph){
+    return '<label'+(cls?' class="lb"':'')+'>'+_payEsc(lbl)+'<input id="'+id+'" type="number" min="0" step="'+step+'" inputmode="decimal" placeholder="'+(ph||'0')+'"'+(cls?' class="'+cls+'"':'')+(off?' disabled':'')+' oninput="'+handler+'"></label>';
+  }
+  var h = '';
+  (hc.lines||[]).forEach(function(l){
+    var none = l.rate==null || l.rate==='';
+    if(none) missing = true;
+    h += field('salH_'+l.code, l.label+(none?' (taux à renseigner)':(Number(l.rate)>0?' +'+String(l.rate).replace('.',',')+' %':' (taux normal)')), none||!mh, '0.25');
+  });
+  var noLeave = !(Number(hc.leave_days_per_month)>0 && Number(hc.working_days_month)>0);
+  if(noLeave) missing = true;
+  h += field('salH_absence_hours','Heures d\'absence non payées', !mh, '0.25');
+  h += field('salH_leave_days','Congés payés pris (jours ouvrables)', noLeave, '0.5');
+  h += field('salH_leave_reference','Total perçu sur les 12 mois de référence', noLeave, '1', '12 x salaire de base');
+  return {html:h, missing:missing, monthly:hc.monthly_hours};
+}
+function payrollReadHours(){
+  var out = {};
+  PAYROLL_HOUR_LINES.map(function(l){return l[0];}).concat(['absence_hours','leave_days','leave_reference']).forEach(function(k){
+    var el = document.getElementById('salH_'+k), v = el && !el.disabled ? parseFloat(el.value) : 0;
+    if(v) out[k] = v;
+  });
+  return Object.keys(out).length ? out : null;
 }
 
 function payrollCountryOptions(selected){

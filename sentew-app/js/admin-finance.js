@@ -103,6 +103,8 @@
       '.fin-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end}' +
       '.fin-form .full{grid-column:1/-1}' +
       '.fin-form label{display:flex;flex-direction:column;gap:4px;font-size:10px;font-weight:800;color:#5b7a70;text-transform:uppercase;letter-spacing:.4px}' +
+      '.fin-hours summary{cursor:pointer;font-size:12.5px;font-weight:800;color:#0f6b4e;padding:8px 0}' +
+      '.fin-form input:disabled{background:#f0f3f2;color:#8a9a93}' +
       '.fin-form input,.fin-form select{padding:9px 10px;border:1.5px solid #d4ddd8;border-radius:10px;font-size:12.5px;font-family:inherit;background:#fff;color:#0a1f17;min-width:0;width:100%;box-sizing:border-box}' +
       '.fin-bar{height:8px;background:#f0f3f2;border-radius:4px;overflow:hidden;margin-top:6px}' +
       '.fin-bar>i{display:block;height:100%;background:#0f6b4e}' +
@@ -585,7 +587,7 @@
     }
     // Repli d'affichage tant que le SQL n'a pas ventilé ce bulletin.
     if (window.calcBulletinPan) {
-      var b = calcBulletinPan(s.country || 'SN', n(s.base_salary), n(s.bonuses), n(s.deductions));
+      var b = calcBulletinPan(s.country || 'SN', n(s.base_salary), n(s.bonuses), n(s.deductions), s.hours_input);
       return {
         brut: n(b.brut), pension: n(b.pensionEmp), trimf: n(b.trimf), ir: n(b.ir), ded: n(s.deductions),
         net: n(b.net), charges: n(b.pensionPatr) + n(b.familyPatr) + n(b.atmpPatr) + n(b.otherPatr),
@@ -608,6 +610,19 @@
     }).join('');
   }
 
+  function hoursHtml(country) {
+    if (typeof payrollHoursFieldsHtml !== 'function') return '';
+    var f = payrollHoursFieldsHtml(country, 'salaryPreview()');
+    return '<div class="fin-muted" style="margin:8px 0">' + (f.monthly ? 'Taux horaire = salaire de base / ' + String(f.monthly).replace('.', ',') + ' h. ' : '') +
+      (f.missing ? 'Certains taux ne sont pas renseignés pour ce pays : à compléter dans l\'onglet Pays, après validation par un comptable local.' : 'Majorations réglables dans l\'onglet Pays.') + '</div>' +
+      '<div class="fin-form">' + f.html + '</div>';
+  }
+  window.finSalCountry = function () {
+    var z = q('salHoursBox');
+    if (z) z.innerHTML = hoursHtml((q('salCountry') || {}).value || 'SN');
+    salaryPreview();
+  };
+
   function renderSalariesBody(ov) {
     var el = q('finSalBody');
     if (!el) return;
@@ -624,14 +639,17 @@
     // Formulaire nouveau bulletin
     h += '<div class="fin-sec"><i data-lucide="plus-circle"></i>Nouveau bulletin <span class="fin-hint">l\'aperçu et les montants sont calculés par le serveur depuis la table de paie</span></div>';
     h += '<div class="fin-box"><div class="fin-form">' +
-      '<label>Pays<select id="salCountry" onchange="salaryPreview()">' + countriesHtml('SN') + '</select></label>' +
+      '<label>Pays<select id="salCountry" onchange="finSalCountry()">' + countriesHtml('SN') + '</select></label>' +
       '<label>Employé<input id="salName" maxlength="200" placeholder="Ex : Fatou Ndiaye"></label>' +
       '<label>Poste<input id="salRole" maxlength="150" placeholder="Ex : Support client"></label>' +
+      '<label>Matricule (optionnel)<input id="salNumber" maxlength="60" placeholder="Ex : ST-004"></label>' +
+      '<label>Classification (optionnel)<input id="salClass" maxlength="120" placeholder="Ex : 5e catégorie"></label>' +
       '<label>Email (optionnel)<input id="salEmail" type="email" maxlength="254" placeholder="employe@exemple.com"></label>' +
       '<label>Période<input id="salPeriod" type="month" value="' + FIN.salMonth + '"></label>' +
       '<label>Salaire de base<input id="salBase" type="number" min="0" step="1" inputmode="numeric" placeholder="150000" oninput="salaryPreview()"></label>' +
       '<label>Primes<input id="salBonus" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="0" oninput="salaryPreview()"></label>' +
       '<label>Retenues diverses<input id="salDed" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="0" oninput="salaryPreview()"></label>' +
+      '<details class="full fin-hours"><summary>Heures supplémentaires, jours fériés, absences et congés</summary><div id="salHoursBox">' + hoursHtml('SN') + '</div></details>' +
       '<div class="full" id="salPreview"></div>' +
       '<div class="full"><button class="fin-btn ok" onclick="finAddSalary()">Créer le bulletin</button></div>' +
       '</div></div>';
@@ -678,7 +696,7 @@
           '<button class="fin-btn sm" onclick="dlBulletinPDF(\'' + s.id + '\')">PDF</button>' +
           '<button class="fin-btn danger sm" onclick="finDeleteSalary(\'' + s.id + '\')">Suppr.</button></div>' +
           '<div class="fin-grid" style="margin-bottom:0;margin-top:8px">' +
-            card('Brut', money(v.brut) + ' ' + v.currency, 'base ' + money(s.base_salary) + ' + primes ' + money(s.bonuses), 'ok') +
+            card('Brut', money(v.brut) + ' ' + v.currency, 'base ' + money(s.base_salary) + ' + primes ' + money(s.bonuses) + (n(s.overtime_amount) ? ' + heures majorées ' + money(s.overtime_amount) : '') + (n(s.leave_amount) ? ' + congés ' + money(s.leave_amount) : '') + (n(s.absence_amount) + n(s.leave_deduction) ? ' − absences/congés ' + money(n(s.absence_amount) + n(s.leave_deduction)) : ''), 'ok') +
             card('Retenues salarié', money(v.pension + v.trimf + v.ir + v.ded), v.pensionName + ' ' + money(v.pension) + ' · TRIMF ' + money(v.trimf) + ' · IR ' + money(v.ir) + ' · autres ' + money(v.ded), 'warn') +
             card('Net à payer', money(v.net) + ' ' + v.currency, v.stored ? 'calculé serveur' : 'estimation locale (SQL non exécuté)', 'dark') +
             card('Charges patronales', money(v.charges) + ' ' + v.currency, 'coût employeur ' + money(v.cost), 'ok') +
@@ -700,14 +718,19 @@
     if (!(base > 0)) { box.innerHTML = ''; return; }
     var token = (window.__finPrevSeq || 0) + 1;
     window.__finPrevSeq = token;
-    apiCall('sentew_admin_salary_preview', { p_country: country, p_base_salary: base, p_bonuses: bonus, p_deductions: ded })
+    var hours = payrollReadHours(), args = { p_country: country, p_base_salary: base, p_bonuses: bonus, p_deductions: ded };
+    if (hours) args.p_hours = hours;
+    apiCall('sentew_admin_salary_preview', args)
       .then(function (r) {
         if (window.__finPrevSeq !== token) return;
         box.innerHTML =
           '<div class="fin-box" style="background:#f7faf8;margin-top:4px">' +
           (r.fiable === false ? '<div class="fin-alert">⚠️ Taux estimatifs pour ' + esc2(r.country) + ' — à faire valider par un comptable local.</div>' : '') +
           '<div class="fin-grid" style="margin-bottom:0">' +
-            card('Brut', money(r.brut) + ' ' + esc2(r.currency), 'base + primes', 'ok') +
+            card('Brut', money(r.brut) + ' ' + esc2(r.currency), 'base + primes' + (hours ? ' + heures et congés' : ''), 'ok') +
+            (n(r.overtime_total) ? card('Heures majorées', '+' + money(r.overtime_total), arr2(r.hours_lines).map(function (l) { return esc2(l.label) + ' : ' + n(l.hours) + ' h'; }).join(' · '), 'ok') : '') +
+            (n(r.absence_amount) ? card('Absences', '−' + money(r.absence_amount), n(r.absence_hours) + ' h non payées', 'warn') : '') +
+            (n(r.leave_allowance) ? card('Congés payés', '+' + money(r.leave_allowance), n(r.leave_days) + ' j · salaire retiré ' + money(r.leave_deduction) + (r.leave_reference_estimated ? ' · référence estimée à 12 x le salaire de base' : ''), 'ok') : '') +
             card(esc2(r.pension_name || 'Retraite'), '−' + money(r.pension_employee), 'part salarié', 'warn') +
             card('TRIMF', '−' + money(r.trimf), 'taxe fixe additionnelle', 'warn') +
             card('Impôt sur le revenu', '−' + money(r.income_tax), 'barème progressif', 'warn') +
@@ -718,7 +741,8 @@
         if (window.__finPrevSeq !== token) return;
         // Repli local : simple estimation, clairement signalée
         if (window.calcBulletinPan) {
-          var b = calcBulletinPan(country, base, bonus, ded);
+          var b = calcBulletinPan(country, base, bonus, ded, hours);
+          if (b.errors.length) { box.innerHTML = '<div class="fin-err">' + b.errors.map(esc2).join('<br>') + '</div>'; return; }
           box.innerHTML = '<div class="fin-box" style="background:#f7faf8;margin-top:4px">' +
             '<div class="fin-alert">Calcul serveur indisponible (' + esc2(e.message || e) + ') — estimation locale affichée : exécuter le script SQL pour un calcul de paie officiel.</div>' +
             '<div class="fin-muted">Brut ' + money(b.brut) + ' · retenues ' + money(b.pensionEmp + b.trimf + b.ir + ded) + ' · net <b>' + money(b.net) + '</b> · coût employeur ' + money(b.coutEmployeur) + '</div></div>';
@@ -737,16 +761,25 @@
     var ded = parseFloat(q('salDed').value || '0');
     if (!name || !role || !period || !(base > 0)) { toast2('Employé, poste, période et salaire de base requis'); return; }
     if (!(bonus >= 0) || !(ded >= 0)) { toast2('Primes et retenues doivent être positives ou nulles'); return; }
-    apiCall('sentew_admin_add_salary', {
+    var args = {
       p_employee_name: name, p_role: role, p_period: period, p_base_salary: base,
       p_bonuses: bonus, p_deductions: ded, p_country: country, p_email: email || null
-    }).then(function () {
+    };
+    // Paramètres du script 08 : envoyés seulement s'ils sont remplis (un bulletin simple passe même sans le script).
+    var hours = payrollReadHours(), num = ((q('salNumber') || {}).value || '').trim(), cls = ((q('salClass') || {}).value || '').trim();
+    if (hours) args.p_hours = hours;
+    if (num) args.p_employee_number = num;
+    if (cls) args.p_classification = cls;
+    apiCall('sentew_admin_add_salary', args).then(function () {
       toast2('Bulletin créé (ventilation serveur)');
       if (typeof sendDocEmail === 'function' && email) {
         sendDocEmail(email, 'Votre bulletin de paie ' + period, 'Bonjour ' + name + ',\n\nVotre bulletin de paie de la période ' + period + ' est établi. Le PDF signé par la direction vous est remis par l\'administration.\n\nSEN TEW SUARL');
       }
       return loadSalaries();
-    }).catch(function (e) { toast2('❌ ' + (e.message || e)); });
+    }).catch(function (e) {
+      var m = String(e.message || e);
+      toast2('❌ ' + (/could not find the function/i.test(m) ? 'Exécutez d\'abord le script SQL « 08 - paie heures majorations et conges ».' : m));
+    });
   };
   window.finPaySalary = function (id) {
     if (!confirm('Marquer ce bulletin comme payé ? (aucun versement n\'est déclenché par l\'admin)')) return;
