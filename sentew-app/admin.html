@@ -390,47 +390,27 @@ function fiscalRegistreCSV(){
   log.forEach(function(x){rows.push([new Date(x.t).toLocaleString('fr-FR'),x.taxe,x.action,x.montant,x.periode]);});
   dlCSV('sentew-registre-fiscal-'+new Date().toISOString().slice(0,10)+'.csv',rows);
 }
-function fiscalPDF(){
+async function fiscalPDF(){
   if(!window.jspdf){toast('Chargement du module PDF…');return;}
-  var doc=new window.jspdf.jsPDF();
-  var W=210,M=14,y=0;
-  /* entete emeraude stamp SEN TEW */
-  doc.setFillColor(15,107,78);doc.rect(0,0,W,30,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(16);doc.setFont(undefined,'bold');
-  doc.text('SEN TEW SUARL — Etat fiscal',M,12);
-  doc.setFontSize(9);doc.setFont(undefined,'normal');
-  doc.text('RCCM SN.DKR.2026.B.35565  ·  NINEA 013373303  ·  Sacre Coeur 3, Villa 9947, Dakar',M,19);
-  doc.text('Document genere le '+new Date().toLocaleDateString('fr-FR')+' — Statut : non-demarrage en depot (Clic Droit Afrique)',M,24);
-  y=38;doc.setTextColor(20,20,20);
-  /* tableau des obligations */
-  doc.setFontSize(11);doc.setFont(undefined,'bold');doc.text('Obligations fiscales',M,y);y+=7;
-  FISCAL.forEach(function(f){
-    var s=fiscalStatus(f),d=fiscalNext(f);
-    var dateLbl=f.date.indexOf('MENSUEL:')===0?'Le 15 de chaque mois':d.toLocaleDateString('fr-FR');
-    if(y>265){doc.addPage();y=20;}
-    doc.setFontSize(10);doc.setFont(undefined,'bold');doc.text(f.taxe+' — '+f.action,M,y);y+=5;
-    doc.setFont(undefined,'normal');doc.setFontSize(8.5);
-    doc.text('Echeance : '+dateLbl+'   |   Statut : '+s.st+'   |   Canal : '+f.canal,M+2,y);y+=5;
-    doc.text('Base : '+f.base,M+2,y);y+=7;
-  });
-  /* registre historique */
-  var log=JSON.parse(localStorage.getItem('st_fiscal_log')||'[]');
-  if(y>240){doc.addPage();y=20;}
-  doc.setFontSize(11);doc.setFont(undefined,'bold');doc.text('Registre des paiements / evenements',M,y);y+=7;
-  doc.setFont(undefined,'normal');doc.setFontSize(8.5);
-  if(!log.length){doc.text('Aucun evenement enregistre pour le moment.',M+2,y);y+=5;}
-  log.slice(0,30).forEach(function(x){
-    if(y>280){doc.addPage();y=20;}
-    doc.text(new Date(x.t).toLocaleDateString('fr-FR')+'  ·  '+x.taxe+'  ·  '+x.action+(x.montant?'  ·  '+x.montant+' F':''),M+2,y);y+=5;
-  });
-  /* pied de page tampon */
-  var pages=doc.getNumberOfPages();
-  for(var i=1;i<=pages;i++){
-    doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(130,130,130);
-    doc.text('SEN TEW SUARL — RCCM SN.DKR.2026.B.35565 · NINEA 013373303 · contact@sen-ecosystem.com — Page '+i+'/'+pages,105,292,{align:'center'});
-  }
+  await pdfPrepLogo();
+  var doc=new window.jspdf.jsPDF({compress:true}),auj=new Date().toLocaleDateString('fr-FR');
+  var y=pdfHead(doc,'État fiscal',['Établi le '+auj]);
+  y=pdfNote(doc,y-1,'Statut : non-démarrage en dépôt (Clic Droit Afrique)')+5;
+  y=pdfTitre(doc,y,'Obligations fiscales');
+  y=pdfTable(doc,y,[{t:'Obligation',x:18,w:74},{t:'Base',x:95,w:50},{t:'Échéance',x:148,w:24},{t:'Statut',x:192,w:20,a:'r'}],FISCAL.map(function(f){
+    var s=fiscalStatus(f),st=s.st==='A venir'?'À venir':s.st;
+    return {c:[f.taxe+' : '+f.action,f.base,f.date.indexOf('MENSUEL:')===0?'Le 15 du mois':fiscalNext(f).toLocaleDateString('fr-FR'),st],col:s.st==='En retard'?PDFC.RED:(s.st==='Payé'?PDFC.GREEN:PDFC.INK)};
+  }),8);
+  y=pdfTitre(doc,y+9,'Où déclarer et payer');
+  y=pdfTable(doc,y,[{t:'Obligation',x:18,w:74},{t:'Canal',x:95,w:97}],FISCAL.map(function(f){return {c:[f.taxe+' : '+f.action,f.canal]};}),7);
+  var log=[];try{log=JSON.parse(localStorage.getItem('st_fiscal_log')||'[]');}catch(e){}
+  if(y>240){doc.addPage();y=14;}
+  y=pdfTitre(doc,y+9,'Registre des paiements et événements');
+  if(!log.length)pdfNote(doc,y+3,'Aucun événement enregistré pour le moment.');
+  else pdfTable(doc,y,[{t:'Date',x:18,w:24},{t:'Taxe',x:44,w:28},{t:'Action',x:74,w:85},{t:'Montant',x:192,w:30,a:'r'}],log.slice(0,30).map(function(x){return {c:[pdfDate(x.t),x.taxe,x.action,x.montant?x.montant+' F':'']};}),6.4);
+  pdfFoot(doc,'État fiscal SEN TEW SUARL · Établi le '+auj);
   doc.save('sentew-etat-fiscal-'+new Date().toISOString().slice(0,10)+'.pdf');
-  fiscalLog('EXPORT','PDF etat fiscal telecharge','','');
+  fiscalLog('EXPORT','PDF état fiscal téléchargé','','');
 }
 
 var FISCAL_FILTRE='tous';
@@ -1201,7 +1181,7 @@ function exportCompta(){
   DATA.orders.filter(function(x){return x.status==='delivered';}).forEach(function(o){rows.push([String(o.created_at||'').slice(0,10),'commission','Commande #'+String(o.id).slice(0,8),Math.round((o.total||0)*COMMISSION/100)]);});
   DATA.expenses.forEach(function(x){rows.push([x.expense_date,'depense-'+x.category,x.label,-(x.amount||0)]);});
   DATA.invoices.forEach(function(x){rows.push([x.invoice_date,'facture-'+(x.type==='sale'?'vente':'depense'),x.number+' '+x.label,(x.type==='sale'?1:-1)*(x.amount||0)]);});
-  DATA.salaries.forEach(function(x){rows.push([x.period,'salaire',x.employee_name,-((x.base_salary||0)+(x.bonuses||0)-(x.deductions||0))]);});
+  DATA.salaries.forEach(function(x){rows.push([x.period,'salaire',x.employee_name,-(payrollBulletin(x).brut-(x.deductions||0))]);});
   dlCSV('sentew-compta-'+new Date().toISOString().slice(0,10)+'.csv',rows);
   toast('Export comptable téléchargé ⬇️');
 }
@@ -1236,29 +1216,33 @@ function renderSalaries(){
   ensurePayrollReady().then(function(){
     var el=$('salaires');
     var list=DATA.salaries.map(function(s){
-      var b=calcBulletinPan(s.country||'SN', s.base_salary, s.bonuses, s.deductions);
+      var b=payrollBulletin(s);
       return '<div class="card2"><div class="row"><div><div class="nm">'+esc(s.employee_name)+'</div><div class="meta">'+esc(s.role||'')+' · '+esc(s.period||'')+' · '+esc(b.country)+' · net <b class="pos">'+fmtN(b.net)+' '+esc(b.currency)+'</b></div></div><span class="pill '+esc(s.status)+'">'+esc(s.status)+'</span></div>'+
       '<div class="actions"><button class="abtn blue" onclick="dlBulletin(\''+s.id+'\')"><i data-lucide="file-spreadsheet"></i>Excel (CSV)</button><button class="abtn ok" onclick="dlBulletinPDF(\''+s.id+'\')"><i data-lucide="file-text"></i>PDF</button>'+(s.status!=='paid'?'<button class="abtn ok" onclick="paySalary(\''+s.id+'\')"><i data-lucide="check"></i>Marquer payé</button>':'')+'</div></div>';
     }).join('')||'<div class="empty">Aucun bulletin créé.</div>';
     el.innerHTML=
      '<div class="sect"><i data-lucide="plus-circle"></i>Nouveau bulletin de paie</div>'+
-     '<div class="card2"><label class="lb">Pays</label><select class="sin" id="salCountry" onchange="previewBulletin()">'+payrollCountryOptions('SN')+'</select>'+
-     '<label class="lb">Employé</label><input class="sin" id="salName" placeholder="Ex: Fatou Ndiaye"><label class="lb">Poste</label><input class="sin" id="salRole" placeholder="Ex: Support client"><label class="lb">Email (optionnel, pour notification)</label><input class="sin" id="salEmail" type="email" placeholder="employe@exemple.com"><label class="lb">Période</label><input class="sin" id="salPeriod" type="month" value="'+new Date().toISOString().slice(0,7)+'"><label class="lb">Salaire de base</label><input class="sin" id="salBase" type="number" placeholder="150000" oninput="previewBulletin()"><label class="lb">Primes</label><input class="sin" id="salBonus" type="number" placeholder="0" oninput="previewBulletin()"><label class="lb">Retenues diverses</label><input class="sin" id="salDed" type="number" placeholder="0" oninput="previewBulletin()"><div id="salPreview"></div><button class="bigbtn" onclick="addSalary()">💼 Créer le bulletin</button></div>'+
+     '<div class="card2"><label class="lb">Pays</label><select class="sin" id="salCountry" onchange="salHoursRefresh();previewBulletin()">'+payrollCountryOptions('SN')+'</select>'+
+     '<label class="lb">Employé</label><input class="sin" id="salName" placeholder="Ex: Fatou Ndiaye"><label class="lb">Poste</label><input class="sin" id="salRole" placeholder="Ex: Support client"><label class="lb">Email (optionnel, pour notification)</label><input class="sin" id="salEmail" type="email" placeholder="employe@exemple.com"><label class="lb">Période</label><input class="sin" id="salPeriod" type="month" value="'+new Date().toISOString().slice(0,7)+'"><label class="lb">Salaire de base</label><input class="sin" id="salBase" type="number" placeholder="150000" oninput="previewBulletin()"><label class="lb">Primes</label><input class="sin" id="salBonus" type="number" placeholder="0" oninput="previewBulletin()"><label class="lb">Retenues diverses</label><input class="sin" id="salDed" type="number" placeholder="0" oninput="previewBulletin()"><details style="margin-top:12px"><summary style="cursor:pointer;font-weight:800">Heures supplémentaires, jours fériés, absences et congés</summary><div id="salHoursBox">'+payrollHoursFieldsHtml('SN','previewBulletin()','sin').html+'</div></details><div id="salPreview"></div><button class="bigbtn" onclick="addSalary()">💼 Créer le bulletin</button></div>'+
      '<div class="sect"><i data-lucide="briefcase"></i>Bulletins ('+DATA.salaries.length+')</div>'+list;
     lucide.createIcons();
   });
 }
 
+function salHoursRefresh(){var z=$('salHoursBox');if(z)z.innerHTML=payrollHoursFieldsHtml($('salCountry').value,'previewBulletin()','sin').html;}
 function previewBulletin(){
   var countryEl=$('salCountry'); if(!countryEl)return;
   var country=countryEl.value;
   var base=parseFloat($('salBase').value)||0,bonus=parseFloat($('salBonus').value)||0,ded=parseFloat($('salDed').value)||0;
   var z=$('salPreview');if(!base){z.innerHTML='';return;}
-  var b=calcBulletinPan(country, base,bonus,ded);
+  var b=calcBulletinPan(country, base,bonus,ded,payrollReadHours());
+  if(b.errors.length){z.innerHTML='<div class="card2" style="color:#b03024">'+b.errors.map(esc).join('<br>')+'</div>';return;}
   var warnLine = b.fiable ? '' : '<div class="meta" style="color:#b07a1f;margin-bottom:6px">⚠️ Taux estimatifs pour '+esc(b.country)+' — à faire valider par un comptable local avant usage officiel.</div>';
   var otherHtml = (b.otherLines||[]).map(function(o){return '<div class="kpi-line"><span>'+esc(o.name)+' (patronal)</span><b class="neg">−'+fmtN(o.amount)+' '+esc(b.currency)+'</b></div>';}).join('');
   z.innerHTML='<div class="card2" style="background:#f7faf8;margin-top:10px">'+
    warnLine+
+   b.hoursLines.map(function(l){return '<div class="kpi-line"><span>'+esc(l.label)+' ('+l.hours+' h)</span><b>'+fmtN(l.amount)+' '+esc(b.currency)+'</b></div>';}).join('')+
+   (b.leaveAllowance?'<div class="kpi-line"><span>Allocation de congés</span><b>'+fmtN(b.leaveAllowance)+' '+esc(b.currency)+'</b></div>':'')+
    '<div class="kpi-line"><span>Brut</span><b>'+fmtN(b.brut)+' '+esc(b.currency)+'</b></div>'+
    '<div class="kpi-line"><span>'+esc(b.pension_name)+' (salarié)</span><b class="neg">−'+fmtN(b.pensionEmp)+' '+esc(b.currency)+'</b></div>'+
    (b.trimf?'<div class="kpi-line"><span>TRIMF</span><b class="neg">−'+fmtN(b.trimf)+' '+esc(b.currency)+'</b></div>':'')+
@@ -1278,7 +1262,7 @@ async function addSalary(){
   if(!n||!base){toast('Nom et salaire de base requis');return;}
   var body={employee_name:n,role:r,period:p,base_salary:base,bonuses:bonus,deductions:ded,country:country};
   if(em)body.email=em;
-  var _r=await rpc('sentew_admin_add_salary',{p_employee_name:n,p_role:r,p_period:p,p_base_salary:base,p_bonuses:bonus,p_deductions:ded,p_country:country,p_email:em||null});if(_r&&_r.__err){toast('❌ '+_r.__err);return;}
+  var _a={p_employee_name:n,p_role:r,p_period:p,p_base_salary:base,p_bonuses:bonus,p_deductions:ded,p_country:country,p_email:em||null},_h=payrollReadHours();if(_h)_a.p_hours=_h;var _r=await rpc('sentew_admin_add_salary',_a);if(_r&&_r.__err){toast('❌ '+_r.__err);return;}
   toast('Bulletin créé ✅');
   DATA.salaries=DATA.salaries=arr(await rpc('sentew_admin_list_salaries',{p_limit:100}));
   var created=DATA.salaries.find(function(x){return x.employee_name===n&&x.period===p;});
@@ -1288,13 +1272,13 @@ async function addSalary(){
 async function paySalary(id){
   await rpc('sentew_admin_mark_salary_paid',{p_id:id});
   var s=DATA.salaries.find(function(x){return String(x.id)===String(id);});
-  if(s){var b=calcBulletinPan(s.country||'SN', s.base_salary,s.bonuses,s.deductions);
+  if(s){var b=payrollBulletin(s);
     sendDocEmail(s.email||LAST_SAL_EMAIL[id]||'','Votre salaire a été versé 💼','Bonjour '+s.employee_name+',\n\nVotre salaire net de '+fmtN(b.net)+' '+b.currency+' ('+(s.period||'')+') a été versé.\nVotre bulletin PDF signé par la direction vous est remis par l\u2019administration.\n\nSEN TEW SUARL');}
   toast('Salaire marqué payé ✅');DATA.salaries=DATA.salaries=arr(await rpc('sentew_admin_list_salaries',{p_limit:100}));renderSalaries();
 }
 function dlBulletin(id){
   var s=DATA.salaries.find(function(x){return String(x.id)===String(id);});if(!s)return;
-  var b=calcBulletinPan(s.country||'SN', s.base_salary,s.bonuses,s.deductions);
+  var b=payrollBulletin(s);
   var lang=countryLang(s.country||'SN');
   var L=function(k,v){return tt(k,lang,v);};
   var rows=[
@@ -1303,9 +1287,15 @@ function dlBulletin(id){
    [L('employee'),s.employee_name],[L('role'),s.role||''],[L('period'),s.period],
    [''],
    [lang==='en'?'ITEM':'RUBRIQUE',(lang==='en'?'AMOUNT':'MONTANT')+' ('+b.currency+')'],
-   [s.base_salary&&(lang==='en'?'Base salary':'Salaire de base'),s.base_salary],[lang==='en'?'Bonuses':'Primes',s.bonuses||0],[L('grossPay'),b.brut],
-   [b.pension_name+(lang==='en'?' (employee)':' salarie'),-b.pensionEmp]
+   [s.base_salary&&(lang==='en'?'Base salary':'Salaire de base'),s.base_salary],[lang==='en'?'Bonuses':'Primes',s.bonuses||0]
   ];
+  if(b.monthlyHours)rows.push([lang==='en'?'Monthly hours':'Heures mensuelles',b.monthlyHours],[lang==='en'?'Hourly rate':'Taux horaire',b.hourlyRate]);
+  if(b.absenceAmount)rows.push([(lang==='en'?'Unpaid absence':'Absences non payées')+' ('+b.absenceHours+' h)',-b.absenceAmount]);
+  if(b.leaveDeduction)rows.push([(lang==='en'?'Salary for leave days':'Salaire des jours de congé, remplacé')+' ('+b.leaveDays+' j)',-b.leaveDeduction]);
+  b.hoursLines.forEach(function(l){rows.push([l.label+' ('+l.hours+' h, +'+l.rate+' %)',l.amount]);});
+  if(b.leaveAllowance)rows.push([lang==='en'?'Leave allowance':'Allocation de congés payés',b.leaveAllowance]);
+  rows.push([L('grossPay'),b.brut],
+   [b.pension_name+(lang==='en'?' (employee)':' salarie'),-b.pensionEmp]);
   if(b.trimf) rows.push(['TRIMF',-b.trimf]);
   rows.push([L('incomeTax'),-b.ir],[L('deductions'),-(s.deductions||0)],[''],[L('netPay'),b.net],[''],
    ['--- '+(lang==='en'?'Employer charges (info)':'Charges patronales (info)')+' ---'],
@@ -1316,73 +1306,56 @@ function dlBulletin(id){
   dlCSV('bulletin-'+s.employee_name.replace(/\s+/g,'-')+'-'+s.period+'.csv', rows);
   toast('Bulletin téléchargé ⬇️');
 }
-function dlBulletinPDF(id){
-  var ST_LOGO='<img src="https://raw.githubusercontent.com/sen-ecosystem/Sen-landing-hub/main/sentew-app/assets/logo.png" style="height:46px;display:block;margin-bottom:8px">';
+async function dlBulletinPDF(id){
   var s=DATA.salaries.find(function(x){return String(x.id)===String(id);});if(!s)return;
   if(!window.jspdf){toast('Chargement du module PDF…');return;}
-  var b=calcBulletinPan(s.country||'SN', s.base_salary,s.bonuses,s.deductions);
-  var doc=new window.jspdf.jsPDF();
-  var GREEN=[15,107,78],DARK=[10,31,23],LIGHT=[242,246,244],RED=[192,57,43],GREY=[91,122,112];
-  function fmt(n){return Math.round(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0\u2009]/g,' ')+' '+b.currency;}
-  doc.setFillColor.apply(doc,DARK);doc.rect(0,0,210,28,'F');
-  try{if(window.IMG_LOGO)doc.addImage(window.IMG_LOGO,'PNG',8,5,14,14);}catch(e){}
-  doc.setTextColor(255,255,255);doc.setFontSize(13);doc.setFont('helvetica','bold');doc.text('SEN TEW SUARL',26,12);
-  doc.setFontSize(6.5);doc.setFont('helvetica','normal');
-  doc.text('RCCM SN.DKR.2026.B.35565  \u00b7  NINEA 013373303',26,18);
-  doc.text('Dakar, '+b.country+'  \u00b7  contact@sen-ecosystem.com',26,23);
-  doc.setTextColor(74,222,128);doc.setFontSize(11);doc.setFont('helvetica','bold');doc.text('BULLETIN DE PAIE',195,12,{align:'right'});
-  doc.setTextColor(255,255,255);doc.setFontSize(7);doc.setFont('helvetica','normal');doc.text('Periode : '+String(s.period||''),195,19,{align:'right'});
-  doc.setFillColor.apply(doc,GREEN);doc.rect(0,28,210,1.5,'F');
-  doc.setFillColor.apply(doc,LIGHT);doc.roundedRect(15,48,180,24,3,3,'F');
-  doc.setTextColor.apply(doc,GREY);doc.setFontSize(8);
-  doc.text('EMPLOYE',20,55);doc.text('POSTE',75,55);doc.text('PAYS / PERIODE',135,55);
-  doc.setTextColor.apply(doc,DARK);doc.setFontSize(11);doc.setFont('helvetica','bold');
-  doc.text(String(s.employee_name||''),20,62);doc.text(String(s.role||'-'),75,62);doc.text(b.country+' - '+String(s.period||''),135,62);
-  var y=84;
-  doc.setFontSize(11);doc.setFont('helvetica','bold');doc.text('DETAIL DE LA REMUNERATION',15,y);
-  y+=4;
-  doc.setFillColor.apply(doc,GREEN);doc.rect(15,y,180,8,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(9);
-  doc.text('RUBRIQUE',20,y+5.5);doc.text('BASE / TAUX',170,y+5.5,{align:'right'});doc.text('MONTANT',190,y+5.5,{align:'right'});
-  var rows=[
-    ['Salaire de base','',fmt(s.base_salary||0),false],
-    ['Primes et gratifications','-',fmt(s.bonuses||0),false],
-    ['SALAIRE BRUT','',fmt(b.brut),true],
-    [b.pension_name+' (salarie)','-','- '+fmt(b.pensionEmp),false]
-  ];
-  if(b.trimf) rows.push(['TRIMF','forfait','- '+fmt(b.trimf),false]);
-  rows.push(['Impot sur le revenu','bareme prog.','- '+fmt(b.ir),false]);
-  rows.push(['Retenues diverses','-','- '+fmt(s.deductions||0),false]);
-  y+=8;
-  rows.forEach(function(r,i){
-    if(i%2===0){doc.setFillColor.apply(doc,LIGHT);doc.rect(15,y-1.5,180,8,'F');}
-    doc.setDrawColor(225,232,228);doc.setLineWidth(0.15);doc.rect(15,y-1.5,180,8);doc.line(130,y-1.5,130,y+6.5);doc.line(160,y-1.5,160,y+6.5);
-    var neg=r[2].indexOf('- ')===0;
-    doc.setTextColor.apply(doc,neg?RED:DARK);
-    doc.setFont('helvetica',r[3]?'bold':'normal');doc.setFontSize(9.5);
-    doc.text(r[0],20,y+4);
-    doc.setTextColor.apply(doc,GREY);doc.setFontSize(8.5);doc.text(r[1],170,y+4,{align:'right'});
-    doc.setTextColor.apply(doc,neg?RED:DARK);doc.setFontSize(9.5);doc.text(r[2],190,y+4,{align:'right'});
-    y+=8;
-  });
-  y+=6;
-  doc.setFillColor.apply(doc,DARK);doc.roundedRect(15,y,180,16,3,3,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(13);doc.setFont('helvetica','bold');doc.text('NET A PAYER',20,y+10);
-  doc.setTextColor(74,222,128);doc.setFontSize(16);doc.text(fmt(b.net),190,y+10,{align:'right'});
-  y+=24;
-  if(!b.fiable){
-    doc.setTextColor.apply(doc,RED);doc.setFontSize(7.5);doc.setFont('helvetica','italic');
-    doc.text('⚠️ Taux estimatifs pour '+b.country+' — a faire valider par un comptable local avant usage officiel.',20,y);
-    y+=8;
-  }
-  pdfSignDir(doc,y+20);
-  doc.setTextColor.apply(doc,GREY);doc.setFontSize(7);doc.setFont('helvetica','normal');
-  doc.text('SEN TEW SUARL - RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Sacre Coeur 3, Villa 9947, Dakar',105,286,{align:'center'});doc.text('Document genere par SEN TEW - '+b.pension_name+'/'+b.family_name+' (part salariale) - '+(s.period||''),105,290,{align:'center'});
-  try{doc.addImage(window.ST_TAMPON_B64,'PNG',doc.internal.pageSize.getWidth()-80,doc.internal.pageSize.getHeight()-86,62,62,undefined,'FAST',-12);}catch(e){}
-try{doc.addImage(window.ST_TAMPON_B64,'PNG',doc.internal.pageSize.getWidth()-80,doc.internal.pageSize.getHeight()-86,62,62,undefined,'FAST',-12);}catch(e){}
-try{doc.addImage(window.ST_TAMPON_B64,'PNG',doc.internal.pageSize.getWidth()-80,doc.internal.pageSize.getHeight()-86,62,62,undefined,'FAST',-12);}catch(e){}
-doc.save('bulletin-'+String(s.employee_name||'salarie').replace(/\s+/g,'-')+'-'+(s.period||'')+'.pdf');
-  sendDocEmail(s.email||LAST_SAL_EMAIL[id]||'','Votre bulletin de paie '+(s.period||''),'Bonjour '+s.employee_name+',\n\nVotre bulletin de paie de la periode '+(s.period||'')+' est disponible.\nNet a payer : '+fmt(b.net)+'.\nLe PDF signe par la direction vous est remis par l\u2019administration.\n\nSEN TEW SUARL');
+  await pdfPrepLogo();
+  var b=payrollBulletin(s),doc=new window.jspdf.jsPDF({compress:true}),cur=pdfT(b.currency||'XOF');
+  function pct(x){return pdfN(x,2)+' %';}
+  var y=pdfHead(doc,'Bulletin de paie',[pdfPeriode(s.period),'Montants en '+cur]);
+  y=pdfInfos(doc,y,[
+    ['Salarié',s.employee_name],['Emploi',s.role],['Classification',s.classification],
+    ['Matricule',s.employee_number],['Pays',b.country],['Date de paiement',s.paid_at?pdfDate(s.paid_at):'À payer']
+  ],3);
+  var maj=b.hoursLines.reduce(function(t,l){return t+l.hours;},0);
+  y=pdfInfos(doc,y+1,[
+    ['Heures mensuelles',b.monthlyHours?pdfN(b.monthlyHours,2)+' h':'-'],
+    ['Heures sup., fériés, nuit',pdfN(maj,2)+' h'],
+    ['Heures d\'absence',pdfN(b.absenceHours,2)+' h'],
+    ['Congés payés pris',pdfN(b.leaveDays,2)+' j']
+  ],4)+1;
+
+  var rh=b.hoursLines.length>5?4.8:5.7; /* tient sur une page même avec toutes les lignes */
+  y=pdfTitre(doc,y,'Rémunération');
+  var rows=[{c:['Salaire de base',b.monthlyHours?pdfN(b.monthlyHours,2)+' h':'',b.hourlyRate?pdfN(b.hourlyRate,2):'','',pdfN(b.base)]}];
+  if(b.absenceAmount)rows.push({c:['Absences non payées',pdfN(b.absenceHours,2)+' h',pdfN(b.hourlyRate,2),'','- '+pdfN(b.absenceAmount)]});
+  if(b.leaveDeduction)rows.push({c:['Salaire des jours de congé, remplacé',pdfN(b.leaveDays,2)+' j',pdfN(b.leaveDeduction/b.leaveDays,2),'','- '+pdfN(b.leaveDeduction)]});
+  b.hoursLines.forEach(function(l){rows.push({c:[l.label,pdfN(l.hours,2)+' h',pdfN(b.hourlyRate,2),l.rate?'+ '+pct(l.rate):'taux normal',pdfN(l.amount)]});});
+  if(b.leaveAllowance)rows.push({c:['Allocation de congés payés',pdfN(b.leaveDays,2)+' j',pdfN(b.leaveAllowance/b.leaveDays,2),'',pdfN(b.leaveAllowance)]});
+  rows.push({c:['Primes et gratifications','','','',pdfN(b.bonus)]});
+  rows.push({c:['Salaire brut','','','',pdfN(b.brut)],b:true,k:'tot'});
+  y=pdfTable(doc,y,[{t:'Rubrique',x:18,w:72},{t:'Nombre',x:114,w:22,a:'r'},{t:'Base unitaire',x:140,w:24,a:'r'},{t:'Majoration',x:165,w:24,a:'r'},{t:'Montant',x:192,w:25,a:'r'}],rows,rh);
+
+  y=pdfTitre(doc,y+7,'Cotisations, impôts et retenues');
+  var charges=b.pensionPatr+b.familyPatr+b.atmpPatr+b.otherPatr,ret=b.pensionEmp+b.trimf+b.ir+b.ded;
+  rows=[{c:[b.pension_name,pdfN(b.pensionBase),pct(b.pensionEmpRate),pdfN(b.pensionEmp),pct(b.pensionPatrRate),pdfN(b.pensionPatr)]}];
+  if(b.trimf)rows.push({c:['TRIMF',pdfN(b.brut),'forfait',pdfN(b.trimf),'','']});
+  rows.push({c:['Impôt sur le revenu',pdfN(b.taxable),'barème',pdfN(b.ir),'','']});
+  rows.push({c:[b.family_name,pdfN(b.brut),'','',pct(b.familyRate),pdfN(b.familyPatr)]});
+  rows.push({c:[b.at_mp_name,pdfN(b.brut),'','',pct(b.atmpRate),pdfN(b.atmpPatr)]});
+  b.otherLines.forEach(function(o){rows.push({c:[o.name,o.rate==null?'':pdfN(b.brut),'','',o.rate==null?'forfait':pct(o.rate),pdfN(o.amount)]});});
+  if(b.ded)rows.push({c:['Retenues diverses','','',pdfN(b.ded),'','']});
+  rows.push({c:['Total','','',pdfN(ret),'',pdfN(charges)],b:true,k:'tot'});
+  y=pdfTable(doc,y,[{t:'Rubrique',x:18,w:58},{t:'Base',x:98,w:20,a:'r'},{t:'Taux salarié',x:119,w:20,a:'r'},{t:'Retenue salarié',x:145,w:24,a:'r'},{t:'Taux employeur',x:168,w:22,a:'r'},{t:'Part employeur',x:192,w:23,a:'r'}],rows,rh);
+
+  y=pdfTotal(doc,y+5,'Net à payer',pdfN(b.net)+' '+cur);
+  y=pdfNote(doc,y+5,'Coût total pour l\'employeur : '+pdfN(b.coutEmployeur)+' '+cur+' (salaire brut + part employeur).');
+  if(b.leaveAllowance)y=pdfNote(doc,y+0.6,'Congés payés : '+pdfN(b.leaveReference)+' '+cur+' perçus sur la période de référence'+(b.leaveReferenceEstimated?' (estimés : 12 x base)':'')+' / 12, pour '+pdfN(b.leaveDaysPerMonth*12,2)+' jours par an, x '+pdfN(b.leaveDays,2)+' jours pris.');
+  if(!b.fiable)y=pdfNote(doc,y+0.6,'Taux estimatifs pour '+b.country+' : à faire valider par un comptable local avant tout usage officiel.',PDFC.RED);
+  pdfSignDir(doc,y<=234?y+24:(y+18.5<=269?Math.min(y+22,269):y+22),'Le salarié (émargement)');
+  pdfFoot(doc,'Bulletin de paie · '+pdfT(s.employee_name)+' · '+pdfPeriode(s.period));
+  doc.save('bulletin-'+String(s.employee_name||'salarie').replace(/\s+/g,'-')+'-'+(s.period||'')+'.pdf');
+  sendDocEmail(s.email||LAST_SAL_EMAIL[id]||'','Votre bulletin de paie '+(s.period||''),'Bonjour '+s.employee_name+',\n\nVotre bulletin de paie de la période '+(s.period||'')+' est disponible.\nNet à payer : '+pdfN(b.net)+' '+cur+'.\nLe PDF signé par la direction vous est remis par l\u2019administration.\n\nSEN TEW SUARL');
   toast('Bulletin PDF téléchargé ⬇️');
 }
 
@@ -1574,9 +1547,9 @@ function qrDataUrl(text){
 function docQrVerif(doc,ref,x,y){
   /* dessine le QR si pre-genere via window.__lastQr */
   if(window.__lastQr){
-    try{doc.addImage(window.__lastQr,'PNG',x,y,24,24);}catch(e){}
+    try{doc.addImage(window.__lastQr,'PNG',x,y,24,24,'stqr'+ref,'FAST');}catch(e){}
     doc.setFontSize(6.2);doc.setTextColor(91,122,112);doc.setFont('helvetica','normal');
-    doc.text('Scannez pour verifier',x+12,y+27,{align:'center'});
+    doc.text('Scannez pour vérifier',x+12,y+27,{align:'center'});
     doc.text('ce document : '+ref,x+12,y+29.5,{align:'center'});
   }
 }
@@ -1584,120 +1557,178 @@ async function prepQr(ref){
   window.__lastQr = null;
   try{ window.__lastQr = await qrDataUrl('https://sen-ecosystem.com/verif.html?doc='+encodeURIComponent(ref)); }catch(e){}
 }
-function pdfSignDir(doc,y){
-  if(!y||y>235){doc.addPage();y=40;}
-  doc.setDrawColor(190,200,195);doc.setLineWidth(0.4);
-  doc.line(20,y,85,y);doc.line(110,y,170,y);
-  doc.setFontSize(8);doc.setTextColor(91,122,112);doc.setFont('helvetica','normal');
-  doc.text('Le beneficiaire',20,y+4);
-  doc.setFont('helvetica','bold');doc.text('LA DIRECTION - SEN TEW SUARL',110,y+4);
-  doc.setFont('helvetica','normal');
-  doc.text('Fait a Dakar, le '+new Date().toLocaleDateString('fr-FR'),110,y+9);
-  try{doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:0.95}));}catch(e){}
-  try{doc.addImage(IMG_SIGNATURE,'PNG',118,y-15,32,14);}catch(e){}
-  try{doc.restoreGraphicsState();}catch(e){}
-  try{doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:0.85}));}catch(e){}
-  try{doc.addImage(IMG_TAMPON,'PNG',146,y-13,22,22);}catch(e){}
-  try{doc.restoreGraphicsState();}catch(e){}
+/* ═══════════ KIT PDF SEN TEW — mise en page commune à tous les documents ═══════════ */
+var PDFC={INK:[24,36,31],GREEN:[15,107,78],MUTED:[98,114,107],LINE:[208,218,213],SOFT:[244,248,246],RED:[176,48,36]};
+var PDF_L=15,PDF_R=195,PDF_BOTTOM=274;
+function pdfT(s){return String(s==null?'':s).replace(/[\u202f\u00a0\u2009]/g,' ').replace(/\u2212/g,'-').replace(/[^\u0000-\u00ff\u0152\u0153\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026\u20ac]/g,'').trim();}
+function pdfN(n,dec){n=Number(n)||0;var v=dec==null?Math.round(n):n;return pdfT(v.toLocaleString('fr-FR',dec==null?{}:{minimumFractionDigits:0,maximumFractionDigits:dec}));}
+function pdfDate(d){if(!d)return '-';var m=String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return m[3]+'/'+m[2]+'/'+m[1];var x=new Date(d);return isNaN(x)?pdfT(d):x.toLocaleDateString('fr-FR');}
+function pdfPeriode(p){var m=String(p||'').match(/^(\d{4})-(\d{2})/);if(!m)return pdfT(p)||'-';var M=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];return (M[parseInt(m[2],10)-1]||m[2])+' '+m[1];}
+function pdfStatut(s){return ({pending:'En attente de paiement',paid:'Payée',overdue:'En retard',cancelled:'Annulée',draft:'Brouillon'})[s||'pending']||pdfT(s);}
+function pdfFont(doc,size,bold,color){doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor.apply(doc,color||PDFC.INK);}
+function pdfFit(doc,s,w){s=pdfT(s);if(doc.getTextWidth(s)<=w)return s;while(s.length>1&&doc.getTextWidth(s+'…')>w)s=s.slice(0,-1);return s.trim()+'…';}
+/* Logo recadré et réduit une seule fois : PDF plus légers et logo lisible. */
+function pdfLogo(){
+  if(window.__pdfLogo)return window.__pdfLogo;
+  if(!window.IMG_LOGO)return null;
+  try{
+    var im=new Image();im.src=window.IMG_LOGO;
+    if(!im.complete||!im.width)return null;
+    var k=im.width/1536,cv=document.createElement('canvas');cv.width=560;cv.height=430;
+    var c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,560,430);
+    c.drawImage(im,215*k,310*k,1117*k,857*k,0,0,560,430);
+    window.__pdfLogo=cv.toDataURL('image/jpeg',0.92);
+  }catch(e){return null;}
+  return window.__pdfLogo;
+}
+function pdfPrepLogo(){
+  if(window.__pdfLogo||!window.IMG_LOGO)return Promise.resolve();
+  return new Promise(function(ok){var im=new Image();im.onload=im.onerror=function(){pdfLogo();ok();};im.src=window.IMG_LOGO;setTimeout(ok,1500);});
+}
+setTimeout(function warm(n){n=n||0;if(window.IMG_LOGO)pdfPrepLogo();else if(n<20)setTimeout(function(){warm(n+1);},500);},300);
+function pdfHead(doc,titre,sous,col){
+  var lg=pdfLogo(),x=PDF_L;
+  if(lg){try{doc.addImage(lg,'JPEG',PDF_L,10,29,22.3,'stlogo','FAST');x=50;}catch(e){}}
+  pdfFont(doc,12,true);doc.text('SEN TEW SUARL',x,16);
+  pdfFont(doc,8,false,PDFC.MUTED);
+  doc.text('Sacré Cœur 3, Villa N°9947, Dakar, Sénégal',x,21);
+  doc.text('RCCM SN.DKR.2026.B.35565 · NINEA 013373303',x,25.2);
+  doc.text('contact@sen-ecosystem.com · sen-ecosystem.com',x,29.4);
+  pdfFont(doc,16,true,col||PDFC.GREEN);doc.text(pdfT(titre),PDF_R,17.5,{align:'right'});
+  pdfFont(doc,9,false,PDFC.MUTED);
+  (sous||[]).forEach(function(l,i){doc.text(pdfT(l),PDF_R,23.5+i*4.6,{align:'right'});});
+  doc.setDrawColor.apply(doc,col||PDFC.GREEN);doc.setLineWidth(0.7);doc.line(PDF_L,36,PDF_R,36);
+  return 45;
+}
+/* Paires libellé / valeur sur n colonnes. */
+function pdfInfos(doc,y,items,cols,width){
+  cols=cols||3;var w=(width||(PDF_R-PDF_L))/cols;
+  items.forEach(function(it,i){
+    var x=PDF_L+(i%cols)*w,yy=y+Math.floor(i/cols)*11.5;
+    pdfFont(doc,7.5,false,PDFC.MUTED);doc.text(pdfT(it[0]),x,yy);
+    pdfFont(doc,10,true);doc.text(pdfFit(doc,it[1]||'-',w-4),x,yy+4.8);
+  });
+  return y+Math.ceil(items.length/cols)*11.5+1;
+}
+function pdfTitre(doc,y,t){pdfFont(doc,10.5,true,PDFC.GREEN);doc.text(pdfT(t),PDF_L,y);return y+3;}
+/* cols : [{t:titre, x:bord (gauche, ou droit si a:'r'), w:largeur utile, a:'r'}]
+   ligne : {c:[cellules], b:gras, k:'tot'|'neg'} */
+function pdfTable(doc,y,cols,rows,rh){
+  rh=rh||6.4;
+  function head(){
+    doc.setFillColor.apply(doc,PDFC.SOFT);doc.rect(PDF_L,y,PDF_R-PDF_L,6.6,'F');
+    pdfFont(doc,7.5,true,PDFC.MUTED);
+    cols.forEach(function(c){doc.text(pdfT(c.t),c.x,y+4.4,c.a==='r'?{align:'right'}:undefined);});
+    y+=6.6;
+  }
+  head();
+  rows.forEach(function(r){
+    if(y+rh>PDF_BOTTOM){doc.addPage();y=20;head();}
+    if(r.k==='tot'){doc.setFillColor.apply(doc,PDFC.SOFT);doc.rect(PDF_L,y,PDF_R-PDF_L,rh,'F');}
+    r.c.forEach(function(v,i){
+      if(v==null||v==='')return;var c=cols[i];
+      pdfFont(doc,9,!!r.b,r.col&&i===r.c.length-1?r.col:PDFC.INK);
+      doc.text(pdfFit(doc,v,c.w||60),c.x,y+rh/2+1.15,c.a==='r'?{align:'right'}:undefined);
+    });
+    y+=rh;
+    doc.setDrawColor.apply(doc,PDFC.LINE);doc.setLineWidth(0.15);doc.line(PDF_L,y,PDF_R,y);
+  });
+  return y;
+}
+function pdfTotal(doc,y,lbl,val,col){
+  if(y+15>PDF_BOTTOM){doc.addPage();y=20;}
+  doc.setFillColor.apply(doc,col||PDFC.GREEN);doc.rect(PDF_L,y,PDF_R-PDF_L,14,'F');
+  pdfFont(doc,11,true,[255,255,255]);doc.text(pdfT(lbl),PDF_L+5,y+8.8);
+  pdfFont(doc,16,true,[255,255,255]);doc.text(pdfT(val),PDF_R-5,y+9.4,{align:'right'});
+  return y+14;
+}
+function pdfNote(doc,y,t,col){
+  pdfFont(doc,8,false,col||PDFC.MUTED);
+  var l=doc.splitTextToSize(pdfT(t),PDF_R-PDF_L);
+  if(y+l.length*3.8>PDF_BOTTOM){doc.addPage();y=20;}
+  doc.text(l,PDF_L,y);return y+l.length*3.8;
+}
+function pdfFoot(doc,t){
+  var n=doc.getNumberOfPages();
+  for(var i=1;i<=n;i++){
+    doc.setPage(i);doc.setDrawColor.apply(doc,PDFC.LINE);doc.setLineWidth(0.2);doc.line(PDF_L,282,PDF_R,282);
+    pdfFont(doc,7.5,false,PDFC.MUTED);
+    doc.text(pdfFit(doc,t,155),PDF_L,286.5);doc.text('Page '+i+' / '+n,PDF_R,286.5,{align:'right'});
+  }
+}
+function pdfSignDir(doc,y,qui){
+  if(!y||y>269){doc.addPage();y=45;}
+  doc.setDrawColor.apply(doc,PDFC.LINE);doc.setLineWidth(0.3);
+  doc.line(PDF_L,y,80,y);doc.line(115,y,PDF_R,y);
+  pdfFont(doc,8.5,true);doc.text(pdfT(qui||'Le bénéficiaire'),PDF_L,y+4.6);doc.text('La Direction, SEN TEW SUARL',115,y+4.6);
+  pdfFont(doc,8,false,PDFC.MUTED);doc.text('Fait à Dakar, le '+new Date().toLocaleDateString('fr-FR'),115,y+9);
+  try{if(IMG_SIGNATURE)doc.addImage(IMG_SIGNATURE,'PNG',117,y-16,34,15,'stsign','FAST');}catch(e){}
+  try{var tp=IMG_TAMPON||window.ST_TAMPON_B64;if(tp)doc.addImage(tp,'PNG',168,y-18,26,27,'sttampon','FAST');}catch(e){}
+  return y+12;
 }
 
 
 async function dlInvoicePDF(id){
-  var ST_LOGO='<img src="https://raw.githubusercontent.com/sen-ecosystem/Sen-landing-hub/main/sentew-app/assets/logo.png" style="height:46px;display:block;margin-bottom:8px">';
   var f=DATA.invoices.find(function(v){return String(v.id)===String(id);});if(!f)return;
   if(!window.jspdf){toast('Chargement du module PDF…');return;}
   await prepQr(f.number||String(id));
-  var ttc=(f.amount||0)+(f.tax||0);
-  var doc=new window.jspdf.jsPDF();
-  var DARK=[10,31,23],GREEN=[15,107,78],GREY=[91,122,112];
-  function fmt(n){return Math.round(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0\u2009]/g,' ')+' F';}
-  doc.setFillColor.apply(doc,DARK);doc.rect(0,0,210,34,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(20);doc.setFont('helvetica','bold');try{if(window.IMG_LOGO)doc.addImage(window.IMG_LOGO,'PNG',8,4,16,16);}catch(e){}doc.text('SEN TEW SUARL',28,15);
-  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.text('RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Dakar, Senegal',30,21);doc.text('contact@sen-ecosystem.com - sen-ecosystem.com',30,25);
-  doc.setTextColor(74,222,128);doc.setFontSize(13);doc.setFont('helvetica','bold');doc.text('FACTURE',195,15,{align:'right'});
-  doc.setFillColor.apply(doc,GREEN);doc.rect(0,34,210,2,'F');
-  doc.setTextColor.apply(doc,DARK);doc.setFontSize(11);
-  doc.text('N° : '+(f.number||''),15,48);
-  doc.text('Date : '+(f.invoice_date||''),15,55);
-  doc.text('Type : '+(f.type==='sale'?'Vente (entrée)':'Dépense (sortie)'),15,62);
-  doc.text('Fournisseur / Client : '+(f.supplier||'-'),15,69);
-  docQrVerif(doc,String(f.number||id),168,44);
-  var y=82;
-  doc.setFillColor.apply(doc,GREEN);doc.rect(15,y,180,8,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(9);doc.setFont('helvetica','bold');
-  doc.text('DESIGNATION',20,y+5.5);doc.text('MONTANT',190,y+5.5,{align:'right'});
-  y+=8;
-  doc.setDrawColor(220,228,224);doc.setLineWidth(0.2);doc.rect(15,y,180,10);
-doc.line(140,y,140,y+10);
-  doc.setTextColor.apply(doc,DARK);doc.setFont('helvetica','normal');doc.setFontSize(10);
-  doc.text(String(f.label||'Prestation').slice(0,58),20,y+6.5);doc.text(fmt(f.amount||0)+' HT',190,y+6.5,{align:'right'});
-  y+=14;
-  doc.rect(15,y-2,180,9);doc.line(140,y-2,140,y+7);
-  doc.text('TVA',20,y+4);doc.text(fmt(f.tax||0),190,y+4,{align:'right'});
-  y+=10;
-  doc.setFillColor.apply(doc,DARK);doc.roundedRect(15,y,180,14,3,3,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('TOTAL TTC',20,y+9);
-  doc.setTextColor(74,222,128);doc.text(fmt(ttc),190,y+9,{align:'right'});
-  pdfSignDir(doc,y+34);
-  doc.setTextColor.apply(doc,GREY);doc.setFontSize(7);doc.setFont('helvetica','normal');
-  doc.text('SEN TEW SUARL - RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Sacre Coeur 3, Villa 9947, Dakar',105,286,{align:'center'});doc.text('Statut : '+(f.status||'pending')+' - Facture generee par SEN TEW le '+new Date().toLocaleDateString('fr-FR'),105,290,{align:'center'});
+  await pdfPrepLogo();
+  var ht=Number(f.amount)||0,tva=Number(f.tax)||0,ttc=ht+tva,vente=f.type==='sale';
+  var doc=new window.jspdf.jsPDF({compress:true});
+  var y=pdfHead(doc,'Facture',['N° '+(f.number||'-'),pdfDate(f.invoice_date)]);
+  docQrVerif(doc,String(f.number||id),167,40);
+  y=pdfInfos(doc,y,[
+    [vente?'Client':'Fournisseur',f.supplier],['Date de facture',pdfDate(f.invoice_date)],
+    ['Type',vente?'Vente (entrée)':'Dépense (sortie)'],['Échéance',f.due_date?pdfDate(f.due_date):'-'],
+    ['Statut',pdfStatut(f.status)],['Devise','FCFA (XOF)']
+  ],2,150);
+  y=Math.max(y,74)+4;
+  var tx=ht>0?Math.round(tva/ht*1000)/10:0,txOk=tva>0&&Math.abs(ht*tx/100-tva)<1;
+  y=pdfTable(doc,y,[{t:'Désignation',x:18,w:130},{t:'Montant HT',x:192,w:40,a:'r'}],[{c:[f.label||'Prestation',pdfN(ht)+' F']}],9);
+  y=pdfTable(doc,y+6,[{t:'Récapitulatif',x:18,w:100},{t:'',x:192,w:40,a:'r'}],[
+    {c:['Total HT',pdfN(ht)+' F']},{c:['TVA'+(txOk?' ('+pdfN(tx,1)+' %)':''),pdfN(tva)+' F']}],7.5);
+  y=pdfTotal(doc,y+5,'Total TTC',pdfN(ttc)+' F');
+  pdfSignDir(doc,y+34,vente?'Le client':'Le fournisseur');
+  pdfFoot(doc,'Facture '+(f.number||'')+' · Document généré par SEN TEW le '+new Date().toLocaleDateString('fr-FR'));
   doc.save('facture-'+(f.number||id)+'.pdf');
   toast('Facture PDF téléchargée ⬇️');
 }
-function dlRecuPDF(id){
-  var ST_LOGO='<img src="https://raw.githubusercontent.com/sen-ecosystem/Sen-landing-hub/main/sentew-app/assets/logo.png" style="height:46px;display:block;margin-bottom:8px">';
+async function dlRecuPDF(id){
   var f=DATA.invoices.find(function(v){return String(v.id)===String(id);});if(!f)return;
   if(f.status!=='paid'){toast('Le reçu est disponible une fois la facture payée');return;}
   if(!window.jspdf){toast('Chargement du module PDF…');return;}
-  var ttc=(f.amount||0)+(f.tax||0);
-  var doc=new window.jspdf.jsPDF();
-  var DARK=[10,31,23],GREEN=[15,107,78],GREY=[91,122,112];
-  function fmt(n){return Math.round(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0\u2009]/g,' ')+' F';}
-  doc.setFillColor.apply(doc,GREEN);doc.rect(0,0,210,34,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(20);doc.setFont('helvetica','bold');try{if(window.IMG_LOGO)doc.addImage(window.IMG_LOGO,'PNG',8,4,16,16);}catch(e){}doc.text('SEN TEW SUARL',28,15);
-  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.text('RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Dakar, Senegal',30,21);doc.text('contact@sen-ecosystem.com - sen-ecosystem.com',30,25);
-  doc.setFontSize(14);doc.setFont('helvetica','bold');doc.text('RECU DE PAIEMENT',195,15,{align:'right'});
-  doc.setTextColor.apply(doc,DARK);doc.setFontSize(11);doc.setFont('helvetica','normal');
-  doc.text('Reçu lié à la facture N° : '+(f.number||''),15,48);
-  doc.text('Date de paiement : '+new Date().toLocaleDateString('fr-FR'),15,55);
-  doc.text('Payé par / à : '+(f.supplier||'-'),15,62);
-  doc.text('Objet : '+(f.label||'-'),15,69);
-  doc.setFillColor.apply(doc,DARK);doc.roundedRect(15,80,180,18,3,3,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('MONTANT RÉGLÉ',20,91);
-  doc.setTextColor(74,222,128);doc.setFontSize(16);doc.text(fmt(ttc),190,91,{align:'right'});
-  doc.setTextColor.apply(doc,GREEN);doc.setFontSize(9);doc.setFont('helvetica','bold');
-  doc.text('✓ Paiement confirmé et soldé',15,110);
-  pdfSignDir(doc,125);
-  doc.setFontSize(7);doc.setFont('helvetica','normal');doc.setTextColor.apply(doc,GREY);
-  doc.text('SEN TEW SUARL - RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Sacre Coeur 3, Villa 9947, Dakar',105,281,{align:'center'});doc.text('Recu genere par SEN TEW le '+new Date().toLocaleDateString('fr-FR'),105,285,{align:'center'});
+  await pdfPrepLogo();
+  var ttc=(Number(f.amount)||0)+(Number(f.tax)||0),doc=new window.jspdf.jsPDF({compress:true});
+  var dp=f.paid_at?pdfDate(f.paid_at):new Date().toLocaleDateString('fr-FR');
+  var y=pdfHead(doc,'Reçu de paiement',['Facture N° '+(f.number||'-'),dp]);
+  y=pdfInfos(doc,y,[
+    [f.type==='sale'?'Payé par':'Payé à',f.supplier],['Date de paiement',dp],
+    ['Facture réglée',f.number],['Moyen de paiement',f.payment_method]
+  ],2);
+  y=pdfTable(doc,y+3,[{t:'Objet du règlement',x:18,w:130},{t:'Montant TTC',x:192,w:40,a:'r'}],[{c:[f.label||'-',pdfN(ttc)+' F']}],9);
+  y=pdfTotal(doc,y+5,'Montant réglé',pdfN(ttc)+' F');
+  y=pdfNote(doc,y+7,'Paiement confirmé. La facture mentionnée ci-dessus est soldée.');
+  pdfSignDir(doc,y+32,f.type==='sale'?'Le client':'Le bénéficiaire');
+  pdfFoot(doc,'Reçu de paiement · Document généré par SEN TEW le '+new Date().toLocaleDateString('fr-FR'));
   doc.save('recu-'+(f.number||id)+'.pdf');
-  sendDocEmail(f.supplier||'','Reçu de paiement - Facture '+(f.number||''),'SEN TEW SUARL a réglé la facture '+(f.number||'')+' d\u2019un montant de '+fmt(ttc)+' FCFA.\nLe reçu PDF signé par la direction fait foi de paiement.');
+  sendDocEmail(f.supplier||'','Reçu de paiement - Facture '+(f.number||''),'SEN TEW SUARL a réglé la facture '+(f.number||'')+' d\u2019un montant de '+pdfN(ttc)+' FCFA.\nLe reçu PDF signé par la direction fait foi de paiement.');
   toast('Reçu téléchargé ⬇️');
 }
-function dlPayoutRecuPDF(id){
+async function dlPayoutRecuPDF(id){
   var p=DATA.payouts.find(function(v){return String(v.id)===String(id);});if(!p)return;
   if(!window.jspdf){toast('Chargement du module PDF…');return;}
-  var doc=new window.jspdf.jsPDF();
-  var DARK=[10,31,23],GREEN=[15,107,78],GREY=[91,122,112];
-  function fmt(n){return Math.round(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0\u2009]/g,' ')+' F';}
-  var role=p.recipient_type==='driver'?'LIVREUR':'VENDEUR';
-  doc.setFillColor.apply(doc,GREEN);doc.rect(0,0,210,34,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(20);doc.setFont('helvetica','bold');doc.text('SEN TEW SUARL',15,15);
-  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.text('RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Dakar, Senegal',30,21);doc.text('contact@sen-ecosystem.com - sen-ecosystem.com',30,25);
-  doc.setFontSize(13);doc.setFont('helvetica','bold');doc.text('RECU DE REVERSEMENT',195,15,{align:'right'});
-  doc.setTextColor.apply(doc,DARK);doc.setFontSize(11);doc.setFont('helvetica','normal');
-  doc.text('Bénéficiaire : '+(p.recipient_name||p.recipient_email||'-'),15,48);
-  doc.text('Qualité : '+role,15,55);
-  doc.text('Moyen de paiement : '+(p.method||'-'),15,62);
-  doc.text('Date de versement : '+fmtDate(p.paid_at||p.created_at),15,69);
-  doc.setFillColor.apply(doc,DARK);doc.roundedRect(15,80,180,18,3,3,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('MONTANT VERSÉ',20,91);
-  doc.setTextColor(74,222,128);doc.setFontSize(16);doc.text(fmt(p.amount||0),190,91,{align:'right'});
-  doc.setTextColor.apply(doc,GREEN);doc.setFontSize(9);doc.setFont('helvetica','bold');
-  doc.text('✓ Versement confirmé — ce document tient lieu de preuve de paiement',15,112);
-  pdfSignDir(doc,130);
-  doc.setFontSize(7);doc.setFont('helvetica','normal');doc.setTextColor.apply(doc,GREY);
-  doc.text('SEN TEW SUARL - RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Sacre Coeur 3, Villa 9947, Dakar',105,281,{align:'center'});doc.text('Recu genere par SEN TEW le '+new Date().toLocaleDateString('fr-FR'),105,285,{align:'center'});
+  await pdfPrepLogo();
+  var doc=new window.jspdf.jsPDF({compress:true}),dv=pdfDate(p.paid_at||p.created_at);
+  var y=pdfHead(doc,'Reçu de reversement',[dv]);
+  y=pdfInfos(doc,y,[
+    ['Bénéficiaire',p.recipient_name||p.recipient_email],['Qualité',p.recipient_type==='driver'?'Livreur':'Vendeur'],
+    ['Date de versement',dv],['Moyen de paiement',p.method]
+  ],2);
+  y=pdfTable(doc,y+3,[{t:'Objet',x:18,w:130},{t:'Montant',x:192,w:40,a:'r'}],[{c:['Reversement SEN TEW',pdfN(p.amount)+' F']}],9);
+  y=pdfTotal(doc,y+5,'Montant versé',pdfN(p.amount)+' F');
+  y=pdfNote(doc,y+7,'Versement confirmé. Ce document tient lieu de preuve de paiement.');
+  pdfSignDir(doc,y+32);
+  pdfFoot(doc,'Reçu de reversement · Document généré par SEN TEW le '+new Date().toLocaleDateString('fr-FR'));
   doc.save('recu-reversement-'+String(p.recipient_name||id).replace(/\s+/g,'-')+'.pdf');
   toast('Reçu reversement téléchargé ⬇️');
 }
@@ -1706,28 +1737,20 @@ function resendPayoutEmail(id){
   sendDocEmail(p.recipient_email,'Votre reçu de reversement SEN TEW','Rappel : reversement de '+fmtN(p.amount)+' FCFA via '+(p.method||'')+' le '+fmtDate(p.paid_at||p.created_at)+'.\nLe reçu PDF signé par la direction est disponible sur demande.');
   toast('Email renvoyé 📧');
 }
-function dlAvoirPDF(o){
+async function dlAvoirPDF(o){
   if(!window.jspdf){toast('Chargement du module PDF…');return;}
-  var doc=new window.jspdf.jsPDF();
-  var DARK=[10,31,23],RED=[192,57,43],GREY=[91,122,112];
-  function fmt(n){return Math.round(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0\u2009]/g,' ')+' F';}
-  doc.setFillColor.apply(doc,DARK);doc.rect(0,0,210,34,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(20);doc.setFont('helvetica','bold');doc.text('SEN TEW SUARL',15,15);
-  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.text('RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Dakar, Senegal',30,21);doc.text('contact@sen-ecosystem.com - sen-ecosystem.com',30,25);
-  doc.setTextColor(255,120,120);doc.setFontSize(13);doc.setFont('helvetica','bold');doc.text('AVOIR / REMBOURSEMENT',195,15,{align:'right'});
-  doc.setFillColor.apply(doc,RED);doc.rect(0,34,210,2,'F');
-  doc.setTextColor.apply(doc,DARK);doc.setFontSize(11);doc.setFont('helvetica','normal');
-  doc.text('Client : '+(o.customer_email||o.user_email||'-'),15,48);
-  doc.text('Commande N° : #'+String(o.id).slice(0,8),15,55);
-  doc.text('Date de la commande : '+fmtDate(o.created_at),15,62);
-  doc.text('Date du remboursement : '+new Date().toLocaleDateString('fr-FR'),15,69);
-  doc.setFillColor.apply(doc,RED);doc.roundedRect(15,80,180,18,3,3,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('MONTANT REMBOURSÉ',20,91);
-  doc.setFontSize(16);doc.text('- '+fmt(o.total||0),190,91,{align:'right'});
-  doc.setTextColor.apply(doc,GREY);doc.setFontSize(9);doc.setFont('helvetica','normal');
-  doc.text('Cet avoir annule la vente correspondante. Remboursement sans frais, dans les conditions de paiement de la Commande (CGV, art. 19.6) : objectif opérationnel 48 h ouvrées après la décision, délai légal 15 jours.',15,112);
-  pdfSignDir(doc,130);
-  doc.setFontSize(7);doc.text('SEN TEW SUARL - RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Sacre Coeur 3, Villa 9947, Dakar',105,281,{align:'center'});doc.text('Avoir genere par SEN TEW le '+new Date().toLocaleDateString('fr-FR'),105,285,{align:'center'});
+  await pdfPrepLogo();
+  var doc=new window.jspdf.jsPDF({compress:true}),ref='#'+String(o.id).slice(0,8),auj=new Date().toLocaleDateString('fr-FR');
+  var y=pdfHead(doc,'AVOIR / REMBOURSEMENT',['Commande '+ref,auj],PDFC.RED);
+  y=pdfInfos(doc,y,[
+    ['Client',o.customer_email||o.user_email],['Commande',ref],
+    ['Date de la commande',pdfDate(o.created_at)],['Date du remboursement',auj]
+  ],2);
+  y=pdfTable(doc,y+3,[{t:'Objet',x:18,w:130},{t:'Montant',x:192,w:40,a:'r'}],[{c:['Annulation de la vente '+ref,'- '+pdfN(o.total)+' F']}],9);
+  y=pdfTotal(doc,y+5,'Montant remboursé','- '+pdfN(o.total)+' F',PDFC.RED);
+  y=pdfNote(doc,y+7,'Cet avoir annule la vente correspondante. Remboursement sans frais, dans les conditions de paiement de la Commande (CGV, art. 19.6) : objectif opérationnel 48 h ouvrées après la décision, délai légal 15 jours.');
+  pdfSignDir(doc,y+32,'Le client');
+  pdfFoot(doc,'Avoir · Document généré par SEN TEW le '+auj);
   doc.save('avoir-commande-'+String(o.id).slice(0,8)+'.pdf');
 }
 async function orderRefund(id){
@@ -1798,57 +1821,28 @@ async function payInvoice(id){
   toast('Facture soldée ✅');DATA.invoices=DATA.invoices=arr(await rpc('sentew_admin_list_invoices',{p_limit:100}));renderCompta();
 }
 
-function exportComptaPDF(){
+async function exportComptaPDF(){
   if(!window.jspdf){toast('Chargement du module PDF…');return;}
-  var doc=new window.jspdf.jsPDF();
-  var DARK=[10,31,23],GREEN=[15,107,78],LIGHT=[242,246,244],GREY=[91,122,112],RED=[192,57,43];
-  function fmt(n){return Math.round(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0\u2009]/g,' ')+' F';}
+  await pdfPrepLogo();
+  var doc=new window.jspdf.jsPDF({compress:true});
+  function fmt(n){return pdfN(n)+' F';}
   var lines=[];
   DATA.orders.filter(function(x){return x.status==='delivered';}).forEach(function(o){lines.push({d:String(o.created_at||'').slice(0,10),t:'Commission vente',l:'Commande #'+String(o.id).slice(0,8),m:Math.round((o.total||0)*COMMISSION/100)});});
   DATA.orders.filter(function(x){return x.status==='refunded';}).forEach(function(o){lines.push({d:String(o.created_at||'').slice(0,10),t:'Remboursement client',l:'Avoir #'+String(o.id).slice(0,8),m:-(o.total||0)});});
   DATA.expenses.forEach(function(x){lines.push({d:String(x.expense_date||'').slice(0,10),t:'Dépense ('+(x.category||'')+')',l:x.label,m:-(x.amount||0)});});
   DATA.invoices.forEach(function(x){var ttc=(x.amount||0)+(x.tax||0);lines.push({d:String(x.invoice_date||'').slice(0,10),t:'Facture '+(x.type==='sale'?'vente':'dépense'),l:(x.number||'')+' '+(x.label||''),m:(x.type==='sale'?ttc:-ttc)});});
-  DATA.salaries.forEach(function(x){var b=calcBulletinPan(x.country||'SN',x.base_salary,x.bonuses,x.deductions);lines.push({d:String(x.period||''),t:'Salaire',l:x.employee_name,m:-Math.round(b.brut)});});
+  DATA.salaries.forEach(function(x){var b=payrollBulletin(x);lines.push({d:String(x.period||''),t:'Salaire',l:x.employee_name,m:-Math.round(b.brut)});});
   lines.sort(function(a,b){return a.d<b.d?-1:1;});
   var totIn=lines.filter(function(x){return x.m>0;}).reduce(function(s,x){return s+x.m;},0);
   var totOut=lines.filter(function(x){return x.m<0;}).reduce(function(s,x){return s-x.m;},0);
   var net=totIn-totOut;
-  doc.setFillColor.apply(doc,DARK);doc.rect(0,0,210,34,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(18);doc.setFont('helvetica','bold');doc.text('SEN TEW SUARL',15,14);
-  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.text('Grand livre comptable - export global',15,20);
-  doc.setTextColor(74,222,128);doc.setFontSize(11);doc.setFont('helvetica','bold');doc.text('RAPPORT COMPTABLE',195,14,{align:'right'});
-  doc.setTextColor(255,255,255);doc.setFontSize(8);doc.text('Généré le '+new Date().toLocaleDateString('fr-FR'),195,20,{align:'right'});
-  doc.setFillColor.apply(doc,GREEN);doc.rect(0,34,210,2,'F');
-  var y=44;
-  doc.setFillColor.apply(doc,GREEN);doc.rect(15,y,180,8,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(8.5);doc.setFont('helvetica','bold');
-  doc.text('DATE',17,y+5.5);doc.text('TYPE',38,y+5.5);doc.text('LIBELLÉ',85,y+5.5);doc.text('MONTANT',193,y+5.5,{align:'right'});
-  y+=8;
-  doc.setFont('helvetica','normal');
-  lines.forEach(function(x,i){
-    if(y>265){doc.addPage();y=20;}
-    if(i%2===0){doc.setFillColor.apply(doc,LIGHT);doc.rect(15,y-1.5,180,7.5,'F');}
-    doc.setDrawColor(225,232,228);doc.setLineWidth(0.15);doc.rect(15,y-1.5,180,7.5);doc.line(36,y-1.5,36,y+6);doc.line(83,y-1.5,83,y+6);doc.line(160,y-1.5,160,y+6);
-    doc.setTextColor.apply(doc,GREY);doc.setFontSize(7.5);doc.text(String(x.d),17,y+4);
-    doc.setTextColor.apply(doc,DARK);doc.setFontSize(8);doc.text(String(x.t).slice(0,26),38,y+4);
-    doc.text(String(x.l).slice(0,42),85,y+4);
-    doc.setTextColor.apply(doc,x.m>=0?GREEN:RED);doc.setFont('helvetica','bold');doc.setFontSize(8);
-    doc.text((x.m>=0?'+':'-')+fmt(Math.abs(x.m)),193,y+4,{align:'right'});
-    doc.setFont('helvetica','normal');
-    y+=7.5;
-  });
-  y+=6;
-  doc.setFillColor.apply(doc,LIGHT);doc.roundedRect(15,y,180,26,3,3,'F');
-  doc.setTextColor.apply(doc,DARK);doc.setFontSize(10);
-  doc.text('Total entrées',20,y+8);doc.setTextColor.apply(doc,GREEN);doc.setFont('helvetica','bold');doc.text('+'+fmt(totIn),193,y+8,{align:'right'});
-  doc.setFont('helvetica','normal');doc.setTextColor.apply(doc,DARK);doc.text('Total sorties',20,y+15);doc.setTextColor.apply(doc,RED);doc.setFont('helvetica','bold');doc.text('-'+fmt(totOut),193,y+15,{align:'right'});
-  y+=32;
-  doc.setFillColor.apply(doc,DARK);doc.roundedRect(15,y,180,16,3,3,'F');
-  doc.setTextColor(255,255,255);doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('BÉNÉFICE NET',20,y+10);
-  doc.setTextColor(net>=0?74:255,net>=0?222:150,net>=0?128:150);doc.setFontSize(14);doc.text((net>=0?'+':'-')+fmt(Math.abs(net)),193,y+10,{align:'right'});
-  pdfSignDir(doc,y+30);
-  doc.setTextColor.apply(doc,GREY);doc.setFontSize(7);doc.setFont('helvetica','normal');
-  doc.text('SEN TEW SUARL - RCCM SN.DKR.2026.B.35565 - NINEA 013373303 - Sacre Coeur 3, Villa 9947, Dakar',105,286,{align:'center'});doc.text('Commission plateforme : '+COMMISSION+'% - Document genere automatiquement par SEN TEW - '+lines.length+' ecritures',105,290,{align:'center'});
+  var y=pdfHead(doc,'Rapport comptable',['Établi le '+new Date().toLocaleDateString('fr-FR'),lines.length+' écritures']);
+  y=pdfTable(doc,y-3,[{t:'Date',x:18,w:22},{t:'Type',x:42,w:46},{t:'Libellé',x:91,w:68},{t:'Montant',x:192,w:32,a:'r'}],lines.map(function(x){
+    return {c:[x.d,x.t,x.l,(x.m>=0?'+ ':'- ')+fmt(Math.abs(x.m))],col:x.m>=0?PDFC.GREEN:PDFC.RED};}),6.2);
+  y=pdfTable(doc,y+6,[{t:'Synthèse',x:18,w:100},{t:'',x:192,w:50,a:'r'}],[{c:['Total entrées','+ '+fmt(totIn)]},{c:['Total sorties','- '+fmt(totOut)]}],7);
+  y=pdfTotal(doc,y+5,net>=0?'Bénéfice net':'Perte nette',(net>=0?'':'- ')+fmt(Math.abs(net)),net>=0?PDFC.GREEN:PDFC.RED);
+  pdfSignDir(doc,y+32);
+  pdfFoot(doc,'Grand livre comptable · Commission plateforme : '+COMMISSION+' %');
   doc.save('sentew-comptabilite-'+new Date().toISOString().slice(0,10)+'.pdf');
   toast('Rapport comptable PDF téléchargé ⬇️');
 }
@@ -2111,6 +2105,12 @@ function openPaysEdit(code){
    '<div class="meta" style="margin-bottom:8px">Format libre non éditable ici pour l\'instant — contacte le support pour ajouter une ligne personnalisée (ex. CFCE, CMU forfait).</div>'+
    '<label class="lb">TRIMF / taxe fixe additionnelle activée ?</label><select class="sin" id="pcTrimf"><option value="1"'+(c.trimf?' selected':'')+'>Oui</option><option value="0"'+(!c.trimf?' selected':'')+'>Non</option></select>'+
    '<label class="lb">Barème IR (JSON [[min,max,taux%],...], max=null pour infini)</label><textarea class="sin" id="pcIR" style="min-height:70px">'+esc(JSON.stringify(c.ir_brackets))+'</textarea>'+
+   (function(){var hc=payrollHoursConfig(c),v=function(x){return x==null?'':esc(x);};
+     return '<div class="sect" style="margin:16px 0 6px">Heures, majorations et congés</div>'+
+     '<div class="meta" style="margin-bottom:8px">'+esc(hc.source||'')+' Un champ vide bloque la saisie correspondante dans Salaires.</div>'+
+     '<label class="lb">Heures mensuelles (sert au taux horaire)</label><input class="sin" id="pcH_monthly" type="number" step="0.01" min="1" value="'+v(hc.monthly_hours)+'">'+
+     (hc.lines||[]).map(function(l,i){return '<label class="lb">'+esc(l.label)+' : majoration (%)</label><input class="sin" id="pcH_'+i+'" type="number" step="0.5" min="0" value="'+v(l.rate)+'">';}).join('')+
+     '<div style="display:flex;gap:8px"><div style="flex:1"><label class="lb">Congés acquis par mois (jours)</label><input class="sin" id="pcH_leave" type="number" step="0.5" min="0.5" value="'+v(hc.leave_days_per_month)+'"></div><div style="flex:1"><label class="lb">Jours ouvrables par mois</label><input class="sin" id="pcH_wd" type="number" step="0.5" min="1" value="'+v(hc.working_days_month)+'"></div></div>';})()+
    '<label class="lb">Notes / source</label><textarea class="sin" id="pcNotes" style="min-height:50px">'+esc(c.notes||'')+'</textarea>'+
    '<button class="bigbtn" onclick="savePaysEdit(\''+code+'\')">💾 Enregistrer ce pays</button>'+
    '</div>';
@@ -2132,6 +2132,10 @@ async function savePaysEdit(code){
     c.trimf = $('pcTrimf').value==='1';
     c.ir_brackets = JSON.parse($('pcIR').value);
     c.notes = $('pcNotes').value.trim();
+    var hc=JSON.parse(JSON.stringify(payrollHoursConfig(c))),nv=function(id){var x=parseFloat($(id).value);return isNaN(x)?null:x;};
+    hc.monthly_hours=nv('pcH_monthly');hc.leave_days_per_month=nv('pcH_leave');hc.working_days_month=nv('pcH_wd');
+    (hc.lines||[]).forEach(function(l,i){l.rate=nv('pcH_'+i);});
+    c.hours=hc;
   }catch(e){ toast('⚠️ Format du barème IR invalide (vérifie le JSON).'); return; }
   var ok = await payrollSaveConfig(code, c);
   toast(ok?'Taux '+c.name+' enregistrés ✅':'⚠️ Enregistrement refusé : vérifie ta session admin ou exécute le script SQL (paie).');
