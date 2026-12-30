@@ -64,6 +64,42 @@ async function guard(){
  if(data?.access_allowed!==true||data?.mfa_verified!==true)throw Error('Accès refusé : compte administrateur et double authentification requis.');
  allowed=true;return true;
 }
+function appendVendorRccmRow(table,tr,row,keyCount,ticket){
+ const cell=document.createElement('td');
+ const button=document.createElement('button');
+ button.type='button';button.textContent='Voir la fiche';
+ const details=document.createElement('tr');details.hidden=true;
+ details.id='vendor-rccm-'+String(row.id);
+ button.setAttribute('aria-controls',details.id);
+ button.setAttribute('aria-expanded','false');
+ const detailCell=document.createElement('td');detailCell.colSpan=keyCount+1;
+ const result=document.createElement('div');result.setAttribute('role','status');
+ result.style.whiteSpace='normal';
+ details.append(detailCell);detailCell.append(result);
+ cell.append(button);tr.append(cell);table.append(tr,details);
+ button.addEventListener('click',async()=>{
+  const current=()=>ticket===generation&&button.isConnected&&allowed&&!document.hidden&&$('section').value==='vendors';
+  if(!current())return;
+  if(!details.hidden){details.hidden=true;result.replaceChildren();button.textContent='Voir la fiche';button.setAttribute('aria-expanded','false');return;}
+  details.hidden=false;button.disabled=true;button.textContent='Fermer la fiche';
+  button.setAttribute('aria-expanded','true');result.textContent='Chargement de la fiche RCCM…';
+  try{
+   const {data,error}=await sb.rpc('sentew_admin_get_vendor_rccm',{p_vendor_id:row.id});
+   if(!current())return;
+   if(error||!Array.isArray(data)||data.length>1)throw Error('Consultation indisponible');
+   if(data.length===0){result.textContent='Fiche RCCM introuvable.';return;}
+   const record=data[0];
+   const number=typeof record.rccm_number==='string'?record.rccm_number.trim():'';
+   const date=record.rccm_verified_at?new Date(record.rccm_verified_at):null;
+   const dateLabel=date&&!Number.isNaN(date.getTime())?new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeZone:'Africa/Dakar'}).format(date):'Non renseignée';
+   const numberLine=document.createElement('div');numberLine.textContent='Numéro RCCM : '+(number||'Non renseigné');
+   const dateLine=document.createElement('div');dateLine.textContent='Date de vérification enregistrée : '+dateLabel;
+   const note=document.createElement('small');note.textContent='Lecture seule · aucune consultation de registre officiel.';
+   result.replaceChildren(numberLine,dateLine,note);
+  }catch(e){if(current())result.textContent='Fiche RCCM indisponible. Aucun dossier n’a été modifié.';}
+  finally{if(button.isConnected)button.disabled=false;}
+ });
+}
 async function load(){
  clear();const ticket=generation;$('load').disabled=true;message('Vérification serveur…');
  try{
@@ -79,10 +115,19 @@ async function load(){
  if(!Array.isArray(data))throw Error('Réponse serveur inattendue.');
  const table=document.createElement('table');
  if(data.length){
- const safeColumns={orders:['id','reference','client_id','driver_id','status'],vendors:['id','shop_name','status','is_verified'],drivers:['id','full_name','status'],kyc_summaries:['id','subject_type','subject_id','status','verified_at','archived_at']};
+ const safeColumns={orders:['id','reference','client_id','driver_id','status'],vendors:['id','nom_boutique','statut','verifie'],drivers:['id','full_name','status'],kyc_summaries:['id','subject_type','subject_id','status','verified_at','archived_at']};
  const keys=safeColumns[section]||[...new Set(data.flatMap(row=>Object.keys(row)))];
- const header=document.createElement('tr');for(const key of keys){const th=document.createElement('th');th.textContent=key;header.append(th);}table.append(header);
- for(const row of data){const tr=document.createElement('tr');for(const key of keys){const td=document.createElement('td');const value=row[key];td.textContent=value==null?'—':typeof value==='object'?JSON.stringify(value):String(value);tr.append(td);}table.append(tr);}
+ const vendorView=section==='vendors';
+ const legacyVendorKeys={nom_boutique:'shop_name',statut:'status',verifie:'is_verified'};
+ const header=document.createElement('tr');for(const key of keys){const th=document.createElement('th');th.textContent=key;header.append(th);}
+ if(vendorView){const th=document.createElement('th');th.textContent='Fiche RCCM';header.append(th);}
+ table.append(header);
+ for(const row of data){
+  const tr=document.createElement('tr');
+  for(const key of keys){const td=document.createElement('td');const value=vendorView?(row[key]??row[legacyVendorKeys[key]]):row[key];td.textContent=value==null?'—':typeof value==='object'?JSON.stringify(value):String(value);tr.append(td);}
+  if(vendorView&&typeof row.id==='string'&&row.id)appendVendorRccmRow(table,tr,row,keys.length,ticket);
+  else{if(vendorView){const td=document.createElement('td');td.textContent='—';tr.append(td);}table.append(tr);}
+ }
  $('rows').append(table);
  }else{const p=document.createElement('p');p.textContent='Consultation réussie — aucun enregistrement.';$('rows').append(p);}
  if(section==='invoices'){invoiceRows=data;renderInvoices();$('invoicePanel').hidden=false;}
