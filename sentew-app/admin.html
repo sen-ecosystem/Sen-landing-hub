@@ -2079,7 +2079,7 @@ function renderPays(){
         '<div class="actions"><button class="abtn blue" onclick="openPaysEdit(\''+code+'\')"><i data-lucide="pencil"></i>Modifier les taux</button></div></div>';
     }).join('');
     el.innerHTML = '<div class="sect"><i data-lucide="globe"></i>Configuration des cotisations sociales par pays</div>'+
-      '<div class="card2" style="background:#fffbeb;border:1.5px solid #fde68a"><div style="font-size:12px;color:#92400e;line-height:1.6">ℹ️ SEN TEW est panafricain : chaque pays a ses propres taux de retraite, prestations familiales et barème d\'impôt. Le Sénégal est vérifié avec des sources officielles. Les autres pays sont pré-remplis avec des estimations — <b>fais-les valider par un comptable local</b> avant de générer des bulletins officiels dans ce pays.</div></div>'+
+      '<div class="card2" style="background:#fffbeb;border:1.5px solid #fde68a"><div style="font-size:12px;color:#92400e;line-height:1.6">ℹ️ SEN TEW est panafricain : chaque pays a ses propres taux de retraite, prestations familiales et barème d\'impôt. Les taux sont à faire valider par un comptable local avant de générer des bulletins officiels ; les pays marqués « À valider localement » affichent la mention sur le bulletin.</div></div>'+
       rows;
     lucide.createIcons();
   });
@@ -2288,29 +2288,17 @@ async function saveLaunchOffer(){
 }
 function scaleHtml(s){
   if (!s || s.__err || !s.ok) {
-    return '<div class="sect"><i data-lucide="scale"></i>Barème après les 90 jours</div>'+
-      '<div class="card2"><div class="meta">Indisponible : le script SQL « 07 - bareme commission 14-18 et preavis automatique » n\'est pas encore exécuté en base.</div></div>';
+    return '<div class="sect"><i data-lucide="scale"></i>Commission vendeurs</div>'+
+      '<div class="card2"><div class="meta">Commission standard : <b>8 % TTC</b>. État du barème non vérifiable pour le moment'+(s&&s.__err?' ('+esc(s.__err)+')':'')+'.</div></div>';
   }
-  var d = s.intro_ends_at ? String(s.intro_ends_at).slice(0,10) : '';
-  return '<div class="sect"><i data-lucide="scale"></i>Barème après les 90 jours</div>'+
-    '<div class="card2">'+
-      '<div class="meta" style="line-height:1.55"><b>Fin de la période à 8 % : '+fmtDate(s.intro_ends_at)+'</b>. Ensuite : <b>'+Number(s.verified_rate)+' % TTC</b> pour un vendeur dont le NINEA/RCCM est vérifié, <b>'+Number(s.unverified_rate)+' % TTC</b> sinon. '+(s.after_intro?'<b>Le barème est appliqué.</b>':'Le préavis part automatiquement (notification + e-mail) à J-90, J-30 et J-15.')+' Numéro vérifié : <b>'+Number(s.vendors_verified||0)+'</b> / '+Number(s.vendors_total||0)+' vendeurs.</div>'+
-      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px">'+
-        '<div><label class="lb">Taux NINEA/RCCM vérifié (%)</label><input class="sin" type="number" min="0" max="50" step="0.5" id="scVer" value="'+Number(s.verified_rate)+'"></div>'+
-        '<div><label class="lb">Taux sans numéro vérifié (%)</label><input class="sin" type="number" min="0" max="50" step="0.5" id="scUnv" value="'+Number(s.unverified_rate)+'"></div>'+
-        '<div><label class="lb">Fin de la période (date)</label><input class="sin" type="date" id="scEnd" value="'+d+'"></div>'+
-      '</div>'+
-      '<div class="actions"><button class="abtn ok" onclick="saveCommissionScale()"><i data-lucide="save"></i>Enregistrer le barème</button></div>'+
-    '</div>';
+  if (s.enabled) {
+    return '<div class="sect"><i data-lucide="scale"></i>Commission vendeurs</div>'+
+      '<div class="card2" style="background:#fef2f2;border:1.5px solid #fecaca"><div class="meta" style="color:#991b1b;line-height:1.55"><b>Une hausse programmée (14 % / 18 %) est encore active en base.</b> Exécuter le script « 09 - retirer la hausse commission 14-18.sql » dans Supabase pour la désactiver.</div></div>';
+  }
+  return '<div class="sect"><i data-lucide="scale"></i>Commission vendeurs</div>'+
+    '<div class="card2"><div class="meta" style="line-height:1.55"><b>Commission standard : 8 % TTC — aucune hausse programmée.</b> Même taux pour tous les vendeurs, avec ou sans NINEA/RCCM vérifié.</div></div>';
 }
-async function saveCommissionScale(){
-  var vv=Number($('scVer').value), uu=Number($('scUnv').value), d=$('scEnd').value;
-  if(!(vv>=0&&vv<=50)||!(uu>=0&&uu<=50)){toast('❌ Taux entre 0 et 50 %');return;}
-  if(!d){toast('❌ Date de fin manquante');return;}
-  var r=await rpc('sentew_commission_scale_save',{p_enabled:true,p_verified_rate:vv,p_unverified_rate:uu,p_intro_ends_at:d+'T23:59:59+00:00'});
-  if(r&&r.ok){toast('✅ Barème enregistré ('+vv+' % / '+uu+' %)');renderAds();}
-  else toast('❌ '+((r&&(r.message||r.error||r.__err))||'Erreur'));
-}
+
 async function adminPlanEdit(plan, current){
   var v = prompt('Nouveau tarif mensuel pour la formule « '+plan+' » (FCFA) :', String(current||0));
   if (v === null) return;
